@@ -621,6 +621,14 @@ def fix_link(text):
     return None
 
 
+def extract_links(text):
+    """Keeps only the web links of a pasted text, one per item.
+    Removes anything around them, such as the date and name that Telegram adds
+    ("[27/11/2026 12:53] Juan: https://..."). Returns [] if there is no link."""
+    links = re.findall(r"https?://\S+", text)
+    return [link.rstrip(".,;:)]}>\"'") for link in links]
+
+
 def short_link(url, size=30):
     text = re.sub(r"^https?://(www\.)?", "", url)
     return text if len(text) <= size else text[:size - 1] + "…"
@@ -850,6 +858,7 @@ class App:
         self.urls.bind("<FocusIn>", lambda e: self.field.set_border(ACCENT))
         self.urls.bind("<FocusOut>", lambda e: self.field.set_border(BORDER))
         self.urls.bind("<Control-Return>", self.shortcut)
+        self.urls.bind("<<Paste>>", self.paste_typed)  # Ctrl+V also keeps only the links
         root.bind("<Control-Return>", self.shortcut)
 
 
@@ -1050,17 +1059,43 @@ class App:
             self.start()
         return "break"
 
-    def paste_links(self):
-        if self.running:
-            return
+    def clean_clipboard(self):
+        """Clipboard text with only the links, one per line. If it has no web link
+        (for example youtube.com/... without https://), it is returned as it is."""
         try:
             text = self.root.clipboard_get().strip()
         except tk.TclError:
+            return ""
+        links = extract_links(text)
+        return "\n".join(links) if links else text
+
+    def insert_links(self, text, where):
+        """Inserts the text on lines of its own, so it never sticks to another link."""
+        before = self.urls.get(f"{where} linestart", where)
+        self.urls.edit_separator()  # Ctrl+Z undoes the whole paste at once
+        self.urls.insert(where, ("\n" if before.strip() else "") + text + "\n")
+        self.urls.edit_separator()
+        self.urls.see("insert")
+
+    def paste_links(self):
+        if self.running:
             return
+        text = self.clean_clipboard()
         if text:
-            existing = self.urls.get("1.0", "end-1c")
-            self.urls.insert("end", ("\n" if existing and not existing.endswith("\n") else "") + text + "\n")
-            self.urls.see("end")
+            self.urls.mark_set("insert", "end-1c")
+            self.insert_links(text, "insert")
+
+    def paste_typed(self, event=None):
+        """Ctrl+V inside the links box: same cleaning as the paste button,
+        but the links go where the cursor is."""
+        if self.running:
+            return "break"
+        text = self.clean_clipboard()
+        if text:
+            if self.urls.tag_ranges("sel"):
+                self.urls.delete("sel.first", "sel.last")
+            self.insert_links(text, "insert")
+        return "break"
 
     def update_count(self, event=None):
         if not self.urls.edit_modified():

@@ -1,4 +1,4 @@
-VIDEOFETCH v1.2.0 - DESCARGADOR DE VIDEOS
+VIDEOFETCH v1.3.0 - DESCARGADOR DE VIDEOS
 (English: read 00_README_EN.txt)
 
 COMO USARLO
@@ -18,6 +18,16 @@ ventana. Si la web los tiene (YouTube, TikTok) se usan esos; si no (Instagram, X
 se crean con IA (Whisper) en tu equipo y se traducen si hace falta.
 La primera vez abre 02_ACTUALIZAR.cmd para instalar la IA; al primer uso se descarga
 el modelo (unos 500 MB). Con tarjeta NVIDIA va mucho mas rapido.
+
+REDUCIR PESO
+El boton Reducir peso (abajo, junto a Ver actividad) comprime un video que ya
+tienes para que ocupe menos y se vea igual.
+1. Arrastra el video a la ventana o pulsa Elegir video.
+2. Elige el modo: Compatible (H.264) se abre en cualquier programa; Maximo
+   ahorro (H.265) ocupa menos, pero algunos programas no lo abren.
+3. Mira el peso estimado y pulsa Reducir peso. Se puede cancelar.
+Se guarda "nombre_reducido.mp4" en la misma carpeta. El original NUNCA se borra.
+Para poder arrastrar videos, abre 02_ACTUALIZAR.cmd una vez.
 
 IDIOMA
 Arriba a la derecha, junto a la version, estan los botones ES / EN.

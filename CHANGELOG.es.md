@@ -6,6 +6,29 @@ Todos los cambios importantes de VideoFetch se apuntan aquí.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versiones según [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.3.0] · 05-12-2026
+
+### Añadido
+- **Botón «Reducir peso»**, junto a «Ver actividad». Abre una pantalla para comprimir un vídeo
+  que ya está en el equipo:
+  - se arrastra el vídeo o se elige con «Elegir vídeo»; se ven su foto, peso, tamaño, duración y formato;
+  - dos modos: **Compatible (H.264)**, que se abre en cualquier programa, y **Máximo ahorro (H.265)**,
+    que ocupa menos pero algunos programas no lo abren. Se recuerda el último elegido;
+  - antes de empezar muestra el peso estimado según lo comprimido que venga el vídeo, y avisa si el
+    ahorro va a ser pequeño;
+  - usa la tarjeta gráfica NVIDIA, Intel o AMD si la hay; si no, el procesador. Se puede cancelar;
+  - guarda `nombre_reducido.mp4` en la misma carpeta y **nunca borra el original**. Si la copia
+    pesa casi lo mismo, no la guarda y lo avisa;
+  - en Máximo ahorro mete una foto del vídeo como portada, para que Windows la enseñe sin la
+    extensión HEVC de pago;
+  - al terminar compara antes, ahora y lo ahorrado.
+- `02_ACTUALIZAR.cmd` instala también `tkinterdnd2`, necesario para arrastrar vídeos. Sin él,
+  la pantalla funciona igual con el botón «Elegir vídeo».
+
+### Cambiado
+- Al pegar enlaces (icono de pegar o Ctrl+V) se quedan solo los enlaces, uno por línea: sirve para
+  textos copiados de Telegram con fecha y nombre delante.
+
 ## [1.2.0] · 31-10-2026
 
 ### Añadido

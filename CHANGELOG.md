@@ -6,6 +6,31 @@ All notable changes to VideoFetch are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] · 2026-12-05
+
+### Added
+- **"Reduce size" button**, next to "Show activity". It opens a screen to compress a video that is
+  already on your computer:
+  - drag the video in or pick it with "Choose video"; it shows its picture, size, resolution,
+    duration and format;
+  - two modes: **Compatible (H.264)**, which opens in any program, and **Maximum saving (H.265)**,
+    which is smaller but some programs cannot open it. The last mode chosen is remembered;
+  - before starting it shows the estimated size, based on how compressed the video already is, and
+    warns when the saving will be small;
+  - it uses an NVIDIA, Intel or AMD graphics card when available, otherwise the processor. It can be
+    cancelled;
+  - it saves `name_reduced.mp4` in the same folder and **never deletes the original**. If the copy
+    is almost as big, it is not kept and you are told;
+  - in Maximum saving it adds a frame of the video as cover art, so Windows shows a thumbnail
+    without the paid HEVC extension;
+  - when it finishes it compares before, now and the space saved.
+- `02_ACTUALIZAR.cmd` also installs `tkinterdnd2`, needed to drag videos in. Without it the screen
+  still works with the "Choose video" button.
+
+### Changed
+- Pasting links (paste icon or Ctrl+V) keeps only the links, one per line: useful for text copied
+  from Telegram with the date and name in front.
+
 ## [1.2.0] · 2026-10-31
 
 ### Added

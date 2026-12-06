@@ -1,6 +1,6 @@
 """VideoFetch · download window (shares its options with the console launcher).
 
-Project:   VideoFetch v1.2.0
+Project:   VideoFetch v1.3.0
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -18,7 +18,7 @@ import threading
 import tkinter as tk
 import tkinter.font as tkfont
 from pathlib import Path
-from tkinter import messagebox
+from tkinter import filedialog, messagebox
 
 sys.dont_write_bytecode = True  # no __pycache__ folders next to the program
 APP = Path(__file__).resolve().parent
@@ -29,7 +29,7 @@ ROOT, DOWNLOADS = core.ROOT, core.DOWNLOADS
 import yt_dlp
 from idiomas import t, get_language, set_language, LANGUAGES  # texts in Spanish and English
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 
 # Sharp text on scaled displays (Windows).
 if sys.platform == "win32":
@@ -100,6 +100,7 @@ def setup_fonts(root):
     F["input"] = tkfont.Font(root, family=ui, size=11)
     F["small"] = tkfont.Font(root, family=ui, size=9)
     F["brand"] = strong(12)
+    F["big"] = strong(14)
     F["button"] = strong(10)
     F["chip"] = strong(9)
     F["tiny"] = tkfont.Font(root, family=ui, size=8)
@@ -656,11 +657,19 @@ class Progress(tk.Canvas):
             rounded_rect(self, 0, 0, filled, h, h / 2, fill=self.color, outline=self.color)
 
 
-def make_logo(parent):
+def make_logo(parent, kind="download"):
     size = px(38)
     c = tk.Canvas(parent, width=size, height=size, bg=parent["bg"], highlightthickness=0, bd=0)
     rounded_rect(c, 0, 0, size, size, px(10), fill=ACCENT, outline=ACCENT)
     mid, w = size / 2, max(2, px(2.8))
+    if kind == "reduce":
+        # Two arrows pointing inwards: "smaller".
+        shape = (px(6), px(6), px(4))
+        c.create_line(size * 0.78, size * 0.22, size * 0.55, size * 0.45, fill=BG, width=w,
+                      arrow="last", arrowshape=shape, capstyle="round")
+        c.create_line(size * 0.22, size * 0.78, size * 0.45, size * 0.55, fill=BG, width=w,
+                      arrow="last", arrowshape=shape, capstyle="round")
+        return c
     c.create_line(mid, size * 0.24, mid, size * 0.62, fill=BG, width=w,
                   arrow="last", arrowshape=(px(7), px(7), px(5)), capstyle="round")
     c.create_line(size * 0.30, size * 0.76, size * 0.70, size * 0.76, fill=BG, width=w, capstyle="round")
@@ -779,8 +788,581 @@ def save_settings(**values):
         pass
 
 
+# ── Reduce size: screen to compress a video already on the computer ──────
+class DropZone(Panel):
+    """Panel with a dashed border where a video can be dropped."""
+
+    def _redraw(self, event):
+        super()._redraw(event)
+        self.itemconfigure("shape", dash=(px(6), px(4)), width=max(1, px(1.5)))
+
+
+def enable_drag_and_drop(root):
+    """Loads tkdnd (from the tkinterdnd2 package in SISTEMA). Returns True if it works.
+    Without it, the screen still works with the "Choose video" button."""
+    try:
+        import tkinterdnd2
+        from tkinterdnd2 import TkinterDnD
+    except Exception:
+        return False
+    try:
+        TkinterDnD._require(root)
+        return True
+    except Exception:
+        pass
+    # Fallback: find the tkdnd folder of this computer inside the package by hand.
+    base = Path(tkinterdnd2.__file__).resolve().parent / "tkdnd"
+    for folder in sorted(p for p in base.glob("*") if (p / "pkgIndex.tcl").exists()):
+        try:
+            root.tk.call("lappend", "auto_path", str(folder))
+            root.tk.call("package", "require", "tkdnd")
+            return True
+        except tk.TclError:
+            continue
+    return False
+
+
+def all_widgets(widget):
+    yield widget
+    for child in widget.winfo_children():
+        yield from all_widgets(child)
+
+
+def device_key(encoder):
+    """Encoder name -> text key of the part of the computer that does the work."""
+    if "nvenc" in encoder:
+        return "device_nvidia"
+    if "qsv" in encoder:
+        return "device_intel"
+    if "amf" in encoder:
+        return "device_amd"
+    return "device_cpu"
+
+
+CODEC_NAMES = {"h264": "H.264", "hevc": "H.265", "vp9": "VP9", "av1": "AV1", "vp8": "VP8", "mpeg4": "MPEG-4"}
+REDUCE_MODES = ["compatible", "max"]  # same order as the Compatible / Maximum saving buttons
+
+
+class ReduceScreen:
+    """Second screen of the window: "Reduce size". Shares the window, the events queue
+    and the activity log with the download screen (App)."""
+
+    def setup_reduce(self):
+        self.r_area = None
+        self.r_path = None
+        self.r_details = None
+        self.reducing = False
+        self.r_cancel = threading.Event()
+        self.r_estimates = {}  # (video, mode) -> measured estimate, so it is not measured twice
+        self.r_est_token = 0   # a newer estimate (or a reduction) makes the older one stop
+        self.dnd = enable_drag_and_drop(self.root)
+        if self.dnd:
+            self.r_drop_cmd = self.root.register(self.r_dropped)
+            self.r_enter_cmd = self.root.register(lambda *a: self.r_drop_hover(True))
+            self.r_leave_cmd = self.root.register(lambda *a: self.r_drop_hover(False))
+
+    # ── Switching screens ──
+    def open_reduce(self):
+        if self.running:
+            return
+        if self.r_area is None:
+            self.build_reduce_ui()
+            self.r_set_empty()
+        self.area.pack_forget()
+        self.r_area.pack(fill="both", expand=True)
+        self.relayout_reduce()
+
+    def close_reduce(self):
+        if self.reducing:
+            return
+        self.r_area.pack_forget()
+        self.area.pack(fill="both", expand=True)
+        # Back to the height the download screen needs (the reduce screen may have made it taller).
+        usable = self.root.winfo_screenheight() - px(90)
+        self.root.geometry(f"{self.root.winfo_width()}x{min(usable, self.required_height())}")
+        self.area._resize()
+
+    def forget_reduce(self):
+        """The screen is drawn again next time (language change)."""
+        if getattr(self, "r_area", None) is not None:
+            self.r_area.destroy()
+            self.r_area = None
+
+    # ── Drawing ──
+    def build_reduce_ui(self):
+        self.r_area = ScrollArea(self.root)
+        frame = tk.Frame(self.r_area.content, bg=BG)
+        frame.pack(fill="both", expand=True, padx=px(36), pady=(px(28), px(30)))
+
+        header = tk.Frame(frame, bg=BG)
+        header.pack(fill="x")
+        make_logo(header, "reduce").pack(side="left")
+        brand = tk.Frame(header, bg=BG)
+        brand.pack(side="left", padx=(px(12), 0))
+        label(brand, "VideoFetch", "brand").pack(anchor="w")
+        label(brand, t("reduce_title"), "small", MUTED).pack(anchor="w")
+        Chip(header, f"v{APP_VERSION}", fg=MUTED, font=F["mono"]).pack(side="right")
+
+        label(frame, t("reduce_title"), "title").pack(anchor="w", pady=(px(34), px(6)))
+        label(frame, t("reduce_lead"), "lead", MUTED).pack(anchor="w", pady=(0, px(28)))
+
+        card = Panel(frame)
+        card.pack(fill="x")
+        body = card.inner
+        eyebrow(body, "01", t("reduce_video")).pack(anchor="w", pady=(0, px(12)))
+        self.r_video_box = tk.Frame(body, bg=SURFACE)
+        self.r_video_box.pack(fill="x")
+
+        # 02 · 03 · 04: only shown once a video is chosen.
+        self.r_options = tk.Frame(body, bg=SURFACE)
+        options = self.r_options
+
+        def divider():
+            tk.Frame(options, bg=BORDER, height=1).pack(fill="x", pady=px(20))
+
+        divider()
+        row = tk.Frame(options, bg=SURFACE)
+        row.pack(fill="x")
+        saved = load_settings().get("reduce_mode")
+        self.r_mode = Segmented(row, [t("mode_compatible"), t("mode_max")],
+                                index=REDUCE_MODES.index(saved) if saved in REDUCE_MODES else 0,
+                                command=self.r_on_mode, min_width=330)
+        # Packed first, so a long hint never pushes the buttons out of the window.
+        self.r_mode.pack(side="right", padx=(px(16), 0))
+        text = tk.Frame(row, bg=SURFACE)
+        text.pack(side="left", fill="x", expand=True)
+        eyebrow(text, "02", t("reduce_mode")).pack(anchor="w")
+        self.r_mode_hint = tk.StringVar()
+        label(text, textvariable=self.r_mode_hint, font="body", fg=MUTED).pack(anchor="w", pady=(px(4), 0))
+
+        divider()
+        eyebrow(options, "03", t("estimate")).pack(anchor="w")
+        self.r_estimate = tk.StringVar()
+        label(options, textvariable=self.r_estimate, font="big", fg=TEXT).pack(anchor="w", pady=(px(8), px(10)))
+        self.r_estimate_bar = Progress(options)
+        self.r_estimate_bar.pack(fill="x")
+        self.r_estimate_note = tk.StringVar(value=t("estimate_note"))
+        self.r_estimate_label = label(options, textvariable=self.r_estimate_note, font="small", fg=FAINT)
+        self.r_estimate_label.pack(anchor="w", pady=(px(10), 0))
+
+        divider()
+        row = tk.Frame(options, bg=SURFACE)
+        row.pack(fill="x")
+        text = tk.Frame(row, bg=SURFACE)
+        text.pack(side="left", fill="x", expand=True)
+        eyebrow(text, "04", t("save_as")).pack(anchor="w")
+        self.r_target = tk.StringVar()
+        label(text, textvariable=self.r_target, font="mono", fg=TEXT).pack(anchor="w", pady=(px(5), 0))
+        label(text, t("save_note"), "small", FAINT).pack(anchor="w", pady=(px(4), 0))
+        Button(row, t("open_folder"), self.r_open_folder, height=36, padx=16).pack(side="right")
+
+        # Status and progress
+        status_row = tk.Frame(frame, bg=BG)
+        status_row.pack(fill="x", pady=(px(26), px(10)))
+        self.r_dot = tk.Canvas(status_row, width=px(8), height=px(8), bg=BG, highlightthickness=0, bd=0)
+        self.r_dot.create_oval(0, 0, px(8), px(8), fill=FAINT, outline="", tags="dot")
+        self.r_dot.pack(side="left", padx=(0, px(10)))
+        self.r_status = tk.StringVar()
+        label(status_row, textvariable=self.r_status, font="body", fg=TEXT, anchor="w").pack(
+            side="left", fill="x", expand=True)
+        self.r_percent = tk.StringVar(value="")
+        label(status_row, textvariable=self.r_percent, font="mono", fg=MUTED).pack(side="right")
+        self.r_progress = Progress(frame)
+        self.r_progress.pack(fill="x")
+
+        # Result (filled in when it finishes)
+        self.r_result = Panel(frame)
+
+        # Actions
+        actions = tk.Frame(frame, bg=BG)
+        actions.pack(fill="x", pady=(px(22), 0))
+        self.r_actions = actions
+        self.r_back = Button(actions, "‹  " + t("back"), self.close_reduce, height=40, padx=16)
+        self.r_back.pack(side="left")
+        self.r_start = Button(actions, t("reduce_button"), self.r_begin, kind="primary", height=44, padx=26)
+        self.r_stop = Button(actions, t("cancel"), self.r_cancel_now, height=44, padx=20)
+
+    def r_dot_color(self, color):
+        self.r_dot.itemconfigure("dot", fill=color)
+
+    def r_register_drop(self):
+        """Every part of the screen accepts a dropped video."""
+        if not self.dnd or self.r_area is None:
+            return
+        for widget in all_widgets(self.r_area):
+            try:
+                self.root.tk.call("tkdnd::drop_target", "register", widget._w, ("DND_Files",))
+                self.root.tk.call("bind", widget._w, "<<Drop:DND_Files>>", f"{self.r_drop_cmd} %D")
+                self.root.tk.call("bind", widget._w, "<<DropEnter>>", f"{self.r_enter_cmd}")
+                self.root.tk.call("bind", widget._w, "<<DropLeave>>", f"{self.r_leave_cmd}")
+            except tk.TclError:
+                pass
+
+    def r_drop_hover(self, inside):
+        zone = getattr(self, "r_zone", None)
+        if zone is not None and zone.winfo_exists():
+            zone.set_border(ACCENT if inside else BORDER_STRONG)
+        return "copy"
+
+    def r_dropped(self, *data):
+        self.r_drop_hover(False)
+        if self.reducing:
+            return "refuse_drop"
+        # tkdnd sends a Tcl list of paths; a path with spaces may come wrapped in {braces}.
+        joined = " ".join(str(part) for part in data)
+        files = [joined] if Path(joined).is_file() else []
+        if not files:
+            try:
+                files = [item for item in self.root.tk.splitlist(joined) if Path(item).is_file()]
+            except tk.TclError:
+                files = []
+        if files:
+            # After the drop has finished, so Windows does not wait for us.
+            self.root.after(10, lambda: self.r_load(files[0]))
+        else:
+            self.root.after(10, lambda: messagebox.showinfo(t("not_a_video_title"), t("not_a_video")))
+        return "copy"
+
+    # ── States ──
+    def r_clear_box(self):
+        for child in self.r_video_box.winfo_children():
+            child.destroy()
+        self.r_zone = None
+
+    def r_set_empty(self):
+        """No video yet: the drop zone and the Choose video button."""
+        self.r_path, self.r_details = None, None
+        self.r_est_token += 1
+        self.r_clear_box()
+        zone = DropZone(self.r_video_box, bg=FIELD, border=BORDER_STRONG, radius=12, pad=26)
+        zone.pack(fill="x")
+        self.r_zone = zone
+        inner = zone.inner
+        icon = tk.Canvas(inner, width=px(52), height=px(52), bg=FIELD, highlightthickness=0, bd=0)
+        icon.create_oval(0, 0, px(52), px(52), fill=ACCENT_SOFT, outline="")
+        s = px(52)
+        rounded_rect(icon, s * 0.26, s * 0.32, s * 0.74, s * 0.68, px(3), fill="", outline=ACCENT_HOVER,
+                     width=max(1, px(2)))
+        icon.create_polygon(s * 0.44, s * 0.42, s * 0.44, s * 0.58, s * 0.58, s * 0.50, fill=ACCENT_HOVER)
+        icon.pack(pady=(px(4), px(12)))
+        if self.dnd:
+            label(inner, t("drop_here"), "big", TEXT).pack()
+            label(inner, t("drop_or"), "small", MUTED).pack(pady=px(6))
+        Button(inner, t("choose_video"), self.r_choose, kind="primary", height=42, padx=24).pack(
+            pady=(0 if self.dnd else px(4), px(12)))
+        label(inner, t("drop_types") if self.dnd else t("drop_off"), "small", FAINT).pack(pady=(0, px(4)))
+        self.r_options.pack_forget()
+        self.r_result.pack_forget()
+        self.r_start.pack_forget()
+        self.r_stop.pack_forget()
+        self.r_status.set(t("reduce_empty"))
+        self.r_percent.set("")
+        self.r_progress.set(0, ACCENT)
+        self.r_dot_color(FAINT)
+        self.r_register_drop()
+        self.relayout_reduce()
+
+    def r_choose(self):
+        start = self.r_path.parent if self.r_path else DOWNLOADS
+        patterns = " ".join("*" + ext for ext in core.VIDEO_TYPES)
+        chosen = filedialog.askopenfilename(
+            parent=self.root, title=t("choose_title"), initialdir=str(start if start.exists() else ROOT),
+            filetypes=[(t("video_files"), patterns), (t("all_files"), "*.*")])
+        if chosen:
+            self.r_load(chosen)
+
+    def r_load(self, path):
+        """Reads the chosen video and shows its data, the options and the Reduce size button."""
+        if self.reducing:
+            return
+        path = Path(path)
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            messagebox.showerror(t("no_ffmpeg_title"), t("no_ffmpeg"))
+            return
+        details = None
+        if path.is_file() and path.suffix.lower() in core.VIDEO_TYPES:
+            self.root.configure(cursor="watch")
+            self.root.update_idletasks()
+            try:
+                details = core.video_details(path)
+            except Exception:
+                details = None
+            finally:
+                self.root.configure(cursor="")
+        if not details or not details["video"]:
+            messagebox.showinfo(t("not_a_video_title"), t("not_a_video"))
+            return
+        self.r_path, self.r_details = path, details
+        self.r_clear_box()
+
+        row = Panel(self.r_video_box, bg=FIELD, border=BORDER, radius=12, pad=12)
+        row.pack(fill="x")
+        inner = row.inner
+        png = core.video_thumbnail(path, details["duration"], height=px(72))
+        picture = None
+        if png:
+            try:
+                import base64
+                picture = tk.PhotoImage(data=base64.b64encode(png).decode("ascii"))
+            except tk.TclError:
+                picture = None
+        if picture is not None:
+            thumb = tk.Label(inner, image=picture, bg=FIELD, bd=0)
+            thumb.image = picture  # keep a reference or Tk clears the picture
+        else:
+            thumb = tk.Canvas(inner, width=px(128), height=px(72), bg=RAISED, highlightthickness=0, bd=0)
+            thumb.create_polygon(px(56), px(24), px(56), px(48), px(76), px(36), fill=ACCENT_HOVER)
+        thumb.pack(side="left")
+        Button(inner, t("change_video"), self.r_choose, height=36, padx=16).pack(side="right")
+        text = tk.Frame(inner, bg=FIELD)
+        text.pack(side="left", fill="x", expand=True, padx=(px(16), px(12)))
+        label(text, short_name(path.name, 60), "brand", TEXT).pack(anchor="w")
+        codec = CODEC_NAMES.get(details["video"], str(details["video"]).upper())
+        facts = [core.size_text(details["bytes"])]
+        if details["width"] and details["height"]:
+            facts.append(f"{details['width']}×{details['height']}")
+        if details["duration"]:
+            facts.append(core.duration_text(details["duration"]))
+        facts.append(codec)
+        label(text, " · ".join(facts), "mono", MUTED).pack(anchor="w", pady=(px(6), 0))
+
+        self.r_options.pack(fill="x")
+        self.r_result.pack_forget()
+        self.r_stop.pack_forget()
+        self.r_start.configure(state="normal")
+        self.r_start.pack(side="right")
+        self.r_on_mode(self.r_mode.current(), save=False)
+        self.r_status.set(t("reduce_ready"))
+        self.r_percent.set("")
+        self.r_progress.set(0, ACCENT)
+        self.r_dot_color(SUCCESS)
+        self.r_register_drop()
+        self.relayout_reduce()
+
+    def r_on_mode(self, index, save=True):
+        mode = REDUCE_MODES[index]
+        if save:
+            save_settings(reduce_mode=mode)
+        self.r_mode_hint.set(t("hint_mode_compatible") if mode == "compatible" else t("hint_mode_max"))
+        if not self.r_details:
+            return
+        self.r_target.set(core.reduced_path(self.r_path).name)
+        # The estimate is measured on the video itself (3 short test pieces), in the background.
+        key = (str(self.r_path), mode)
+        if key in self.r_estimates:
+            self.r_show_estimate(self.r_estimates[key])
+            return
+        self.r_est_token += 1
+        token = self.r_est_token
+        self.r_estimate.set(t("estimating"))
+        self.r_estimate_bar.set(0, ACCENT)
+        self.r_estimate_note.set(t("estimating_note"))
+        self.r_estimate_label.configure(fg=FAINT)
+        path, details = self.r_path, self.r_details
+
+        def work():
+            plan = core.sample_estimate(path, details, mode,
+                                        cancelled=lambda: token != self.r_est_token or self.reducing)
+            if plan is not None:
+                self.events.put(("r_estimate", (token, key, plan)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def r_show_estimate(self, plan):
+        before = self.r_details["bytes"]
+        after = plan["estimate"]
+        self.r_estimate.set(t("estimate_line", before=core.size_text(before),
+                              after=core.size_text(after), pct=max(0, round((1 - after / before) * 100))))
+        self.r_estimate_bar.set(after / before * 100, WARNING if plan["small"] else ACCENT)
+        if plan["small"]:
+            note = t("estimate_small")
+        else:
+            note = t("estimate_note_measured") if plan.get("measured") else t("estimate_note")
+        self.r_estimate_note.set(note)
+        self.r_estimate_label.configure(fg=WARNING if plan["small"] else FAINT)
+
+    def r_open_folder(self):
+        folder = self.r_path.parent if self.r_path else DOWNLOADS
+        folder.mkdir(exist_ok=True)
+        os.startfile(str(folder))
+
+    def r_lock(self, locked):
+        state = "disabled" if locked else "normal"
+        self.r_mode.configure(state=state)
+        self.r_back.configure(state=state)
+        for widget in all_widgets(self.r_video_box):
+            if isinstance(widget, Button):
+                widget.configure(state=state)
+
+    # ── Work ──
+    def r_begin(self):
+        if self.reducing or self.running or not self.r_path:
+            return
+        if not self.r_path.exists():
+            messagebox.showinfo(t("not_a_video_title"), t("not_a_video"))
+            self.r_set_empty()
+            return
+        self.reducing = True
+        self.r_device = t("device_cpu")
+        self.r_cancel.clear()
+        self.r_lock(True)
+        self.r_start.pack_forget()
+        self.r_stop.configure(state="normal")
+        self.r_stop.pack(side="right")
+        self.r_result.pack_forget()
+        self.r_dot_color(ACCENT)
+        self.r_progress.set(0, ACCENT)
+        self.r_percent.set("0 %")
+        self.r_status.set(t("reducing_with", device=t("device_cpu")))
+        mode = REDUCE_MODES[self.r_mode.current()]
+        if (str(self.r_path), mode) not in self.r_estimates:
+            # The test pieces stop (the GPU is needed now): show the quick estimate instead.
+            self.r_est_token += 1
+            self.r_show_estimate(core.reduce_plan(self.r_details, mode))
+        self.events.put(("log", f"— {t('reduce_title')}: {self.r_path.name} ({t('mode_' + mode)})"))
+        threading.Thread(target=self.r_work, args=(self.r_path, mode), daemon=True).start()
+
+    def r_work(self, path, mode):
+        def notify(kind, value=""):
+            if kind == "progress":
+                self.events.put(("r_progress", value))
+            elif kind == "encoder":
+                self.events.put(("r_encoder", value))
+            elif kind == "cover":
+                self.events.put(("r_cover", value))
+            else:
+                self.events.put(("log", value))
+
+        try:
+            result = core.reduce_video(path, mode, notify, cancelled=self.r_cancel.is_set)
+        except Exception as exc:
+            result = {"ok": False, "reason": str(exc)}
+        self.events.put(("r_done", result))
+
+    def r_cancel_now(self):
+        self.r_cancel.set()
+        self.r_status.set(t("reduce_cancelling"))
+        self.r_dot_color(WARNING)
+        self.r_stop.configure(state="disabled")
+
+    def r_event(self, kind, value):
+        """Messages from the reduce thread (called from App.poll)."""
+        if self.r_area is None:
+            return
+        if kind == "r_progress":
+            self.r_progress.set(value)
+            self.r_percent.set(f"{value:.0f} %")
+        elif kind == "r_encoder":
+            self.r_device = t(device_key(value))
+            if not self.r_cancel.is_set():
+                self.r_status.set(t("reducing_with", device=self.r_device))
+        elif kind == "r_estimate":
+            token, key, plan = value
+            if plan.get("measured"):
+                self.r_estimates[key] = plan
+            if token == self.r_est_token and self.r_details and not self.reducing:
+                self.r_show_estimate(plan)
+        elif kind == "r_cover":
+            self.r_status.set(t("reduce_cover"))
+        elif kind == "r_done":
+            self.r_finish(value)
+
+    def r_finish(self, result):
+        self.reducing = False
+        self.r_lock(False)
+        self.r_stop.pack_forget()
+        reason = result.get("reason", "")
+        if result.get("ok"):
+            device = getattr(self, "r_device", t("device_cpu"))
+            self.r_status.set(t("reduce_done", device=device))
+            self.r_dot_color(SUCCESS)
+            self.r_progress.set(100, SUCCESS)
+            self.r_percent.set("100 %")
+            self.events.put(("log", t("reduce_done", device=device) + f" · {result['target'].name}"))
+            self.r_target.set(result["target"].name)  # the file just saved, not the next free name
+            self.r_show_result(result)
+            return
+        self.r_start.pack(side="right")
+        self.r_progress.set(0, ACCENT)
+        self.r_percent.set("")
+        if reason == "cancelled":
+            self.r_status.set(t("reduce_cancelled"))
+            self.r_dot_color(WARNING)
+        elif reason == "not_worth":
+            self.r_status.set(t("reduce_not_worth"))
+            self.r_dot_color(WARNING)
+            messagebox.showinfo(t("reduce_title"), t("reduce_not_worth"))
+        else:
+            self.r_status.set(t("reduce_failed"))
+            self.r_dot_color(DANGER)
+            self.events.put(("log", t("reduce_failed") + ": " + reason))
+            messagebox.showerror(t("reduce_failed"), t("reduce_failed_text", error=reason or "?"))
+        self.r_on_mode(self.r_mode.current(), save=False)
+
+    def r_show_result(self, result):
+        """Before / now / saving, and the name of the new file."""
+        panel = self.r_result
+        for child in panel.inner.winfo_children():
+            child.destroy()
+        body = panel.inner
+        top = tk.Frame(body, bg=SURFACE)
+        top.pack(fill="x")
+        check = tk.Canvas(top, width=px(30), height=px(30), bg=SURFACE, highlightthickness=0, bd=0)
+        check.create_oval(0, 0, px(30), px(30), fill="#123222", outline="")
+        check.create_line(px(9), px(15.5), px(13.5), px(20), px(21.5), px(11), fill=SUCCESS,
+                          width=max(2, px(2.6)), capstyle="round", joinstyle="round")
+        check.pack(side="left")
+        label(top, t("done_title"), "big", TEXT).pack(side="left", padx=(px(12), 0))
+
+        boxes = tk.Frame(body, bg=SURFACE)
+        boxes.pack(fill="x", pady=(px(18), px(16)))
+        before, after = result["before"], result["after"]
+        saved = before - after
+        pct = round(saved / before * 100) if before else 0
+        cells = [(t("before"), core.size_text(before), MUTED, BORDER),
+                 (t("after"), core.size_text(after), TEXT, ACCENT),
+                 (t("saving"), f"{core.size_text(saved)} · {pct} %", SUCCESS, BORDER)]
+        for column, (title, value, color, border) in enumerate(cells):
+            boxes.columnconfigure(column, weight=1, uniform="box")
+            box = Panel(boxes, bg=FIELD, border=border, radius=10, pad=14)
+            box.grid(row=0, column=column, sticky="ew", padx=(0 if column == 0 else px(6), 0 if column == 2 else px(6)))
+            label(box.inner, title.upper(), "eyebrow", FAINT).pack(anchor="w")
+            label(box.inner, value, "big", color).pack(anchor="w", pady=(px(6), 0))
+
+        label(body, t("saved_line", name=result["target"].name), "small", MUTED,
+              wraplength=px(700), justify="left").pack(anchor="w")
+        buttons = tk.Frame(body, bg=SURFACE)
+        buttons.pack(fill="x", pady=(px(16), 0))
+        Button(buttons, t("open_folder"), self.r_open_folder, kind="primary", height=40, padx=20).pack(side="right")
+        Button(buttons, t("reduce_another"), self.r_set_empty, height=40, padx=18).pack(side="right", padx=(0, px(10)))
+        panel.pack(fill="x", pady=(px(18), 0), before=self.r_actions)
+        self.r_register_drop()
+        self.relayout_reduce()
+        self.root.after(50, lambda: self.r_area.canvas.yview_moveto(1.0))
+
+    def relayout_reduce(self):
+        if self.r_area is None:
+            return
+        for _ in range(2):
+            self.root.update_idletasks()
+            for widget in all_widgets(self.r_area.content):
+                if isinstance(widget, Panel):
+                    widget._fit()
+        self.r_area._resize()
+        # The window grows if the screen needs more room (never taller than the screen).
+        if self.r_area.winfo_manager():
+            usable = self.root.winfo_screenheight() - px(90)
+            needed = self.r_area.needed_height()
+            if needed > self.root.winfo_height():
+                self.root.geometry(f"{self.root.winfo_width()}x{min(usable, needed)}")
+
+
+def short_name(name, size=60):
+    return name if len(name) <= size else name[:size - 12] + "…" + name[-11:]
+
+
 # ── Application ───────────────────────────────────────────────────────────
-class App:
+class App(ReduceScreen):
     def __init__(self, root):
         self.root = root
         self.events = queue.Queue()
@@ -793,6 +1375,7 @@ class App:
         window_icon(root)
         dark_title_bar(root)
         self.name_vars = {}
+        self.setup_reduce()
         self.build_ui()
         self.fit_window()
         self.root.after(100, self.poll)
@@ -944,6 +1527,9 @@ class App:
         actions.pack(fill="x", pady=(px(22), 0))
         self.details_button = Button(actions, t("show_activity"), self.toggle_details, kind="ghost", height=40, padx=14)
         self.details_button.pack(side="left")
+        # Reduce size: opens the second screen (compress a video already on the computer).
+        self.reduce_button = Button(actions, t("reduce_button"), self.open_reduce, height=40, padx=16)
+        self.reduce_button.pack(side="left", padx=(px(6), 0))
         self.start_button = Button(actions, t("download"), self.start, kind="primary", height=44, padx=26)
         self.start_button.pack(side="right")
         self.stop_button = Button(actions, t("stop"), self.stop, height=44, padx=20)
@@ -1025,6 +1611,7 @@ class App:
         set_language(LANGUAGES[index])
         save_settings(language=LANGUAGES[index])
         self.area.destroy()
+        self.forget_reduce()
         self.build_ui()
         self.urls.configure(height=keep["lines"])
         if keep["links"]:
@@ -1208,6 +1795,7 @@ class App:
             field.set_state(state)
         self.quality.configure(state="normal" if enabled and not self.audio() else "disabled")
         self.start_button.configure(state=state)
+        self.reduce_button.configure(state=state)
         self.stop_button.configure(state="disabled" if enabled else "normal")
 
     def copy_log(self):
@@ -1339,6 +1927,8 @@ class App:
                     self.note = value
                 elif kind == "done":
                     self.finish(*value)
+                elif kind.startswith("r_"):
+                    self.r_event(kind, value)
                 elif not self.cancel.is_set():
                     self.status.set(value)
         except queue.Empty:
@@ -1369,6 +1959,9 @@ class App:
         self.progress.set(self.progress.value, color)
 
     def close(self):
+        if self.reducing:
+            messagebox.showinfo(t("busy_reduce_title"), t("busy_reduce"))
+            return
         if self.running:
             messagebox.showinfo(t("busy_title"), t("busy"))
             return

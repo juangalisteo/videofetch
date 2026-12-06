@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-1.2.0-FF5A1F?style=flat-square&labelColor=121214" alt="Versión 1.2.0">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-1.3.0-FF5A1F?style=flat-square&labelColor=121214" alt="Versión 1.3.0">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-FF5A1F?style=flat-square&labelColor=121214" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/Python-3.13-FF5A1F?style=flat-square&labelColor=121214" alt="Python 3.13">
   <img src="https://img.shields.io/badge/licencia-GPL--3.0-FF5A1F?style=flat-square&labelColor=121214" alt="Licencia GPL-3.0">
@@ -20,7 +20,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/captura.png" alt="Ventana de VideoFetch" width="520">
+  <img src="docs/captura.png" alt="Ventana de VideoFetch" width="420">
+  <img src="docs/captura-reducir.png" alt="Pantalla Reducir peso de VideoFetch" width="420">
 </p>
 
 ---
@@ -53,6 +54,7 @@
 | **Calidad** | **720p**, **1080p** o **Máxima** (4K si el vídeo lo tiene). Funciona igual con vídeos horizontales y verticales. |
 | **Listo para editar** | Los MP4 salen siempre en **H.264 + AAC**, el formato que abren Sony Vegas, Premiere y DaVinci Resolve, y del que Windows muestra la miniatura. Si la web lo da en otro formato, se convierte al terminar (usa la tarjeta gráfica NVIDIA, Intel o AMD si la hay). |
 | **Subtítulos (SRT)** | Con el botón **SRT** encendido, también te llevas `nombre.srt` en el idioma de la ventana. Usa los subtítulos de la web si los hay (YouTube, incluida su traducción automática, y TikTok); si no (Instagram, X…), **los crea con IA (Whisper)** en tu equipo y los traduce si hace falta (la traducción usa Google Traductor: solo se envía por Internet el texto de los subtítulos). |
+| **Reducir peso** | El botón *Reducir peso* comprime un vídeo que ya tienes para que ocupe menos y se vea igual. Lo arrastras o lo eliges, escoges **Compatible (H.264)** o **Máximo ahorro (H.265)** y ves el peso estimado antes de empezar. Guarda `nombre_reducido.mp4` a su lado y **nunca borra el original**. |
 | **Una sola pista de audio** | Si el vídeo trae varias pistas, se queda solo la principal. |
 | **Idioma** | Ventana en **español** o **inglés**: botones **ES / EN** arriba, junto a la versión. La primera vez usa el idioma de Windows y después recuerda tu elección. |
 | **Actividad** | El botón *Ver actividad* muestra el progreso, la resolución conseguida y los avisos. Se puede detener en cualquier momento. |
@@ -171,6 +173,7 @@ Fondo grafito monocromo y un solo color de señal, el naranja.
 - [x] Ventana y README en inglés (v1.1.0)
 - [x] Comentarios del código en inglés
 - [x] Subtítulos SRT, con IA (Whisper) si la web no los da (v1.2.0)
+- [x] *Reducir peso*: comprimir vídeos que ya tienes (v1.3.0)
 - [ ] GIF de la aplicación en marcha
 - [ ] Versión `.exe` que no necesite Python instalado
 - [ ] Pruebas automáticas (nombres de archivo, repetidos, elección de calidad)
@@ -199,4 +202,4 @@ también tiene que publicarse bajo la GPL y con su código fuente.
 Copyright © 2026 Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero.
 Las versiones 1.0.0 y 1.1.0 se publicaron con licencia MIT.
 
-<p align="center"><sub>VideoFetch v1.2.0 · Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero</sub></p>
+<p align="center"><sub>VideoFetch v1.3.0 · Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero</sub></p>

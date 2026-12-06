@@ -2,7 +2,7 @@
 
 Portable launcher: paths come from this file, never from the folder it is started from.
 
-Project:   VideoFetch v1.2.0
+Project:   VideoFetch v1.3.0
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -292,19 +292,30 @@ def media_duration(path):
         return 0.0
 
 
-def run_ffmpeg(command, duration, notify):
-    """Runs FFmpeg reporting the percentage. Returns (ok, error message)."""
-    process = subprocess.Popen(command + ["-progress", "pipe:1", "-nostats"], stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, text=True,
-                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    for line in process.stdout:
-        if line.startswith("out_time_us=") and duration:
-            try:
-                notify("progress", min(99.0, int(line.split("=", 1)[1]) / 1_000_000 / duration * 100))
-            except ValueError:
-                pass
-    error = process.stderr.read()
-    return process.wait() == 0, error
+def run_ffmpeg(command, duration, notify, cancelled=None):
+    """Runs FFmpeg reporting the percentage. Returns (ok, error message).
+    If cancelled() becomes true, FFmpeg is stopped and the result is not ok."""
+    import tempfile
+    # Errors go to a temporary file: a full stderr pipe could freeze FFmpeg on long videos.
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as errors:
+        process = subprocess.Popen(command + ["-progress", "pipe:1", "-nostats"], stdout=subprocess.PIPE,
+                                   stderr=errors, text=True,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        stopped = False
+        for line in process.stdout:
+            if cancelled and cancelled():
+                process.kill()
+                stopped = True
+                break
+            if line.startswith("out_time_us=") and duration:
+                try:
+                    notify("progress", min(99.0, int(line.split("=", 1)[1]) / 1_000_000 / duration * 100))
+                except ValueError:
+                    pass
+        code = process.wait()
+        errors.seek(0)
+        error = errors.read()
+    return code == 0 and not stopped, error
 
 
 def make_editor_fix(downloader, notify, quality="original"):
@@ -387,6 +398,307 @@ def make_editor_fix(downloader, notify, quality="original"):
 
 
 # ── Subtitles: from the site or created with AI (Whisper) ─────────────────
+# ── Reduce size (compress a video already on the computer) ─────────────
+# Two modes. "compatible" = H.264 (every editor and player reads it).
+# "max" = H.265 / HEVC (about half the size of H.264 for the same look, but some
+# editors and old phones do not read it). Graphics card first, then the CPU.
+# Each encoder may appear twice: first with extra quality options and then plain,
+# in case an older card or driver does not accept the extras.
+# The quality values keep the picture visually the same; a top bitrate (see
+# reduce_targets) makes sure the file really gets smaller.
+REDUCE_ENCODERS = {
+    "compatible": [
+        ("h264_nvenc", ["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "25",
+                        "-b:v", "0", "-spatial-aq", "1", "-temporal-aq", "1", "-rc-lookahead", "32",
+                        "-pix_fmt", "yuv420p"]),
+        ("h264_nvenc", ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "25", "-b:v", "0",
+                        "-pix_fmt", "yuv420p"]),
+        ("h264_qsv", ["-c:v", "h264_qsv", "-preset", "slower", "-global_quality", "25", "-look_ahead", "1",
+                      "-pix_fmt", "nv12"]),
+        ("h264_qsv", ["-c:v", "h264_qsv", "-global_quality", "25", "-pix_fmt", "nv12"]),
+        ("h264_amf", ["-c:v", "h264_amf", "-quality", "quality", "-rc", "qvbr", "-qvbr_quality_level", "24",
+                      "-pix_fmt", "yuv420p"]),
+        ("h264_amf", ["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", "23", "-qp_p", "25",
+                      "-pix_fmt", "yuv420p"]),
+        ("libx264", ["-c:v", "libx264", "-crf", "23", "-preset", "medium", "-pix_fmt", "yuv420p"]),
+    ],
+    "max": [
+        ("hevc_nvenc", ["-c:v", "hevc_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "28",
+                        "-b:v", "0", "-spatial-aq", "1", "-temporal-aq", "1", "-rc-lookahead", "32",
+                        "-pix_fmt", "yuv420p", "-tag:v", "hvc1"]),
+        ("hevc_nvenc", ["-c:v", "hevc_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "28", "-b:v", "0",
+                        "-pix_fmt", "yuv420p", "-tag:v", "hvc1"]),
+        ("hevc_qsv", ["-c:v", "hevc_qsv", "-preset", "slower", "-global_quality", "27", "-look_ahead", "1",
+                      "-pix_fmt", "nv12", "-tag:v", "hvc1"]),
+        ("hevc_qsv", ["-c:v", "hevc_qsv", "-global_quality", "27", "-pix_fmt", "nv12", "-tag:v", "hvc1"]),
+        ("hevc_amf", ["-c:v", "hevc_amf", "-quality", "quality", "-rc", "qvbr", "-qvbr_quality_level", "26",
+                      "-pix_fmt", "yuv420p", "-tag:v", "hvc1"]),
+        ("hevc_amf", ["-c:v", "hevc_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", "26", "-qp_p", "28",
+                      "-pix_fmt", "yuv420p", "-tag:v", "hvc1"]),
+        ("libx265", ["-c:v", "libx265", "-crf", "26", "-preset", "medium", "-pix_fmt", "yuv420p",
+                     "-tag:v", "hvc1", "-x265-params", "log-level=error"]),
+    ],
+}
+# Video kbit/s that looks the same as a good original, by the short side of the picture
+# (H.265, H.264). Used for the estimate and as the top limit of the new file.
+REDUCE_TARGETS = [(360, 450, 750), (480, 650, 1100), (720, 1200, 2000), (1080, 2400, 4000),
+                  (1440, 4500, 7500), (100000, 9000, 15000)]
+REDUCE_AUDIO_KBPS = 128  # enough for voice and music; heavier audio is converted to this
+# If the new file keeps more than this share, it is not worth it: it is deleted.
+REDUCE_WORTH_IT = 0.90
+# Below this share the estimate warns that the video is already well compressed.
+REDUCE_SMALL_SAVING = 0.85
+VIDEO_TYPES = (".mp4", ".mkv", ".mov", ".webm", ".m4v", ".avi")
+_available_reduce = {}
+
+
+def reduce_encoders(mode):
+    """Encoders of that mode that this FFmpeg has, in order (graphics card first)."""
+    if mode not in _available_reduce:
+        listing = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        _available_reduce[mode] = [(name, args) for name, args in REDUCE_ENCODERS[mode] if f" {name} " in listing]
+    return _available_reduce[mode]
+
+
+def _number(value, default=0.0):
+    try:
+        if isinstance(value, str) and "/" in value:
+            top, bottom = value.split("/", 1)
+            return float(top) / float(bottom) if float(bottom) else default
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def video_details(path):
+    """Size, duration, picture size, frame rate, codecs and bitrates of a video on the computer."""
+    import json
+    path = Path(path)
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "stream=codec_type,codec_name,width,height,avg_frame_rate,bit_rate:format=duration,bit_rate",
+         "-of", "json", str(path)],
+        capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    data = json.loads(result.stdout or "{}")
+    streams = data.get("streams", [])
+    video = next((s for s in streams if s.get("codec_type") == "video"), {})
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), {})
+    size = path.stat().st_size
+    duration = _number(data.get("format", {}).get("duration")) or media_duration(path)
+    total_kbps = size * 8 / duration / 1000 if duration else 0
+    audio_kbps = _number(audio.get("bit_rate")) / 1000 if audio else 0
+    if audio and not audio_kbps:
+        audio_kbps = 192
+    video_kbps = _number(video.get("bit_rate")) / 1000 or max(0.0, total_kbps - audio_kbps)
+    return {"bytes": size, "duration": duration, "width": video.get("width") or 0,
+            "height": video.get("height") or 0, "fps": _number(video.get("avg_frame_rate"), 30.0),
+            "video": video.get("codec_name"), "sound": audio.get("codec_name"),
+            "video_kbps": video_kbps, "audio_kbps": audio_kbps}
+
+
+def reduce_plan(details, mode):
+    """What the new file will be: top video bitrate, how the audio is treated and the estimated size."""
+    short = min(details["width"], details["height"]) or 720
+    target = next(row for row in REDUCE_TARGETS if short <= row[0])[1 if mode == "max" else 2]
+    if details["fps"] > 40:
+        target *= 1.4  # 50/60 frames per second need more
+    source = details["video_kbps"] or target
+    # Never more than the original: the new file must always weigh less.
+    video_kbps = min(target, source * (0.80 if mode == "max" else 0.90))
+    copy_audio = details["sound"] in (None, "aac") and details["audio_kbps"] <= REDUCE_AUDIO_KBPS * 1.3
+    audio_kbps = 0 if details["sound"] is None else (details["audio_kbps"] if copy_audio else REDUCE_AUDIO_KBPS)
+    estimate = (video_kbps + audio_kbps) * 1000 / 8 * details["duration"] * 1.01  # +1 % for the MP4 container
+    estimate = min(estimate, details["bytes"])
+    return {"video_kbps": video_kbps, "copy_audio": copy_audio, "audio_kbps": audio_kbps, "estimate": estimate,
+            "small": estimate > details["bytes"] * REDUCE_SMALL_SAVING, "measured": False}
+
+
+def video_encode_args(name, video_args, plan):
+    """Encoder options plus the top bitrate. Intel (QSV) quality mode does not accept a top
+    bitrate: there the 90 % check in reduce_video protects."""
+    top = round(plan["video_kbps"] * 1.15)
+    limit = [] if "qsv" in name else ["-maxrate", f"{top}k", "-bufsize", f"{top * 2}k"]
+    return [*video_args, *limit]
+
+
+SAMPLE_SECONDS = 8.0
+
+
+def sample_estimate(path, details, mode, cancelled=lambda: False):
+    """Estimated size measured on the real video: three short pieces (beginning, middle and
+    end) are compressed with the same settings and their size is scaled to the whole video.
+    A quick sum from the bitrate alone fails: a talk with a still camera shrinks a lot,
+    a video with a lot of movement very little. Returns the plan (see reduce_plan) with
+    "estimate" and "small" measured, the plain plan if the pieces fail, or None if cancelled."""
+    plan = reduce_plan(details, mode)
+    duration = details["duration"]
+    if not duration:
+        return plan
+    if duration <= SAMPLE_SECONDS * 4:
+        pieces, length = [0.0], duration
+    else:
+        length = SAMPLE_SECONDS
+        pieces = [duration * share - length / 2 for share in (0.2, 0.5, 0.8)]
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    for name, video_args in reduce_encoders(mode):
+        args = video_encode_args(name, video_args, plan)
+        if "-tag:v" in args:  # the MP4 tag is not valid in the test container
+            index = args.index("-tag:v")
+            args = args[:index] + args[index + 2:]
+        size, seconds = 0, 0.0
+        for start in pieces:
+            if cancelled():
+                return None
+            command = ["ffmpeg", "-v", "error", "-ss", f"{start:.2f}", "-i", str(path), "-t", f"{length:.2f}",
+                       "-map", "0:v:0", "-an", *args, "-f", "matroska", "pipe:1"]
+            try:
+                done = subprocess.run(command, capture_output=True, timeout=600, creationflags=flags)
+            except (OSError, subprocess.TimeoutExpired):
+                size = 0
+                break
+            if done.returncode != 0 or not done.stdout:
+                size = 0
+                break
+            size += len(done.stdout)
+            seconds += length
+        if size and seconds:
+            # Each piece starts with a full picture, a bit heavier than the rest: -3 %.
+            video_kbps = size * 8 / seconds / 1000 * 0.97
+            estimate = (video_kbps + plan["audio_kbps"]) * 1000 / 8 * duration * 1.01
+            estimate = min(estimate, details["bytes"])
+            return {**plan, "estimate": estimate, "measured": True,
+                    "small": estimate > details["bytes"] * REDUCE_SMALL_SAVING}
+    return plan
+
+
+def video_thumbnail(path, duration, height=96):
+    """A frame of the video as PNG bytes (for the preview on screen). None if it fails."""
+    moment = max(0.0, min(duration * 0.1, 30.0)) if duration else 0.0
+    try:
+        result = subprocess.run(
+            ["ffmpeg", "-v", "error", "-ss", f"{moment:.2f}", "-i", str(path), "-frames:v", "1",
+             "-vf", f"scale=-2:{height}", "-f", "image2pipe", "-vcodec", "png", "pipe:1"],
+            capture_output=True, timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return result.stdout if result.returncode == 0 and result.stdout else None
+
+
+def add_cover(source, video, duration):
+    """Puts a frame of the video inside the MP4 as its cover, so Windows shows a picture
+    even without the paid HEVC extension. If anything fails, the video stays as it is."""
+    cover = video.with_name(video.stem + ".cover.jpg")
+    covered = video.with_name(video.stem + ".cover.mp4")
+    moment = max(0.0, min(duration * 0.1, 30.0)) if duration else 0.0
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{moment:.2f}", "-i", str(source), "-frames:v", "1",
+                        "-vf", "scale=-2:min(ih\\,720)", "-q:v", "3", str(cover)],
+                       capture_output=True, timeout=60, creationflags=flags)
+        if not cover.exists():
+            return
+        done = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(cover),
+                               "-map", "0", "-map", "1", "-c", "copy", "-disposition:v:1", "attached_pic",
+                               "-movflags", "+faststart", str(covered)],
+                              capture_output=True, timeout=1800, creationflags=flags)
+        if done.returncode == 0 and covered.exists() and covered.stat().st_size >= video.stat().st_size:
+            covered.replace(video)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    finally:
+        cover.unlink(missing_ok=True)
+        covered.unlink(missing_ok=True)
+
+
+def reduced_path(path):
+    """Free name for the new file next to the original: name_reducido.mp4, name_reducido_02.mp4..."""
+    path = Path(path)
+    stem = path.stem + t("reduced_suffix")
+    target = path.with_name(stem + ".mp4")
+    number = 2
+    while target.exists():
+        target = path.with_name(f"{stem}_{number:02d}.mp4")
+        number += 1
+    return target
+
+
+def reduce_video(path, mode, notify, cancelled=lambda: False):
+    """Compresses a video into a new MP4 next to it. The original is never touched.
+
+    Returns a dict: ok, target (the new file), before and after (bytes), encoder,
+    and reason when it fails ("cancelled", "not_worth" or the FFmpeg error)."""
+    path = Path(path)
+    details = video_details(path)
+    before = details["bytes"]
+    duration = details["duration"]
+    plan = reduce_plan(details, mode)
+    target = reduced_path(path)
+    temporary = target.with_name(target.stem + ".reduce.mp4")
+    audio = ["-c:a", "copy"] if plan["copy_audio"] else ["-c:a", "aac", "-b:a", f"{REDUCE_AUDIO_KBPS}k"]
+    result = {"ok": False, "target": target, "before": before, "after": 0, "encoder": None, "reason": ""}
+    encoders = reduce_encoders(mode)
+    if not encoders:
+        result["reason"] = t("reduce_no_encoder")
+        return result
+    ok, name = False, None
+    for name, video_args in encoders:
+        if cancelled():
+            break
+        notify("encoder", name)
+        notify("progress", 0)
+        # Top bitrate: the quality setting decides, but never above it (so the file shrinks).
+        command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(path),
+                   "-map", "0:v:0", "-map", "0:a:0?", *video_encode_args(name, video_args, plan), *audio,
+                   "-movflags", "+faststart", str(temporary)]
+        ok, error = run_ffmpeg(command, duration, notify, cancelled)
+        if ok:
+            break
+        temporary.unlink(missing_ok=True)
+        result["reason"] = error.strip()[-300:]
+        if not cancelled():
+            notify("log", t("reduce_retry", name=name))
+    if cancelled():
+        temporary.unlink(missing_ok=True)
+        result["reason"] = "cancelled"
+        return result
+    if not ok:
+        return result
+    after = temporary.stat().st_size
+    result.update(after=after, encoder=name)
+    if after > before * REDUCE_WORTH_IT:
+        # The video was already well compressed: keeping a copy almost as big makes no sense.
+        temporary.unlink(missing_ok=True)
+        result["reason"] = "not_worth"
+        return result
+    if mode == "max":
+        notify("cover", "")
+        add_cover(path, temporary, duration)
+        result["after"] = temporary.stat().st_size
+    temporary.replace(target)
+    notify("progress", 100)
+    result["ok"] = True
+    return result
+
+
+def size_text(value):
+    """Bytes as Windows shows them ("1,73 GB", "850 MB"; 1 GB = 1024 MB), decimal comma in Spanish."""
+    if value >= 1024 ** 3:
+        text = f"{value / 1024 ** 3:.2f} GB"
+    else:
+        text = f"{value / 1024 ** 2:.0f} MB"
+    return text.replace(".", ",") if get_language() == "es" else text
+
+
+def duration_text(seconds):
+    seconds = int(round(seconds or 0))
+    hours, rest = divmod(seconds, 3600)
+    minutes, seconds = divmod(rest, 60)
+    if hours:
+        return f"{hours} h {minutes:02d} min"
+    return f"{minutes} min {seconds:02d} s" if minutes else f"{seconds} s"
+
+
 WHISPER_MODEL = "small"  # good balance between quality and speed (~500 MB, downloaded once)
 MODELS = LIB / "modelos_ia"
 _whisper = None
@@ -668,11 +980,11 @@ UPDATE_LOG = APP / "videofetch_actualizar.log"
 
 
 def update():
-    """Installs / updates the download tool and the AI subtitle parts in SISTEMA.
+    """Installs / updates the download tool, the AI subtitle parts and drag and drop in SISTEMA.
     Everything shown on screen is also saved to APP\\videofetch_actualizar.log."""
     import datetime
     command = [sys.executable, "-m", "pip", "install", "--upgrade", "--target", str(LIB),
-               "yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator"]
+               "yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator", "tkinterdnd2"]
     with UPDATE_LOG.open("w", encoding="utf-8") as log:
         log.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} · {' '.join(command)}\n")
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,

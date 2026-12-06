@@ -1,4 +1,4 @@
-VIDEOFETCH v1.2.0 - VIDEO DOWNLOADER
+VIDEOFETCH v1.3.0 - VIDEO DOWNLOADER
 (Espanol: lee 00_LEEME.txt)
 
 HOW TO USE IT
@@ -19,6 +19,16 @@ video. If the site has them (YouTube, TikTok) those are used; if not (Instagram,
 X...), they are created with AI (Whisper) on your computer and translated if needed.
 The first time, run 02_ACTUALIZAR.cmd to install the AI; on first use the model
 (about 500 MB) is downloaded. An NVIDIA card makes it much faster.
+
+REDUCE SIZE
+The Reduce size button (at the bottom, next to Show activity) compresses a video
+you already have, so it takes up less space and looks the same.
+1. Drag the video into the window or press Choose video.
+2. Choose the mode: Compatible (H.264) opens in any program; Maximum saving
+   (H.265) is smaller, but some programs cannot open it.
+3. Check the estimated size and press Reduce size. It can be cancelled.
+"name_reduced.mp4" is saved in the same folder. The original is NEVER deleted.
+To drag videos in, run 02_ACTUALIZAR.cmd once.
 
 LANGUAGE
 At the top right, next to the version, there are the ES / EN buttons.

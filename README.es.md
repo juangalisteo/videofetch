@@ -97,7 +97,7 @@ GitHub Actions las ejecuta en Windows y Linux con cada cambio.
 
 ## Cómo se usa
 
-1. **01 · Enlaces**: pega un enlace por línea. Dentro del cuadro tienes los iconos de *pegar* y *limpiar*.
+1. **01 · Enlaces**: pega un enlace por línea o pulsa **Cargar archivo** para leerlos de un `.txt`. Dentro del cuadro tienes los iconos de *pegar* y *limpiar*.
 2. **02 · Formato**: MP4 o MP3.
 3. **03 · Calidad**: 720p, 1080p o Máxima (solo en MP4). El botón pequeño **SRT** de al lado: en verde = guarda también los subtítulos en `.srt`; el selector **ES / EN** elige su idioma. El interruptor **Lista** descarga todos los vídeos de una lista.
 4. **04 · Nombre del archivo** *(opcional)*: una casilla por enlace. Vacía = nombre automático.

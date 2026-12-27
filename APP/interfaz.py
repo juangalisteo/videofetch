@@ -645,6 +645,27 @@ def extract_links(text):
     return [fix_link(link.rstrip(".,;:)]}>\"'")) for link in links]
 
 
+def links_from_file(path):
+    """Reads links from a text file: full URLs or bare domains, one per line."""
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return []
+    links = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        found = extract_links(line)
+        if found:
+            links.extend(found)
+        else:
+            url = fix_link(line)
+            if url:
+                links.append(url)
+    return links
+
+
 def short_link(url, size=30):
     text = re.sub(r"^https?://(www\.)?", "", url)
     return text if len(text) <= size else text[:size - 1] + "…"
@@ -1493,6 +1514,9 @@ class App(ReduceScreen):
         eyebrow(heading, "01", t("links")).pack(side="left")
         self.counter = Chip(heading, t("videos", n=0), fg=MUTED)
         self.counter.pack(side="right")
+        self.load_file_button = Button(heading, t("load_file"), self.load_links_file,
+                                       kind="ghost", height=30, padx=10)
+        self.load_file_button.pack(side="right", padx=(0, px(6)))
         label(body, t("links_hint"), "body", MUTED).pack(anchor="w", pady=(px(2), px(14)))
 
         self.field = Panel(body, bg=FIELD, border=BORDER, radius=12, pad=6)
@@ -1806,6 +1830,22 @@ class App(ReduceScreen):
             self.urls.mark_set("insert", "end-1c")
             self.insert_links(text, "insert")
 
+    def load_links_file(self):
+        if self.running or self.reducing or self.updating or self.checking_updates:
+            return
+        chosen = filedialog.askopenfilename(
+            parent=self.root, title=t("choose_links_file"),
+            filetypes=[(t("text_files"), "*.txt"), (t("all_files"), "*.*")])
+        if not chosen:
+            return
+        links = links_from_file(chosen)
+        if not links:
+            messagebox.showinfo(t("choose_links_file"), t("no_links_file"))
+            return
+        self.urls.mark_set("insert", "end-1c")
+        self.insert_links("\n".join(links), "insert")
+        self.urls.focus_set()
+
     def paste_typed(self, event=None):
         """Ctrl+V inside the links box: same cleaning as the paste button,
         but the links go where the cursor is."""
@@ -1954,6 +1994,7 @@ class App(ReduceScreen):
             field.set_state(state)
         self.quality.configure(state="normal" if enabled and not self.audio() else "disabled")
         self.start_button.configure(state=state)
+        self.load_file_button.configure(state=state)
         self.reduce_button.configure(state=state)
         self.choose_folder_button.configure(state=state)
         self.open_toggle.configure(state=state)

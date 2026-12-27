@@ -59,6 +59,7 @@
 | **Una sola pista de audio** | Si el vídeo trae varias pistas, se queda solo la principal. |
 | **Idioma** | Ventana en **español** o **inglés**: botones **ES / EN** arriba, junto a la versión. La primera vez usa el idioma de Windows y después recuerda tu elección. |
 | **Actividad** | El botón *Ver actividad* muestra el progreso, la resolución conseguida y los avisos. Se puede detener en cualquier momento. |
+| **Actualizaciones** | Botones **Buscar actualizaciones** y **Actualizar yt-dlp** en la cabecera. La comprobación es manual y solo consulta la última versión publicada en GitHub; no envía datos del equipo. |
 
 ## Requisitos
 
@@ -191,7 +192,7 @@ Fondo grafito monocromo y un solo color de señal, el naranja.
 - [ ] GIF de la aplicación en marcha
 - [ ] Versión `.exe` que no necesite Python instalado
 - [x] Pruebas automáticas (nombres de archivo, repetidos, elección de calidad)
-- [ ] Aviso de nuevas versiones dentro de la ventana
+- [x] Aviso de nuevas versiones y actualizar yt-dlp desde la ventana
 
 ## Uso responsable
 

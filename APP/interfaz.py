@@ -871,6 +871,7 @@ def device_key(encoder):
 
 CODEC_NAMES = {"h264": "H.264", "hevc": "H.265", "vp9": "VP9", "av1": "AV1", "vp8": "VP8", "mpeg4": "MPEG-4"}
 REDUCE_MODES = ["compatible", "max"]  # same order as the Compatible / Maximum saving buttons
+REDUCE_RESOLUTIONS = ["original", "1080", "720"]  # same order as Original / 1080p / 720p
 
 
 class ReduceScreen:
@@ -883,7 +884,7 @@ class ReduceScreen:
         self.r_details = None
         self.reducing = False
         self.r_cancel = threading.Event()
-        self.r_estimates = {}  # (video, mode) -> measured estimate, so it is not measured twice
+        self.r_estimates = {}  # (video, mode, resolution) -> measured estimate, so it is not measured twice
         self.r_est_token = 0   # a newer estimate (or a reduction) makes the older one stop
         self.dnd = enable_drag_and_drop(self.root)
         if self.dnd:
@@ -966,7 +967,25 @@ class ReduceScreen:
         label(text, textvariable=self.r_mode_hint, font="body", fg=MUTED).pack(anchor="w", pady=(px(4), 0))
 
         divider()
-        eyebrow(options, "03", t("estimate")).pack(anchor="w")
+        row = tk.Frame(options, bg=SURFACE)
+        row.pack(fill="x")
+        saved_resolution = load_settings().get("reduce_resolution")
+        resolution_index = (REDUCE_RESOLUTIONS.index(saved_resolution)
+                            if saved_resolution in REDUCE_RESOLUTIONS else 0)
+        self.r_resolution = Segmented(row, ["Original", "1080p", "720p"], index=resolution_index,
+                                      command=self.r_on_resolution, min_width=330)
+        self.r_resolution.pack(side="right", padx=(px(16), 0))
+        text = tk.Frame(row, bg=SURFACE)
+        text.pack(side="left", fill="x", expand=True)
+        eyebrow(text, "03", t("reduce_resolution")).pack(anchor="w")
+        resolution_hint_keys = {"original": "hint_res_original", "1080": "hint_res_1080",
+                                "720": "hint_res_720"}
+        self.r_resolution_hint = tk.StringVar(
+            value=t(resolution_hint_keys[REDUCE_RESOLUTIONS[resolution_index]]))
+        label(text, textvariable=self.r_resolution_hint, font="body", fg=MUTED).pack(anchor="w", pady=(px(4), 0))
+
+        divider()
+        eyebrow(options, "04", t("estimate")).pack(anchor="w")
         self.r_estimate = tk.StringVar()
         label(options, textvariable=self.r_estimate, font="big", fg=TEXT).pack(anchor="w", pady=(px(8), px(10)))
         self.r_estimate_bar = Progress(options)
@@ -980,7 +999,7 @@ class ReduceScreen:
         row.pack(fill="x")
         text = tk.Frame(row, bg=SURFACE)
         text.pack(side="left", fill="x", expand=True)
-        eyebrow(text, "04", t("save_as")).pack(anchor="w")
+        eyebrow(text, "05", t("save_as")).pack(anchor="w")
         self.r_target = tk.StringVar()
         label(text, textvariable=self.r_target, font="mono", fg=TEXT).pack(anchor="w", pady=(px(5), 0))
         label(text, t("save_note"), "small", FAINT).pack(anchor="w", pady=(px(4), 0))
@@ -1169,8 +1188,18 @@ class ReduceScreen:
         self.r_register_drop()
         self.relayout_reduce()
 
+    def r_on_resolution(self, index, save=True):
+        resolution = REDUCE_RESOLUTIONS[index]
+        if save:
+            save_settings(reduce_resolution=resolution)
+        hints = {"original": "hint_res_original", "1080": "hint_res_1080", "720": "hint_res_720"}
+        self.r_resolution_hint.set(t(hints[resolution]))
+        if self.r_details:
+            self.r_on_mode(self.r_mode.current(), save=False)
+
     def r_on_mode(self, index, save=True):
         mode = REDUCE_MODES[index]
+        resolution = REDUCE_RESOLUTIONS[self.r_resolution.current()]
         if save:
             save_settings(reduce_mode=mode)
         self.r_mode_hint.set(t("hint_mode_compatible") if mode == "compatible" else t("hint_mode_max"))
@@ -1179,7 +1208,7 @@ class ReduceScreen:
         self.r_est_token += 1  # any estimate still running for another video/mode is discarded
         self.r_target.set(core.reduced_path(self.r_path).name)
         # The estimate is measured on the video itself (3 short test pieces), in the background.
-        key = (str(self.r_path), mode)
+        key = (str(self.r_path), mode, resolution)
         if key in self.r_estimates:
             self.r_show_estimate(self.r_estimates[key])
             return
@@ -1192,10 +1221,10 @@ class ReduceScreen:
 
         def work():
             try:
-                plan = core.sample_estimate(path, details, mode,
+                plan = core.sample_estimate(path, details, mode, resolution=resolution,
                                             cancelled=lambda: token != self.r_est_token or self.reducing)
             except Exception:
-                plan = core.reduce_plan(details, mode)
+                plan = core.reduce_plan(details, mode, resolution)
             if plan is not None:
                 self.events.put(("r_estimate", (token, key, plan)))
 
@@ -1222,6 +1251,7 @@ class ReduceScreen:
     def r_lock(self, locked):
         state = "disabled" if locked else "normal"
         self.r_mode.configure(state=state)
+        self.r_resolution.configure(state=state)
         self.r_back.configure(state=state)
         for widget in all_widgets(self.r_video_box):
             if isinstance(widget, Button):
@@ -1248,14 +1278,16 @@ class ReduceScreen:
         self.r_percent.set("0 %")
         self.r_status.set(t("reducing_with", device=t("device_cpu")))
         mode = REDUCE_MODES[self.r_mode.current()]
+        resolution = REDUCE_RESOLUTIONS[self.r_resolution.current()]
         # The test pieces stop (the GPU is needed now): any running estimate is discarded.
         self.r_est_token += 1
-        if (str(self.r_path), mode) not in self.r_estimates:
-            self.r_show_estimate(core.reduce_plan(self.r_details, mode))
-        self.events.put(("log", f"— {t('reduce_title')}: {self.r_path.name} ({t('mode_' + mode)})"))
-        threading.Thread(target=self.r_work, args=(self.r_path, mode), daemon=True).start()
+        if (str(self.r_path), mode, resolution) not in self.r_estimates:
+            self.r_show_estimate(core.reduce_plan(self.r_details, mode, resolution))
+        self.events.put(("log", f"— {t('reduce_title')}: {self.r_path.name} "
+                                f"({t('mode_' + mode)}, {self.r_resolution_hint.get()})"))
+        threading.Thread(target=self.r_work, args=(self.r_path, mode, resolution), daemon=True).start()
 
-    def r_work(self, path, mode):
+    def r_work(self, path, mode, resolution):
         def notify(kind, value=""):
             if kind == "progress":
                 self.events.put(("r_progress", value))
@@ -1267,7 +1299,8 @@ class ReduceScreen:
                 self.events.put(("log", value))
 
         try:
-            result = core.reduce_video(path, mode, notify, cancelled=self.r_cancel.is_set)
+            result = core.reduce_video(path, mode, notify, cancelled=self.r_cancel.is_set,
+                                       resolution=resolution)
         except Exception as exc:
             result = {"ok": False, "reason": str(exc)}
         self.events.put(("r_done", result))

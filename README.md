@@ -134,6 +134,8 @@ VideoFetch retries on its own, in this order:
 
 VideoFetch never stores or sends passwords: it only uses the session already open on your computer. If YouTube changes something and it stops working, run `02_ACTUALIZAR.cmd`.
 
+If some link in a batch fails, the ones already downloaded are removed from the list and only the failed ones remain so you can retry them.
+
 If the window ever hits an error, it is written to `APP\videofetch_errores.log`.
 
 ## Project structure

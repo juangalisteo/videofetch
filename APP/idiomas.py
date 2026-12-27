@@ -83,6 +83,8 @@ TEXTS = {
     "status_stopped": ("Detenido · {done}", "Stopped · {done}"),
     "status_failed": ("Terminado · {done} · {errors}. Mira la actividad para ver el motivo.",
                       "Finished · {done} · {errors}. Check the activity to see why."),
+    "failed_only_list": ("Se han quitado de la lista los enlaces ya descargados; quedan solo los fallidos.",
+                         "Downloaded links were removed from the list; only failed links remain."),
     "status_note": ("Listo · {done} · {note}", "Done · {done} · {note}"),
     "status_done": (("Listo · {done}. Ya está en la carpeta de destino.",
                      "Listo · {done}. Ya están en la carpeta de destino."),

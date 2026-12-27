@@ -623,6 +623,18 @@ def fix_link(text):
     return None
 
 
+def keep_failed_lines(text, failed_urls):
+    """Returns the original lines whose normalized link failed, keeping their order
+    and spelling so the name boxes still match."""
+    failed = set(failed_urls)
+    lines = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line and fix_link(line) in failed:
+            lines.append(line)
+    return lines
+
+
 def extract_links(text):
     """Keeps only the web links of a pasted text, one per item.
     Removes anything around them, such as the date and name that Telegram adds
@@ -2037,12 +2049,15 @@ class App(ReduceScreen):
         extra = dict(logger=Logger(), progress_hooks=[hook], noprogress=True, quiet=True)
         failures = 0
         completed = 0
+        failed = []
+        current_url = None
         try:
             output = output or DOWNLOADS
             output.mkdir(parents=True, exist_ok=True)
             for index, url in enumerate(urls, 1):
                 if self.cancel.is_set():
                     break
+                current_url = url
                 self.events.put(("status", t("downloading", i=index, n=len(urls))))
                 self.events.put(("progress", 0))
                 ok = core.download(url, output, quality, audio, extra=extra, notify=notify, browser=browser,
@@ -2052,13 +2067,18 @@ class App(ReduceScreen):
                     break
                 if ok:
                     completed += 1
+                    current_url = None
                 else:
                     failures += 1
+                    failed.append(url)
+                    current_url = None
         except Exception as exc:
             failures += 1
+            if current_url and current_url not in failed:
+                failed.append(current_url)
             self.events.put(("log", str(exc)))
         finally:
-            self.events.put(("done", (completed, failures, self.cancel.is_set())))
+            self.events.put(("done", (completed, failures, self.cancel.is_set(), failed)))
 
     def poll(self):
         try:
@@ -2085,9 +2105,22 @@ class App(ReduceScreen):
             pass
         self.root.after(100, self.poll)
 
-    def finish(self, completed, failures, stopped):
+    def finish(self, completed, failures, stopped, failed=None):
         self.running = False
         self.set_inputs(True)
+        if not stopped and failures and completed and failed:
+            failed_set = set(failed)
+            lines = [line.strip() for line in self.urls.get("1.0", "end-1c").splitlines() if line.strip()]
+            remaining = keep_failed_lines("\n".join(lines), failed_set)
+            if remaining and len(remaining) < len(lines):
+                for line in lines:
+                    if fix_link(line) not in failed_set:
+                        self.name_var(line).set("")
+                self.urls.delete("1.0", "end")
+                self.urls.insert("1.0", "\n".join(remaining))
+                self.urls.edit_modified(True)
+                self.update_count()
+                self.write_log(t("failed_only_list"))
         done = t("downloaded", n=completed)
         if stopped:
             self.status.set(t("status_stopped", done=done) + (" · " + t("with_error", n=failures) if failures else ""))

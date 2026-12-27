@@ -780,6 +780,14 @@ def browser_hints():
 
 BROWSER_KEYS = ["firefox", "chrome"]
 QUALITY_KEYS = ["720", "1080", "original"]  # same order as the 720p / 1080p / Best buttons
+SUBTITLE_KEYS = ["es", "en"]  # same order as the ES / EN subtitle buttons
+
+
+def subtitle_language(saved, window_language):
+    """Returns the saved subtitle language, or the window language if none is saved."""
+    if saved in SUBTITLE_KEYS:
+        return saved
+    return window_language if window_language in SUBTITLE_KEYS else "en"
 SETTINGS = APP / "videofetch_ajustes.json"
 
 
@@ -1498,9 +1506,15 @@ class App(ReduceScreen):
         self.quality = Segmented(row, ["720p", "1080p", t("quality_max")], index=quality_index,
                                  command=self.on_quality, min_width=250)
         self.quality.pack(side="right")
-        # SRT: also save subtitles (from the site, or created with AI) in the window's language.
+        # SRT: also save subtitles (from the site, or created with AI) in the chosen language.
+        saved_subtitle = load_settings().get("subtitle_lang")
+        subtitle_index = SUBTITLE_KEYS.index(subtitle_language(saved_subtitle, get_language()))
         self.srt = Toggle(row, "SRT", value=bool(load_settings().get("subtitles")), command=self.on_srt)
         self.srt.pack(side="right", padx=(0, px(10)))
+        self.subtitle_lang = Segmented(row, ["ES", "EN"], index=subtitle_index,
+                                       command=self.on_subtitle_lang, compact=True)
+        self.subtitle_lang.pack(side="right", padx=(0, px(6)))
+        self.subtitle_lang.configure(state="normal" if self.srt.value else "disabled")
         self.update_quality_hint()
 
         divider()
@@ -1621,13 +1635,18 @@ class App(ReduceScreen):
 
     def on_srt(self, value):
         save_settings(subtitles=value)
+        self.subtitle_lang.configure(state="normal" if value else "disabled")
+        self.update_quality_hint()
+
+    def on_subtitle_lang(self, index):
+        save_settings(subtitle_lang=SUBTITLE_KEYS[index])
         self.update_quality_hint()
 
     def update_quality_hint(self):
         """Hint under 03 · Quality, plus "With .srt subtitles" when SRT is on."""
         text = t("hint_quality_mp3") if self.audio() else quality_hints()[self.quality.current()]
         if self.srt.value:
-            text += " · " + t("hint_srt")
+            text += " · " + t("hint_srt") + f" ({SUBTITLE_KEYS[self.subtitle_lang.current()].upper()})"
         self.quality_hint.set(text)
 
     def on_language(self, index):
@@ -1850,6 +1869,7 @@ class App(ReduceScreen):
         self.browser.configure(state=state)
         self.language.configure(state=state)
         self.srt.configure(state=state)
+        self.subtitle_lang.configure(state="normal" if enabled and self.srt.value else "disabled")
         for field in self.name_fields:
             field.set_state(state)
         self.quality.configure(state="normal" if enabled and not self.audio() else "disabled")
@@ -1994,7 +2014,7 @@ class App(ReduceScreen):
         self.log.delete("1.0", "end")
         self.log.configure(state="disabled")
         quality = QUALITY_KEYS[self.quality.current()]
-        subtitles = get_language() if self.srt.value else None
+        subtitles = SUBTITLE_KEYS[self.subtitle_lang.current()] if self.srt.value else None
         browser = BROWSER_KEYS[self.browser.current()]
         names = {url: self.name_var(typed[url]).get().strip() for url in urls}
         if len(urls) == 1 and not names[urls[0]]:

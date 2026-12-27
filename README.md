@@ -54,7 +54,7 @@
 | **Format** | **MP4** (video with audio) or **MP3** (audio only, with the thumbnail as cover art). |
 | **Quality** | **720p**, **1080p** or **Best** (4K if the video has it). Works the same for horizontal and vertical videos. |
 | **Ready to edit** | MP4 files always come out as **H.264 + AAC**, the format Sony Vegas, Premiere and DaVinci Resolve open, and the one Windows shows thumbnails for. If the site serves another format, it is converted at the end (using an NVIDIA, Intel or AMD graphics card when available). |
-| **Subtitles (SRT)** | With the **SRT** button on, you also get `name.srt` in the window's language. It uses the site's subtitles when there are any (YouTube, including its automatic translation, and TikTok); if not (Instagram, X…), it **creates them with AI (Whisper)** on your computer and translates them if needed (the translation uses Google Translate, so only the subtitle text is sent over the Internet). |
+| **Subtitles (SRT)** | With the **SRT** button on, you also get `name.srt` in the language chosen with the small **ES / EN** selector next to it (the window language by default). It uses the site's subtitles when there are any (YouTube, including its automatic translation, and TikTok); if not (Instagram, X…), it **creates them with AI (Whisper)** on your computer and translates them if needed (the translation uses Google Translate, so only the subtitle text is sent over the Internet). |
 | **Reduce size** | The *Reduce size* button compresses a video you already have, so it takes up less space and looks the same. Drag it in or choose it, pick **Compatible (H.264)** or **Maximum saving (H.265)** and see the estimated size before starting. It saves `name_reduced.mp4` next to it and **never deletes the original**. |
 | **A single audio track** | If the video has several audio tracks, only the main one is kept. |
 | **Language** | The window comes in **English** or **Spanish**: **ES / EN** buttons at the top, next to the version. On first launch it follows the Windows language, then remembers your choice. |
@@ -100,7 +100,7 @@ GitHub Actions runs them on Windows and Linux for every change.
 
 1. **01 · Links**: paste one link per line. Inside the box you have the *paste* and *clear* icons.
 2. **02 · Format**: MP4 or MP3.
-3. **03 · Quality**: 720p, 1080p or Best (MP4 only). The small **SRT** button next to it: green = also save subtitles as `.srt`.
+3. **03 · Quality**: 720p, 1080p or Best (MP4 only). The small **SRT** button next to it: green = also save subtitles as `.srt`; the **ES / EN** selector picks their language.
 4. **04 · File name** *(optional)*: one box per link. Empty = automatic name.
 5. **05 · Destination**: `DOWNLOADS\` by default; press **Change folder** to choose another one. It is remembered.
 6. Press **Download** (or `Ctrl + Enter`). When it finishes, **Open folder** takes you to the files.

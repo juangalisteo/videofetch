@@ -1064,7 +1064,7 @@ class ReduceScreen:
         self.relayout_reduce()
 
     def r_choose(self):
-        start = self.r_path.parent if self.r_path else DOWNLOADS
+        start = self.r_path.parent if self.r_path else getattr(self, "destination", DOWNLOADS)
         patterns = " ".join("*" + ext for ext in core.VIDEO_TYPES)
         chosen = filedialog.askopenfilename(
             parent=self.root, title=t("choose_title"), initialdir=str(start if start.exists() else ROOT),
@@ -1186,7 +1186,7 @@ class ReduceScreen:
         self.r_estimate_label.configure(fg=WARNING if plan["small"] else FAINT)
 
     def r_open_folder(self):
-        folder = self.r_path.parent if self.r_path else DOWNLOADS
+        folder = self.r_path.parent if self.r_path else getattr(self, "destination", DOWNLOADS)
         folder.mkdir(exist_ok=True)
         os.startfile(str(folder))
 
@@ -1506,8 +1506,17 @@ class App(ReduceScreen):
         text = tk.Frame(row, bg=SURFACE)
         text.pack(side="left", fill="x", expand=True)
         eyebrow(text, "05", t("destination")).pack(anchor="w")
-        label(text, "VIDEOFETCH \\ DOWNLOADS", "mono", TEXT).pack(anchor="w", pady=(px(5), 0))
+        saved_destination = load_settings().get("destination")
+        self.destination = DOWNLOADS
+        if isinstance(saved_destination, str) and saved_destination.strip():
+            saved_path = Path(saved_destination).expanduser()
+            if saved_path.is_absolute():
+                self.destination = saved_path
+        self.destination_var = tk.StringVar(value=self.destination_text())
+        label(text, font="mono", fg=TEXT, textvariable=self.destination_var).pack(anchor="w", pady=(px(5), 0))
         Button(row, t("open_folder"), self.open_folder, height=36, padx=16).pack(side="right")
+        self.choose_folder_button = Button(row, t("choose_folder"), self.choose_folder, height=36, padx=16)
+        self.choose_folder_button.pack(side="right", padx=(0, px(6)))
 
         # Cookies: small line at the bottom of the card
         tk.Frame(body, bg=BORDER, height=1).pack(fill="x", pady=(px(20), px(12)))
@@ -1794,9 +1803,30 @@ class App(ReduceScreen):
             usable = self.root.winfo_screenheight() - px(90)
             self.root.geometry(f"{self.root.winfo_width()}x{min(usable, max(self.root.winfo_height(), needed))}")
 
+    def destination_text(self):
+        if self.destination == DOWNLOADS:
+            return "VIDEOFETCH \\ DOWNLOADS"
+        return short_name(str(self.destination), 56)
+
+    def choose_folder(self):
+        if self.running or self.reducing or self.updating or self.checking_updates:
+            return
+        initial = self.destination if self.destination.is_dir() else DOWNLOADS
+        chosen = filedialog.askdirectory(parent=self.root, title=t("choose_folder_title"),
+                                         initialdir=str(initial if initial.is_dir() else ROOT))
+        if not chosen:
+            return
+        self.destination = Path(chosen)
+        save_settings(destination=str(self.destination))
+        self.destination_var.set(self.destination_text())
+
     def open_folder(self):
-        folder = DOWNLOADS
-        folder.mkdir(exist_ok=True)
+        try:
+            folder = core.prepare_destination(self.destination)
+        except OSError:
+            messagebox.showerror(t("destination_failed_title"),
+                                 t("destination_failed", path=self.destination))
+            return
         os.startfile(str(folder))
 
     def set_inputs(self, enabled):
@@ -1813,6 +1843,7 @@ class App(ReduceScreen):
         self.quality.configure(state="normal" if enabled and not self.audio() else "disabled")
         self.start_button.configure(state=state)
         self.reduce_button.configure(state=state)
+        self.choose_folder_button.configure(state=state)
         self.stop_button.configure(state="disabled" if enabled else "normal")
         self.update_tools_state()
 
@@ -1934,6 +1965,12 @@ class App(ReduceScreen):
         if not shutil.which("ffmpeg"):
             messagebox.showerror(t("no_ffmpeg_title"), t("no_ffmpeg"))
             return
+        try:
+            output = core.prepare_destination(self.destination)
+        except OSError:
+            messagebox.showerror(t("destination_failed_title"),
+                                 t("destination_failed", path=self.destination))
+            return
         self.running = True
         self.note = None
         self.cancel.clear()
@@ -1950,7 +1987,7 @@ class App(ReduceScreen):
         names = {url: self.name_var(typed[url]).get().strip() for url in urls}
         if len(urls) == 1 and not names[urls[0]]:
             names[urls[0]] = self.name_var("").get().strip()
-        threading.Thread(target=self.download, args=(urls, quality, self.audio(), browser, names, subtitles),
+        threading.Thread(target=self.download, args=(urls, quality, self.audio(), browser, names, subtitles, output),
                          daemon=True).start()
 
     def stop(self):
@@ -1959,7 +1996,7 @@ class App(ReduceScreen):
         self.set_dot(WARNING)
         self.stop_button.configure(state="disabled")
 
-    def download(self, urls, quality, audio, browser=None, names=None, subtitles=None):
+    def download(self, urls, quality, audio, browser=None, names=None, subtitles=None, output=None):
         app = self
 
         class Logger:
@@ -2001,8 +2038,8 @@ class App(ReduceScreen):
         failures = 0
         completed = 0
         try:
-            output = DOWNLOADS
-            output.mkdir(exist_ok=True)
+            output = output or DOWNLOADS
+            output.mkdir(parents=True, exist_ok=True)
             for index, url in enumerate(urls, 1):
                 if self.cancel.is_set():
                     break

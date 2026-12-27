@@ -335,6 +335,26 @@ class TestOptions(unittest.TestCase):
         self.assertEqual(info["videofetch_name"], "Mi-Nombre-")
 
 
+class TestDestination(TempDirMixin, unittest.TestCase):
+    def test_creates_nested_destination(self):
+        base = self.make_dir()
+        target = base / "videos" / "pendientes"
+        self.assertEqual(d.prepare_destination(target), target)
+        self.assertTrue(target.is_dir())
+
+    def test_accepts_existing_folder_and_string_path(self):
+        base = self.make_dir()
+        self.assertEqual(d.prepare_destination(str(base)), base)
+        self.assertEqual(d.prepare_destination(base), base)
+
+    def test_rejects_file_as_destination(self):
+        base = self.make_dir()
+        file_path = base / "no_es_carpeta"
+        file_path.write_text("x", encoding="utf-8")
+        with self.assertRaises(OSError):
+            d.prepare_destination(file_path)
+
+
 class TestUpdates(unittest.TestCase):
     def test_version_tuple_and_comparison(self):
         self.assertEqual(d.version_tuple("v1.2.3"), (1, 2, 3))

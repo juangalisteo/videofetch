@@ -26,6 +26,15 @@ APP = Path(__file__).resolve().parent
 ROOT = APP.parent
 LIB = ROOT / "SISTEMA"
 DOWNLOADS = ROOT / "DOWNLOADS"
+
+
+def prepare_destination(value=None):
+    """Returns a folder for downloads, creating it if needed. Raises OSError if unusable."""
+    path = Path(value).expanduser() if value else DOWNLOADS
+    path.mkdir(parents=True, exist_ok=True)
+    if not path.is_dir():
+        raise OSError(f"Not a folder: {path}")
+    return path
 sys.path.insert(0, str(ROOT))  # in case the folder has not been reorganised yet
 sys.path.insert(0, str(LIB))
 sys.path.insert(0, str(APP))

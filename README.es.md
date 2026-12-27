@@ -60,6 +60,7 @@
 | **Idioma** | Ventana en **español** o **inglés**: botones **ES / EN** arriba, junto a la versión. La primera vez usa el idioma de Windows y después recuerda tu elección. |
 | **Actividad** | El botón *Ver actividad* muestra el progreso, la resolución conseguida y los avisos. Se puede detener en cualquier momento. |
 | **Actualizaciones** | Botones **Buscar actualizaciones** y **Actualizar yt-dlp** en la cabecera. La comprobación es manual y solo consulta la última versión publicada en GitHub; no envía datos del equipo. |
+| **Carpeta de destino** | Por defecto `DOWNLOADS\`; con **Cambiar carpeta** eliges otra y se recuerda para la próxima vez. |
 
 ## Requisitos
 
@@ -98,7 +99,7 @@ GitHub Actions las ejecuta en Windows y Linux con cada cambio.
 2. **02 · Formato**: MP4 o MP3.
 3. **03 · Calidad**: 720p, 1080p o Máxima (solo en MP4). El botón pequeño **SRT** de al lado: en verde = guarda también los subtítulos en `.srt`.
 4. **04 · Nombre del archivo** *(opcional)*: una casilla por enlace. Vacía = nombre automático.
-5. **05 · Destino**: la carpeta `DOWNLOADS\`, dentro de VideoFetch.
+5. **05 · Destino**: `DOWNLOADS\` por defecto; pulsa **Cambiar carpeta** para elegir otra. Se recuerda.
 6. Pulsa **Descargar** (o `Ctrl + Enter`). Al terminar, **Abrir carpeta** te lleva a los archivos.
 7. **ES / EN** (arriba a la derecha) cambia el idioma al momento, sin perder lo que hayas escrito.
 

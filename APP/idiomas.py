@@ -53,6 +53,13 @@ TEXTS = {
     "file_name": ("Nombre del archivo", "File name"),
     "destination": ("Destino", "Destination"),
     "open_folder": ("Abrir carpeta", "Open folder"),
+    "choose_folder": ("Cambiar carpeta", "Change folder"),
+    "choose_folder_title": ("Elige la carpeta de destino", "Choose the destination folder"),
+    "destination_failed_title": ("Carpeta no disponible", "Folder not available"),
+    "destination_failed": ("No se puede usar la carpeta de destino:\n\n{path}\n\n"
+                           "Elige otra carpeta con «Cambiar carpeta».",
+                           "Cannot use the destination folder:\n\n{path}\n\n"
+                           "Choose another folder with \"Change folder\"."),
 
     # ── Small line: cookies ──
     "cookies_firefox": ("Cookies de Firefox", "Firefox cookies"),
@@ -77,10 +84,10 @@ TEXTS = {
     "status_failed": ("Terminado · {done} · {errors}. Mira la actividad para ver el motivo.",
                       "Finished · {done} · {errors}. Check the activity to see why."),
     "status_note": ("Listo · {done} · {note}", "Done · {done} · {note}"),
-    "status_done": (("Listo · {done}. Ya está en la carpeta DOWNLOADS.",
-                     "Listo · {done}. Ya están en la carpeta DOWNLOADS."),
-                    ("Done · {done}. It's in the DOWNLOADS folder.",
-                     "Done · {done}. They're in the DOWNLOADS folder.")),
+    "status_done": (("Listo · {done}. Ya está en la carpeta de destino.",
+                     "Listo · {done}. Ya están en la carpeta de destino."),
+                    ("Done · {done}. It's in the destination folder.",
+                     "Done · {done}. They're in the destination folder.")),
 
     # ── Dialogs ──
     "no_links_title": ("Error", "Error"),
@@ -217,8 +224,8 @@ TEXTS = {
     "drop_here": ("Arrastra aquí tu vídeo", "Drag your video here"),
     "drop_or": ("o", "or"),
     "choose_video": ("Elegir vídeo", "Choose video"),
-    "drop_types": ("MP4, MKV, MOV o WEBM · Se abre en la carpeta DOWNLOADS",
-                   "MP4, MKV, MOV or WEBM · Opens in the DOWNLOADS folder"),
+    "drop_types": ("MP4, MKV, MOV o WEBM · Se abre en la carpeta de destino",
+                   "MP4, MKV, MOV or WEBM · Opens in the destination folder"),
     "drop_off": ("Para poder arrastrar vídeos, ejecuta una vez 02_ACTUALIZAR.cmd",
                  "To drag videos here, run 02_ACTUALIZAR.cmd once"),
     "choose_title": ("Elige el vídeo que quieres reducir", "Choose the video you want to reduce"),

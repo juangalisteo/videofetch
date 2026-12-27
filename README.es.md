@@ -103,7 +103,7 @@ GitHub Actions las ejecuta en Windows y Linux con cada cambio.
 4. **04 · Nombre del archivo** *(opcional)*: una casilla por enlace. Vacía = nombre automático.
 5. **05 · Destino**: `DOWNLOADS\` por defecto; pulsa **Cambiar carpeta** para elegir otra. Se recuerda.
 6. Pulsa **Descargar** (o `Ctrl + Enter`). Al terminar, **Abrir carpeta** te lleva a los archivos.
-7. **ES / EN** (arriba a la derecha) cambia el idioma al momento, sin perder lo que hayas escrito.
+7. **ES / EN** (arriba a la derecha) cambia el idioma al momento, sin perder lo que hayas escrito. La ventana recuerda su tamaño y posición.
 8. **Historial** (abajo) muestra las últimas descargas guardadas en tu equipo.
 
 También funciona desde la consola:

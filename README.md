@@ -106,7 +106,7 @@ GitHub Actions runs them on Windows and Linux for every change.
 4. **04 · File name** *(optional)*: one box per link. Empty = automatic name.
 5. **05 · Destination**: `DOWNLOADS\` by default; press **Change folder** to choose another one. It is remembered.
 6. Press **Download** (or `Ctrl + Enter`). When it finishes, **Open folder** takes you to the files.
-7. **ES / EN** (top right) switches the language instantly, without losing what you typed.
+7. **ES / EN** (top right) switches the language instantly, without losing what you typed. The window remembers its size and position.
 8. **History** (bottom) shows the last downloads saved on your computer.
 
 It also works from the console:

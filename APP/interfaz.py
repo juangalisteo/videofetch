@@ -1515,6 +1515,9 @@ class App(ReduceScreen):
                                        command=self.on_subtitle_lang, compact=True)
         self.subtitle_lang.pack(side="right", padx=(0, px(6)))
         self.subtitle_lang.configure(state="normal" if self.srt.value else "disabled")
+        self.playlists = Toggle(row, t("playlists"), value=bool(load_settings().get("playlists")),
+                                command=self.on_playlists)
+        self.playlists.pack(side="right", padx=(0, px(6)))
         self.update_quality_hint()
 
         divider()
@@ -1642,11 +1645,17 @@ class App(ReduceScreen):
         save_settings(subtitle_lang=SUBTITLE_KEYS[index])
         self.update_quality_hint()
 
+    def on_playlists(self, value):
+        save_settings(playlists=value)
+        self.update_quality_hint()
+
     def update_quality_hint(self):
-        """Hint under 03 · Quality, plus "With .srt subtitles" when SRT is on."""
+        """Hint under 03 · Quality, plus SRT and playlist notes when they are on."""
         text = t("hint_quality_mp3") if self.audio() else quality_hints()[self.quality.current()]
         if self.srt.value:
             text += " · " + t("hint_srt") + f" ({SUBTITLE_KEYS[self.subtitle_lang.current()].upper()})"
+        if self.playlists.value:
+            text += " · " + t("hint_playlist")
         self.quality_hint.set(text)
 
     def on_language(self, index):
@@ -1870,6 +1879,7 @@ class App(ReduceScreen):
         self.language.configure(state=state)
         self.srt.configure(state=state)
         self.subtitle_lang.configure(state="normal" if enabled and self.srt.value else "disabled")
+        self.playlists.configure(state=state)
         for field in self.name_fields:
             field.set_state(state)
         self.quality.configure(state="normal" if enabled and not self.audio() else "disabled")
@@ -2015,11 +2025,13 @@ class App(ReduceScreen):
         self.log.configure(state="disabled")
         quality = QUALITY_KEYS[self.quality.current()]
         subtitles = SUBTITLE_KEYS[self.subtitle_lang.current()] if self.srt.value else None
+        playlist = self.playlists.value
         browser = BROWSER_KEYS[self.browser.current()]
         names = {url: self.name_var(typed[url]).get().strip() for url in urls}
         if len(urls) == 1 and not names[urls[0]]:
             names[urls[0]] = self.name_var("").get().strip()
-        threading.Thread(target=self.download, args=(urls, quality, self.audio(), browser, names, subtitles, output),
+        threading.Thread(target=self.download,
+                         args=(urls, quality, self.audio(), browser, names, subtitles, output, playlist),
                          daemon=True).start()
 
     def stop(self):
@@ -2028,7 +2040,8 @@ class App(ReduceScreen):
         self.set_dot(WARNING)
         self.stop_button.configure(state="disabled")
 
-    def download(self, urls, quality, audio, browser=None, names=None, subtitles=None, output=None):
+    def download(self, urls, quality, audio, browser=None, names=None, subtitles=None, output=None,
+                 playlist=False):
         app = self
 
         class Logger:
@@ -2082,7 +2095,8 @@ class App(ReduceScreen):
                 self.events.put(("progress", 0))
                 ok = core.download(url, output, quality, audio, extra=extra, notify=notify, browser=browser,
                                    custom_name=(names or {}).get(url) or None,
-                                   cancelled=self.cancel.is_set, subtitles=subtitles)
+                                   cancelled=self.cancel.is_set, subtitles=subtitles,
+                                   playlist=playlist)
                 if self.cancel.is_set():
                     break
                 if ok:

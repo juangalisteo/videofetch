@@ -51,6 +51,7 @@
 |---|---|
 | **Webs** | YouTube, TikTok, Instagram, X, Facebook, Vimeo, Twitch y todas las que admite [yt-dlp](https://github.com/yt-dlp/yt-dlp). |
 | **Varios enlaces a la vez** | Un enlace por línea. Los repetidos se descargan una sola vez. |
+| **Listas de reproducción** | Interruptor **Lista** junto a la calidad: descarga todos los vídeos de una lista. Apagado (por defecto), solo descarga el vídeo del enlace. |
 | **Formato** | **MP4** (vídeo con audio) o **MP3** (solo audio, con la miniatura como carátula). |
 | **Calidad** | **720p**, **1080p** o **Máxima** (4K si el vídeo lo tiene). Funciona igual con vídeos horizontales y verticales. |
 | **Listo para editar** | Los MP4 salen siempre en **H.264 + AAC**, el formato que abren Sony Vegas, Premiere y DaVinci Resolve, y del que Windows muestra la miniatura. Si la web lo da en otro formato, se convierte al terminar (usa la tarjeta gráfica NVIDIA, Intel o AMD si la hay). |
@@ -97,7 +98,7 @@ GitHub Actions las ejecuta en Windows y Linux con cada cambio.
 
 1. **01 · Enlaces**: pega un enlace por línea. Dentro del cuadro tienes los iconos de *pegar* y *limpiar*.
 2. **02 · Formato**: MP4 o MP3.
-3. **03 · Calidad**: 720p, 1080p o Máxima (solo en MP4). El botón pequeño **SRT** de al lado: en verde = guarda también los subtítulos en `.srt`; el selector **ES / EN** elige su idioma.
+3. **03 · Calidad**: 720p, 1080p o Máxima (solo en MP4). El botón pequeño **SRT** de al lado: en verde = guarda también los subtítulos en `.srt`; el selector **ES / EN** elige su idioma. El interruptor **Lista** descarga todos los vídeos de una lista.
 4. **04 · Nombre del archivo** *(opcional)*: una casilla por enlace. Vacía = nombre automático.
 5. **05 · Destino**: `DOWNLOADS\` por defecto; pulsa **Cambiar carpeta** para elegir otra. Se recuerda.
 6. Pulsa **Descargar** (o `Ctrl + Enter`). Al terminar, **Abrir carpeta** te lleva a los archivos.
@@ -109,6 +110,7 @@ También funciona desde la consola:
 python APP\descargador.py
 python APP\descargador.py --lang en
 python APP\descargador.py --srt
+python APP\descargador.py --playlist
 ```
 
 ## Nombres de los archivos
@@ -196,6 +198,7 @@ Fondo grafito monocromo y un solo color de señal, el naranja.
 - [ ] Versión `.exe` que no necesite Python instalado
 - [x] Pruebas automáticas (nombres de archivo, repetidos, elección de calidad)
 - [x] Aviso de nuevas versiones y actualizar yt-dlp desde la ventana
+- [x] Listas de reproducción (interruptor Lista)
 
 ## Uso responsable
 

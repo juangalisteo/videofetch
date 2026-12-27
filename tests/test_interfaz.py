@@ -1,4 +1,5 @@
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -44,6 +45,20 @@ class TestInterfazHelpers(unittest.TestCase):
         self.assertEqual(interfaz.extract_links("HTTPS://a.com/1,https://b.com/2;fin"),
                          ["https://a.com/1", "https://b.com/2"])
         self.assertEqual(interfaz.extract_links("sin enlaces"), [])
+
+    def test_links_from_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "links.txt"
+            path.write_text("\ufeffyoutube.com/watch?v=1\nhttps://example.com/v\n"
+                            "[27/11/2026] Juan: https://youtu.be/abc\nno es enlace\n",
+                            encoding="utf-8")
+            self.assertEqual(interfaz.links_from_file(path),
+                             ["https://youtube.com/watch?v=1", "https://example.com/v",
+                              "https://youtu.be/abc"])
+            self.assertEqual(interfaz.links_from_file(Path(temp) / "missing.txt"), [])
+            empty = Path(temp) / "empty.txt"
+            empty.write_text("sin enlaces", encoding="utf-8")
+            self.assertEqual(interfaz.links_from_file(empty), [])
 
     def test_short_link(self):
         self.assertEqual(interfaz.short_link("https://www.example.com/a", 30), "example.com/a")

@@ -100,7 +100,7 @@ GitHub Actions runs them on Windows and Linux for every change.
 
 ## How to use it
 
-1. **01 · Links**: paste one link per line. Inside the box you have the *paste* and *clear* icons.
+1. **01 · Links**: paste one link per line or press **Load file** to read them from a `.txt`. Inside the box you have the *paste* and *clear* icons.
 2. **02 · Format**: MP4 or MP3.
 3. **03 · Quality**: 720p, 1080p or Best (MP4 only). The small **SRT** button next to it: green = also save subtitles as `.srt`; the **ES / EN** selector picks their language. The **Playlist** toggle downloads every video in a playlist.
 4. **04 · File name** *(optional)*: one box per link. Empty = automatic name.

@@ -2387,6 +2387,16 @@ class App(ReduceScreen):
             else:
                 messagebox.showinfo(t("history_title"), t("history_missing"), parent=win)
 
+        def open_selected_file():
+            entry = selected()
+            if not entry:
+                return
+            media = Path(entry["file"])
+            if media.is_file():
+                os.startfile(str(media))
+            else:
+                messagebox.showinfo(t("history_title"), t("history_missing"), parent=win)
+
         def use_link():
             entry = selected()
             if not entry:
@@ -2425,7 +2435,8 @@ class App(ReduceScreen):
         use_button.pack(side="right", padx=(0, px(6)))
         if self.running or self.reducing or self.updating or self.checking_updates:
             use_button.configure(state="disabled")
-        Button(actions, t("open_folder"), open_selected, height=38, padx=16).pack(side="right", padx=(0, px(6)))
+        Button(actions, t("open_folder"), open_selected, height=38, padx=12).pack(side="right", padx=(0, px(6)))
+        Button(actions, t("open_file"), open_selected_file, height=38, padx=12).pack(side="right", padx=(0, px(6)))
         Button(actions, t("history_remove"), remove_selected, height=38, padx=12).pack(side="right", padx=(0, px(6)))
         Button(actions, t("history_clear"), clear_all, height=38, padx=12).pack(side="right", padx=(0, px(6)))
 

@@ -83,6 +83,7 @@ TEXTS = {
     "history_title": ("Últimas descargas", "Recent downloads"),
     "history_empty": ("Todavía no hay descargas.", "No downloads yet."),
     "history_use_link": ("Usar enlace", "Use link"),
+    "open_file": ("Abrir archivo", "Open file"),
     "history_no_link": ("Esta descarga no guardó enlace.", "This download has no saved link."),
     "history_missing": ("El archivo o su carpeta ya no existe.", "The file or its folder no longer exists."),
     "history_remove": ("Quitar", "Remove"),

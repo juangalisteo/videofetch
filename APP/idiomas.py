@@ -79,6 +79,7 @@ TEXTS = {
     # ── Status, buttons and activity ──
     "ready": ("Todo listo · Añade tus enlaces para comenzar", "All set · Add your links to get started"),
     "history": ("Historial", "History"),
+    "tools": ("Herramientas", "Tools"),
     "history_title": ("Últimas descargas", "Recent downloads"),
     "history_empty": ("Todavía no hay descargas.", "No downloads yet."),
     "history_use_link": ("Usar enlace", "Use link"),

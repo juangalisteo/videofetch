@@ -458,6 +458,18 @@ class TestLinks(unittest.TestCase):
         self.assertIsNone(d.normalize_link(""))
 
 
+class TestTools(unittest.TestCase):
+    def test_tool_status_reports_missing_and_found_tools(self):
+        def fake_which(name):
+            return "/bin/ffmpeg" if name == "ffmpeg" else None
+        with mock.patch.object(d.shutil, "which", side_effect=fake_which):
+            lines = d.tool_status()
+        self.assertTrue(lines[0].startswith(d.t("c_tool") + " "))
+        self.assertIn("ffmpeg: /bin/ffmpeg", lines)
+        self.assertIn("ffprobe: " + d.t("c_not_found"), lines)
+        self.assertIn("node: " + d.t("c_not_found"), lines)
+
+
 class TestDestination(TempDirMixin, unittest.TestCase):
     def test_creates_nested_destination(self):
         base = self.make_dir()

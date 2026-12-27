@@ -51,6 +51,7 @@
 |---|---|
 | **Sites** | YouTube, TikTok, Instagram, X, Facebook, Vimeo, Twitch and every site supported by [yt-dlp](https://github.com/yt-dlp/yt-dlp). |
 | **Several links at once** | One link per line. Duplicates are downloaded only once. |
+| **Playlists** | **Playlist** toggle next to quality: downloads every video in a playlist. Off (default), only the linked video is downloaded. |
 | **Format** | **MP4** (video with audio) or **MP3** (audio only, with the thumbnail as cover art). |
 | **Quality** | **720p**, **1080p** or **Best** (4K if the video has it). Works the same for horizontal and vertical videos. |
 | **Ready to edit** | MP4 files always come out as **H.264 + AAC**, the format Sony Vegas, Premiere and DaVinci Resolve open, and the one Windows shows thumbnails for. If the site serves another format, it is converted at the end (using an NVIDIA, Intel or AMD graphics card when available). |
@@ -100,7 +101,7 @@ GitHub Actions runs them on Windows and Linux for every change.
 
 1. **01 · Links**: paste one link per line. Inside the box you have the *paste* and *clear* icons.
 2. **02 · Format**: MP4 or MP3.
-3. **03 · Quality**: 720p, 1080p or Best (MP4 only). The small **SRT** button next to it: green = also save subtitles as `.srt`; the **ES / EN** selector picks their language.
+3. **03 · Quality**: 720p, 1080p or Best (MP4 only). The small **SRT** button next to it: green = also save subtitles as `.srt`; the **ES / EN** selector picks their language. The **Playlist** toggle downloads every video in a playlist.
 4. **04 · File name** *(optional)*: one box per link. Empty = automatic name.
 5. **05 · Destination**: `DOWNLOADS\` by default; press **Change folder** to choose another one. It is remembered.
 6. Press **Download** (or `Ctrl + Enter`). When it finishes, **Open folder** takes you to the files.
@@ -111,6 +112,7 @@ It also works from the console:
 ```bat
 python APP\descargador.py --lang en
 python APP\descargador.py --srt
+python APP\descargador.py --playlist
 ```
 
 ## File names
@@ -198,6 +200,7 @@ A monochrome graphite background and a single signal colour: orange.
 - [ ] `.exe` version that does not need Python installed
 - [x] Automated tests (file names, duplicates, quality selection)
 - [x] New-version notice and update yt-dlp from the window
+- [x] Playlists (Playlist toggle)
 
 ## Responsible use
 

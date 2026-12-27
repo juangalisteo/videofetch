@@ -199,13 +199,14 @@ def impersonation_available():
 SUB_CODES = {"es": ["es", "es-.*", "spa.*"], "en": ["en", "en-.*", "eng.*"]}
 
 
-def make_options(output, quality, audio=False, names=None, incognito=False, custom_name=None):
+def make_options(output, quality, audio=False, names=None, incognito=False, custom_name=None,
+                 playlist=False):
     import yt_dlp
 
     names = names or NameBook()
 
     def assign_name(info, *, incomplete=False):
-        if incomplete:
+        if incomplete or info.get("_type") in ("playlist", "multi_video"):
             return None
         identity = (info.get("extractor_key"), info.get("id"))
         if identity not in names.assigned:
@@ -233,7 +234,7 @@ def make_options(output, quality, audio=False, names=None, incognito=False, cust
         "match_filter": assign_name,
         "windowsfilenames": True,
         "merge_output_format": "mp4",
-        "noplaylist": True,
+        "noplaylist": not playlist,
         "continuedl": True,
         "retries": 3,
         "fragment_retries": 3,
@@ -770,13 +771,14 @@ _whisper = None
 
 
 def make_recorder(downloader, files):
-    """Remembers the final path of each downloaded file (after conversions and moves)."""
+    """Remembers the final path and page URL of each downloaded file (after conversions and moves)."""
     from yt_dlp.postprocessor.common import PostProcessor
 
     class Recorder(PostProcessor):
         def run(self, info):
             if info.get("filepath"):
-                files.append(Path(info["filepath"]))
+                page = info.get("webpage_url") or info.get("original_url")
+                files.append((Path(info["filepath"]), page))
             return [], info
 
     return Recorder(downloader)
@@ -973,7 +975,7 @@ def glob_escape(text):
 
 
 def download(url, output, quality, audio=False, extra=None, notify=None, cancelled=lambda: False,
-             browser=None, custom_name=None, subtitles=None):
+             browser=None, custom_name=None, subtitles=None, playlist=False):
     """Downloads one link. Returns True if it finished correctly.
 
     1. Normal attempt.
@@ -981,6 +983,7 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
     3. If a browser was chosen: retry with your session (cookies) from that browser,
        for protected, age-restricted or members-only videos.
     With subtitles="es" (or "en"), it also leaves name.srt next to the video.
+    With playlist=True, every entry of a playlist is downloaded.
     """
     import yt_dlp
 
@@ -1005,7 +1008,8 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
             notify("incognito", t("retry_cookies", browser=BROWSERS[browser]))
         if mode != "normal":
             remove_leftovers(output, names)
-        options = make_options(output, quality, audio, names, mode == "incognito", custom_name)
+        options = make_options(output, quality, audio, names, mode == "incognito", custom_name,
+                               playlist=playlist)
         if mode == "cookies":
             options["cookiesfrombrowser"] = (browser,)
         options.update(extra or {})
@@ -1018,9 +1022,16 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
                 downloader.add_post_processor(make_recorder(downloader, files), when="after_move")
                 if not downloader.download([url]):
                     if subtitles and files and not cancelled():
-                        media = files[-1]
-                        make_subtitles(media, subtitles, notify, cancelled, fetch=lambda: fetch_site_subtitles(
-                            url, media, subtitles, options, (extra or {}).get("logger")))
+                        logger = (extra or {}).get("logger")
+                        done = set()
+                        for media, page in files:
+                            if cancelled():
+                                break
+                            if media in done:
+                                continue
+                            done.add(media)
+                            make_subtitles(media, subtitles, notify, cancelled, fetch=lambda page=page, media=media:
+                                           fetch_site_subtitles(page or url, media, subtitles, options, logger))
                     return True
         except Exception as exc:
             if cancelled():
@@ -1139,6 +1150,7 @@ def main():
     parser.add_argument("--nombre", "--name", dest="nombre", help=t("c_help_name"))
     parser.add_argument("--lang", choices=LANGUAGES, help=t("c_help_lang"))
     parser.add_argument("--srt", action="store_true", help=t("c_help_srt"))
+    parser.add_argument("--playlist", action="store_true", help=t("c_help_playlist"))
     parser.add_argument("--update", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
@@ -1199,7 +1211,7 @@ def main():
         section(t("c_link_of", i=index, n=len(urls)))
         print("  " + url + "\n", flush=True)
         if not download(url, output, quality, audio, browser=args.cookies, custom_name=args.nombre,
-                        subtitles=get_language() if args.srt else None,
+                        subtitles=get_language() if args.srt else None, playlist=args.playlist,
                         notify=lambda kind, text="": kind != "progress" and print("  " + str(text))):
             failures += 1
     section(t("c_summary"))

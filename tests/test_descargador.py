@@ -290,6 +290,20 @@ class TestOptions(unittest.TestCase):
         hd = d.make_options(output, "1080")
         self.assertEqual(hd["format_sort"][0], "res:1080")
 
+    def test_playlist_option(self):
+        output = self.make_dir()
+        self.assertTrue(d.make_options(output, "720")["noplaylist"])
+        self.assertFalse(d.make_options(output, "720", playlist=True)["noplaylist"])
+
+    def test_recorder_keeps_path_and_url(self):
+        output = self.make_dir()
+        media = output / "video.mp4"
+        media.write_text("x", encoding="utf-8")
+        with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
+            files = []
+            d.make_recorder(ydl, files).run({"filepath": str(media), "webpage_url": "https://example.com/v"})
+        self.assertEqual(files, [(media, "https://example.com/v")])
+
     def test_audio_options(self):
         output = self.make_dir()
         options = d.make_options(output, "720", audio=True)

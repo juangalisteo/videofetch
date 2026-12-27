@@ -48,6 +48,8 @@ TEXTS = {
     "hint_max": ("La mejor calidad", "The best quality available"),
     "hint_quality_mp3": ("Audio en MP3", "MP3 audio"),
     "hint_srt": ("Con subtítulos .srt", "With .srt subtitles"),
+    "playlists": ("Lista", "Playlist"),
+    "hint_playlist": ("Lista completa", "Whole playlist"),
 
     # ── 04 Name and 05 Destination ──
     "file_name": ("Nombre del archivo", "File name"),
@@ -175,6 +177,7 @@ TEXTS = {
     "c_help_lang": ("Idioma: es o en", "Language: es or en"),
     "c_help_srt": ("Guardar también los subtítulos .srt (de la web o creados con IA)",
                    "Also save .srt subtitles (from the site or created with AI)"),
+    "c_help_playlist": ("Descargar todos los vídeos de una lista", "Download every video in a playlist"),
     "c_tool": ("Herramienta:", "Tool:"),
     "c_not_found": ("NO ENCONTRADO", "NOT FOUND"),
     "c_incognito": ("Modo incógnito completo:", "Full incognito mode:"),

@@ -21,6 +21,7 @@ Valen para cualquier agente que trabaje en este proyecto: Claude, Codex (ChatGPT
 
 - **Textos que ve el usuario:** nunca directamente en `interfaz.py` o `descargador.py`. Van en `APP/idiomas.py`, en español y en inglés, y se usan con `t("clave")`.
 - **Comentarios y descripciones del código, en inglés.**
+- **Los mensajes de los commits y los títulos de los PR, en inglés.** Los antiguos en español se quedan como están.
 - Las rutas se calculan desde `APP/descargador.py` (`ROOT`, `LIB = SISTEMA`, `DOWNLOADS`): la carpeta se puede mover.
 - Los nombres de archivos y carpetas del programa (`.cmd`, `SISTEMA`, `DOWNLOADS`, `APP`…) no se traducen ni se cambian, para no romper instalaciones.
 - Diseño: fondo grafito monocromo y un solo color de señal, el naranja `#FF5A1F`.

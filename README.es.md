@@ -132,6 +132,8 @@ VideoFetch lo reintenta solo, en este orden:
 
 VideoFetch no guarda ni envía contraseñas: solo usa la sesión abierta en tu equipo. Si YouTube cambia algo y deja de funcionar, abre `02_ACTUALIZAR.cmd`.
 
+Si en un lote falla algún enlace, los que ya se descargaron se quitan de la lista y quedan solo los fallidos para reintentarlos.
+
 Si la ventana da algún error, queda apuntado en `APP\videofetch_errores.log`.
 
 ## Estructura del proyecto

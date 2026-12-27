@@ -25,6 +25,15 @@ class TestInterfazHelpers(unittest.TestCase):
         self.assertIsNone(interfaz.fix_link("texto sin enlace"))
         self.assertIsNone(interfaz.fix_link(""))
 
+    def test_keep_failed_lines(self):
+        text = ("https://a.com/1\nyoutube.com/watch?v=2\nhttps://a.com/1\n"
+                "https://b.com/3\nno es enlace\n")
+        self.assertEqual(interfaz.keep_failed_lines(text, {"https://youtube.com/watch?v=2"}),
+                         ["youtube.com/watch?v=2"])
+        self.assertEqual(interfaz.keep_failed_lines(text, {"https://a.com/1", "https://b.com/3"}),
+                         ["https://a.com/1", "https://a.com/1", "https://b.com/3"])
+        self.assertEqual(interfaz.keep_failed_lines(text, set()), [])
+
     def test_extract_links(self):
         text = "[27/11/2026 12:53] Juan: https://youtu.be/abc https://x.com/user/status/1,"
         self.assertEqual(interfaz.extract_links(text),

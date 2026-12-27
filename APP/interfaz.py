@@ -1146,13 +1146,13 @@ class ReduceScreen:
         self.r_mode_hint.set(t("hint_mode_compatible") if mode == "compatible" else t("hint_mode_max"))
         if not self.r_details:
             return
+        self.r_est_token += 1  # any estimate still running for another video/mode is discarded
         self.r_target.set(core.reduced_path(self.r_path).name)
         # The estimate is measured on the video itself (3 short test pieces), in the background.
         key = (str(self.r_path), mode)
         if key in self.r_estimates:
             self.r_show_estimate(self.r_estimates[key])
             return
-        self.r_est_token += 1
         token = self.r_est_token
         self.r_estimate.set(t("estimating"))
         self.r_estimate_bar.set(0, ACCENT)
@@ -1161,8 +1161,11 @@ class ReduceScreen:
         path, details = self.r_path, self.r_details
 
         def work():
-            plan = core.sample_estimate(path, details, mode,
-                                        cancelled=lambda: token != self.r_est_token or self.reducing)
+            try:
+                plan = core.sample_estimate(path, details, mode,
+                                            cancelled=lambda: token != self.r_est_token or self.reducing)
+            except Exception:
+                plan = core.reduce_plan(details, mode)
             if plan is not None:
                 self.events.put(("r_estimate", (token, key, plan)))
 
@@ -1215,9 +1218,9 @@ class ReduceScreen:
         self.r_percent.set("0 %")
         self.r_status.set(t("reducing_with", device=t("device_cpu")))
         mode = REDUCE_MODES[self.r_mode.current()]
+        # The test pieces stop (the GPU is needed now): any running estimate is discarded.
+        self.r_est_token += 1
         if (str(self.r_path), mode) not in self.r_estimates:
-            # The test pieces stop (the GPU is needed now): show the quick estimate instead.
-            self.r_est_token += 1
             self.r_show_estimate(core.reduce_plan(self.r_details, mode))
         self.events.put(("log", f"— {t('reduce_title')}: {self.r_path.name} ({t('mode_' + mode)})"))
         threading.Thread(target=self.r_work, args=(self.r_path, mode), daemon=True).start()
@@ -1625,7 +1628,11 @@ class App(ReduceScreen):
             self.quality._draw()
             self.update_quality_hint()
         if keep["log"]:
-            self.write_log(keep["log"])
+            # Restore the exact log text (write_log would add an extra blank line).
+            self.log.configure(state="normal")
+            self.log.insert("end", keep["log"])
+            self.log.see("end")
+            self.log.configure(state="disabled")
         if keep["details"]:
             self.toggle_details()
         self.relayout()

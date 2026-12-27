@@ -147,14 +147,20 @@ def choose_name(output, base, audio, reserved):
             if not target.exists():
                 try:
                     path.rename(target)
-                    # Its .srt subtitles (name.srt) follow it: name_01.srt
-                    old_stem = path.name[:stem_end]
-                    subs = list(output.glob(glob_escape(old_stem) + ".srt"))
-                    subs += list(output.glob(glob_escape(old_stem) + ".*.srt"))
-                    for sub in subs:
-                        sub.rename(sub.with_name(old_stem + "_01" + sub.name[len(old_stem):]))
                 except OSError:
-                    pass
+                    continue
+                # Its .srt subtitles (name.srt) follow it: name_01.srt
+                old_stem = path.name[:stem_end]
+                subs = list(output.glob(glob_escape(old_stem) + ".srt"))
+                subs += list(output.glob(glob_escape(old_stem) + ".*.srt"))
+                for sub in subs:
+                    sub_target = sub.with_name(old_stem + "_01" + sub.name[len(old_stem):])
+                    if sub_target.exists():
+                        continue
+                    try:
+                        sub.rename(sub_target)
+                    except OSError:
+                        pass
         numbers.append(1)
     number = max(numbers) + 1
     while f"{key}_{number:02d}" in occupied:
@@ -302,23 +308,27 @@ def run_ffmpeg(command, duration, notify, cancelled=None):
                                    stderr=errors, text=True,
                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         stopped = False
-        for line in process.stdout:
-            if cancelled and cancelled():
+        try:
+            for line in process.stdout:
+                if cancelled and cancelled():
+                    stopped = True
+                    break
+                if line.startswith("out_time_us=") and duration:
+                    try:
+                        notify("progress", min(99.0, int(line.split("=", 1)[1]) / 1_000_000 / duration * 100))
+                    except ValueError:
+                        pass
+        finally:
+            # Stop FFmpeg on cancel and also on Ctrl+C or any read error.
+            if process.poll() is None:
                 process.kill()
-                stopped = True
-                break
-            if line.startswith("out_time_us=") and duration:
-                try:
-                    notify("progress", min(99.0, int(line.split("=", 1)[1]) / 1_000_000 / duration * 100))
-                except ValueError:
-                    pass
-        code = process.wait()
+            code = process.wait()
         errors.seek(0)
         error = errors.read()
     return code == 0 and not stopped, error
 
 
-def make_editor_fix(downloader, notify, quality="original"):
+def make_editor_fix(downloader, notify, quality="original", cancelled=None):
     """Last step: if the MP4 is not H.264 + AAC, converts it so video editors can read it."""
     from yt_dlp.postprocessor.common import PostProcessor
 
@@ -326,6 +336,8 @@ def make_editor_fix(downloader, notify, quality="original"):
         def run(self, info):
             path = info.get("filepath")
             if not path or not shutil.which("ffprobe"):
+                return [], info
+            if cancelled and cancelled():
                 return [], info
             path = Path(path)
             details = probe_info(path)
@@ -360,16 +372,23 @@ def make_editor_fix(downloader, notify, quality="original"):
             encoders = video_encoders() if fix_video else [("copy", ["-c:v", "copy"])]
             ok, error = False, ""
             for name, video_args in encoders:
+                if cancelled and cancelled():
+                    break
                 command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(path),
                            "-map", "0:v:0", "-map", "0:a:0?", *scale, *video_args]
                 command += ["-c:a", "aac", "-b:a", "192k"] if fix_audio else ["-c:a", "copy"]
                 command += ["-movflags", "+faststart", str(temporary)]
-                ok, error = run_ffmpeg(command, duration, notify)
+                ok, error = run_ffmpeg(command, duration, notify, cancelled)
                 if ok:
                     if fix_video:
                         notify("log", t("converted_with", name=name))
                     break
                 temporary.unlink(missing_ok=True)
+                if cancelled and cancelled():
+                    break
+            if cancelled and cancelled():
+                temporary.unlink(missing_ok=True)
+                return [], info
             if not ok:
                 notify("log", t("convert_failed") + error.strip()[-300:])
                 return [], info
@@ -525,6 +544,40 @@ def video_encode_args(name, video_args, plan):
 SAMPLE_SECONDS = 8.0
 
 
+def sample_piece_size(command, cancelled, timeout=600):
+    """Runs one test encode writing to a temporary file. Returns its size, or None if it fails
+    or is cancelled. The output is not kept in memory."""
+    import os
+    import tempfile
+    import time
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    with tempfile.TemporaryFile() as output:
+        try:
+            process = subprocess.Popen(command, stdout=output, stderr=subprocess.DEVNULL, creationflags=flags)
+        except OSError:
+            return None
+        deadline = time.monotonic() + timeout
+        try:
+            while process.poll() is None:
+                if cancelled():
+                    process.kill()
+                    process.wait()
+                    return None
+                if time.monotonic() > deadline:
+                    process.kill()
+                    process.wait()
+                    return None
+                time.sleep(0.05)
+        except BaseException:
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+            raise
+        if process.returncode != 0:
+            return None
+        return os.fstat(output.fileno()).st_size or None
+
+
 def sample_estimate(path, details, mode, cancelled=lambda: False):
     """Estimated size measured on the real video: three short pieces (beginning, middle and
     end) are compressed with the same settings and their size is scaled to the whole video.
@@ -540,7 +593,6 @@ def sample_estimate(path, details, mode, cancelled=lambda: False):
     else:
         length = SAMPLE_SECONDS
         pieces = [duration * share - length / 2 for share in (0.2, 0.5, 0.8)]
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     for name, video_args in reduce_encoders(mode):
         args = video_encode_args(name, video_args, plan)
         if "-tag:v" in args:  # the MP4 tag is not valid in the test container
@@ -552,15 +604,13 @@ def sample_estimate(path, details, mode, cancelled=lambda: False):
                 return None
             command = ["ffmpeg", "-v", "error", "-ss", f"{start:.2f}", "-i", str(path), "-t", f"{length:.2f}",
                        "-map", "0:v:0", "-an", *args, "-f", "matroska", "pipe:1"]
-            try:
-                done = subprocess.run(command, capture_output=True, timeout=600, creationflags=flags)
-            except (OSError, subprocess.TimeoutExpired):
+            piece = sample_piece_size(command, cancelled)
+            if cancelled():
+                return None
+            if not piece:
                 size = 0
                 break
-            if done.returncode != 0 or not done.stdout:
-                size = 0
-                break
-            size += len(done.stdout)
+            size += piece
             seconds += length
         if size and seconds:
             # Each piece starts with a full picture, a bit heavier than the rest: -3 %.
@@ -665,7 +715,7 @@ def reduce_video(path, mode, notify, cancelled=lambda: False):
     if not ok:
         return result
     after = temporary.stat().st_size
-    result.update(after=after, encoder=name)
+    result.update(after=after, encoder=name, reason="")
     if after > before * REDUCE_WORTH_IT:
         # The video was already well compressed: keeping a copy almost as big makes no sense.
         temporary.unlink(missing_ok=True)
@@ -674,6 +724,10 @@ def reduce_video(path, mode, notify, cancelled=lambda: False):
     if mode == "max":
         notify("cover", "")
         add_cover(path, temporary, duration)
+        if cancelled():
+            temporary.unlink(missing_ok=True)
+            result["reason"] = "cancelled"
+            return result
         result["after"] = temporary.stat().st_size
     temporary.replace(target)
     notify("progress", 100)
@@ -948,7 +1002,7 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
         try:
             with yt_dlp.YoutubeDL(options) as downloader:
                 if not audio:
-                    downloader.add_post_processor(make_editor_fix(downloader, notify, quality),
+                    downloader.add_post_processor(make_editor_fix(downloader, notify, quality, cancelled),
                                                   when="post_process")
                 downloader.add_post_processor(make_recorder(downloader, files), when="after_move")
                 if not downloader.download([url]):
@@ -998,9 +1052,20 @@ def update():
     return code
 
 
+def language_from_args(argv):
+    """Reads --lang from the raw arguments so help and messages use it before parsing."""
+    for index, arg in enumerate(argv):
+        if arg == "--lang" and index + 1 < len(argv):
+            return argv[index + 1]
+        if arg.startswith("--lang="):
+            return arg.split("=", 1)[1]
+    return None
+
+
 def main():
-    if "--lang" in sys.argv[1:-1]:
-        set_language(sys.argv[sys.argv.index("--lang") + 1])
+    lang = language_from_args(sys.argv[1:])
+    if lang in LANGUAGES:
+        set_language(lang)
     parser = argparse.ArgumentParser(description=t("c_description"))
     parser.add_argument("urls", nargs="*")
     parser.add_argument("--quality", choices=["720", "1080", "original"], default="original")
@@ -1012,6 +1077,8 @@ def main():
     parser.add_argument("--update", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    if args.lang:
+        set_language(args.lang)
     if args.update:
         return update()
     import yt_dlp

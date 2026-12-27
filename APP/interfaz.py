@@ -783,6 +783,8 @@ def browser_hints():
 BROWSER_KEYS = ["firefox", "chrome"]
 QUALITY_KEYS = ["720", "1080", "original"]  # same order as the 720p / 1080p / Best buttons
 SUBTITLE_KEYS = ["es", "en"]  # same order as the ES / EN subtitle buttons
+WHISPER_KEYS = list(core.WHISPER_MODELS)  # base, small, medium
+WHISPER_LABEL_KEYS = ["whisper_fast", "whisper_normal", "whisper_precise"]
 
 
 def subtitle_language(saved, window_language):
@@ -790,6 +792,11 @@ def subtitle_language(saved, window_language):
     if saved in SUBTITLE_KEYS:
         return saved
     return window_language if window_language in SUBTITLE_KEYS else "en"
+
+
+def saved_whisper_model(value):
+    """Returns a valid saved Whisper model, or the default one."""
+    return value if value in WHISPER_KEYS else core.WHISPER_MODEL
 SETTINGS = APP / "videofetch_ajustes.json"
 
 
@@ -1509,10 +1516,16 @@ class App(ReduceScreen):
                                  command=self.on_quality, min_width=250)
         self.quality.pack(side="right")
         # SRT: also save subtitles (from the site, or created with AI) in the chosen language.
-        saved_subtitle = load_settings().get("subtitle_lang")
-        subtitle_index = SUBTITLE_KEYS.index(subtitle_language(saved_subtitle, get_language()))
         self.srt = Toggle(row, "SRT", value=bool(load_settings().get("subtitles")), command=self.on_srt)
         self.srt.pack(side="right", padx=(0, px(10)))
+        saved_model = saved_whisper_model(load_settings().get("whisper_model"))
+        self.whisper_model = Segmented(row, [t(key) for key in WHISPER_LABEL_KEYS],
+                                       index=WHISPER_KEYS.index(saved_model),
+                                       command=self.on_whisper_model, compact=True)
+        self.whisper_model.pack(side="right", padx=(0, px(6)))
+        self.whisper_model.configure(state="normal" if self.srt.value else "disabled")
+        saved_subtitle = load_settings().get("subtitle_lang")
+        subtitle_index = SUBTITLE_KEYS.index(subtitle_language(saved_subtitle, get_language()))
         self.subtitle_lang = Segmented(row, ["ES", "EN"], index=subtitle_index,
                                        command=self.on_subtitle_lang, compact=True)
         self.subtitle_lang.pack(side="right", padx=(0, px(6)))
@@ -1642,11 +1655,17 @@ class App(ReduceScreen):
 
     def on_srt(self, value):
         save_settings(subtitles=value)
-        self.subtitle_lang.configure(state="normal" if value else "disabled")
+        state = "normal" if value else "disabled"
+        self.subtitle_lang.configure(state=state)
+        self.whisper_model.configure(state=state)
         self.update_quality_hint()
 
     def on_subtitle_lang(self, index):
         save_settings(subtitle_lang=SUBTITLE_KEYS[index])
+        self.update_quality_hint()
+
+    def on_whisper_model(self, index):
+        save_settings(whisper_model=WHISPER_KEYS[index])
         self.update_quality_hint()
 
     def on_playlists(self, value):
@@ -1657,7 +1676,9 @@ class App(ReduceScreen):
         """Hint under 03 · Quality, plus SRT and playlist notes when they are on."""
         text = t("hint_quality_mp3") if self.audio() else quality_hints()[self.quality.current()]
         if self.srt.value:
+            index = self.whisper_model.current()
             text += " · " + t("hint_srt") + f" ({SUBTITLE_KEYS[self.subtitle_lang.current()].upper()})"
+            text += " · " + t("hint_whisper", model=t(WHISPER_LABEL_KEYS[index]))
         if self.playlists.value:
             text += " · " + t("hint_playlist")
         self.quality_hint.set(text)
@@ -1882,7 +1903,9 @@ class App(ReduceScreen):
         self.browser.configure(state=state)
         self.language.configure(state=state)
         self.srt.configure(state=state)
-        self.subtitle_lang.configure(state="normal" if enabled and self.srt.value else "disabled")
+        subtitle_state = "normal" if enabled and self.srt.value else "disabled"
+        self.subtitle_lang.configure(state=subtitle_state)
+        self.whisper_model.configure(state=subtitle_state)
         self.playlists.configure(state=state)
         for field in self.name_fields:
             field.set_state(state)
@@ -2029,13 +2052,15 @@ class App(ReduceScreen):
         self.log.configure(state="disabled")
         quality = QUALITY_KEYS[self.quality.current()]
         subtitles = SUBTITLE_KEYS[self.subtitle_lang.current()] if self.srt.value else None
+        subtitle_model = WHISPER_KEYS[self.whisper_model.current()] if self.srt.value else core.WHISPER_MODEL
         playlist = self.playlists.value
         browser = BROWSER_KEYS[self.browser.current()]
         names = {url: self.name_var(typed[url]).get().strip() for url in urls}
         if len(urls) == 1 and not names[urls[0]]:
             names[urls[0]] = self.name_var("").get().strip()
         threading.Thread(target=self.download,
-                         args=(urls, quality, self.audio(), browser, names, subtitles, output, playlist),
+                         args=(urls, quality, self.audio(), browser, names, subtitles, output, playlist,
+                               subtitle_model),
                          daemon=True).start()
 
     def stop(self):
@@ -2045,7 +2070,7 @@ class App(ReduceScreen):
         self.stop_button.configure(state="disabled")
 
     def download(self, urls, quality, audio, browser=None, names=None, subtitles=None, output=None,
-                 playlist=False):
+                 playlist=False, subtitle_model="small"):
         app = self
 
         class Logger:
@@ -2101,7 +2126,7 @@ class App(ReduceScreen):
                 ok = core.download(url, output, quality, audio, extra=extra, notify=notify, browser=browser,
                                    custom_name=(names or {}).get(url) or None,
                                    cancelled=self.cancel.is_set, subtitles=subtitles,
-                                   playlist=playlist, downloaded=new_files)
+                                   playlist=playlist, downloaded=new_files, subtitle_model=subtitle_model)
                 if self.cancel.is_set():
                     break
                 if ok:

@@ -65,6 +65,12 @@ class TestInterfazHelpers(unittest.TestCase):
         self.assertEqual(interfaz.subtitle_language("fr", "en"), "en")
         self.assertEqual(interfaz.subtitle_language("fr", "fr"), "en")
 
+    def test_whisper_model_setting(self):
+        self.assertEqual(interfaz.WHISPER_KEYS, list(interfaz.core.WHISPER_MODELS))
+        self.assertEqual(interfaz.saved_whisper_model("medium"), "medium")
+        self.assertEqual(interfaz.saved_whisper_model("fr"), "small")
+        self.assertEqual(interfaz.saved_whisper_model(None), "small")
+
     def test_destination_text(self):
         class Dummy:
             destination = interfaz.DOWNLOADS

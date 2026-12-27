@@ -55,7 +55,7 @@
 | **Formato** | **MP4** (vídeo con audio) o **MP3** (solo audio, con la miniatura como carátula). |
 | **Calidad** | **720p**, **1080p** o **Máxima** (4K si el vídeo lo tiene). Funciona igual con vídeos horizontales y verticales. |
 | **Listo para editar** | Los MP4 salen siempre en **H.264 + AAC**, el formato que abren Sony Vegas, Premiere y DaVinci Resolve, y del que Windows muestra la miniatura. Si la web lo da en otro formato, se convierte al terminar (usa la tarjeta gráfica NVIDIA, Intel o AMD si la hay). |
-| **Subtítulos (SRT)** | Con el botón **SRT** encendido, también te llevas `nombre.srt` en el idioma elegido con el pequeño selector **ES / EN** de al lado (por defecto, el de la ventana). Usa los subtítulos de la web si los hay (YouTube, incluida su traducción automática, y TikTok); si no (Instagram, X…), **los crea con IA (Whisper)** en tu equipo y los traduce si hace falta (la traducción usa Google Traductor: solo se envía por Internet el texto de los subtítulos). |
+| **Subtítulos (SRT)** | Con el botón **SRT** encendido, también te llevas `nombre.srt` en el idioma elegido con el pequeño selector **ES / EN** de al lado (por defecto, el de la ventana). El selector **Rápida / Normal / Precisa** elige el modelo de IA. Usa los subtítulos de la web si los hay (YouTube, incluida su traducción automática, y TikTok); si no (Instagram, X…), **los crea con IA (Whisper)** en tu equipo y los traduce si hace falta (la traducción usa Google Traductor: solo se envía por Internet el texto de los subtítulos). |
 | **Reducir peso** | El botón *Reducir peso* comprime un vídeo que ya tienes para que ocupe menos y se vea igual. Lo arrastras o lo eliges, escoges **Compatible (H.264)** o **Máximo ahorro (H.265)** y ves el peso estimado antes de empezar. Guarda `nombre_reducido.mp4` a su lado y **nunca borra el original**. |
 | **Una sola pista de audio** | Si el vídeo trae varias pistas, se queda solo la principal. |
 | **Idioma** | Ventana en **español** o **inglés**: botones **ES / EN** arriba, junto a la versión. La primera vez usa el idioma de Windows y después recuerda tu elección. |
@@ -71,7 +71,7 @@
 - **[FFmpeg](https://ffmpeg.org/download.html)** (con `ffprobe`) en el PATH
 - **[Node.js](https://nodejs.org/)** en el PATH (lo usa yt-dlp para algunos vídeos de YouTube)
 - Conexión a Internet
-- *(Botón SRT)* unos 700 MB más de espacio: `02_ACTUALIZAR.cmd` instala Whisper y el modelo de IA (~500 MB) se descarga la primera vez que se usa. Con tarjeta NVIDIA va mucho más rápido, pero no es obligatoria.
+- *(Botón SRT)* `02_ACTUALIZAR.cmd` instala Whisper; el modelo de IA se descarga la primera vez que se usa: Rápida ~150 MB, Normal ~500 MB, Precisa ~1,5 GB. Con tarjeta NVIDIA va mucho más rápido, pero no es obligatoria.
 
 ## Instalación
 
@@ -111,12 +111,12 @@ También funciona desde la consola:
 ```bat
 python APP\descargador.py
 python APP\descargador.py --lang en
-python APP\descargador.py --srt --srt-lang en
+python APP\descargador.py --srt --srt-lang en --whisper-model medium
 python APP\descargador.py --playlist
 python APP\descargador.py --output "D:\Vídeos"
 ```
 
-Opciones útiles: `--output CARPETA` (destino), `--srt-lang es|en` y `--playlist`.
+Opciones útiles: `--output CARPETA` (destino), `--srt-lang es|en`, `--whisper-model base|small|medium` y `--playlist`.
 
 ## Nombres de los archivos
 

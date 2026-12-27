@@ -59,9 +59,9 @@
 | **Reducir peso** | El botón *Reducir peso* comprime un vídeo que ya tienes para que ocupe menos y se vea igual. Lo arrastras o lo eliges, escoges **Compatible (H.264)** o **Máximo ahorro (H.265)**, la resolución (**Original**, **1080p** o **720p**) y ves el peso estimado antes de empezar. Guarda `nombre_reducido.mp4` a su lado y **nunca borra el original**. |
 | **Una sola pista de audio** | Si el vídeo trae varias pistas, se queda solo la principal. |
 | **Idioma** | Ventana en **español** o **inglés**: botones **ES / EN** arriba, junto a la versión. La primera vez usa el idioma de Windows y después recuerda tu elección. |
-| **Actividad** | El botón *Ver actividad* muestra el progreso, la resolución conseguida y los avisos. Se puede detener en cualquier momento. |
+| **Actividad** | El botón *Ver actividad* muestra el progreso, la velocidad, el tiempo restante, la resolución conseguida y los avisos. Se puede detener en cualquier momento. |
 | **Actualizaciones** | Botones **Buscar actualizaciones** y **Actualizar yt-dlp** en la cabecera. La comprobación es manual y solo consulta la última versión publicada en GitHub; no envía datos del equipo. |
-| **Carpeta de destino** | Por defecto `DOWNLOADS\`; con **Cambiar carpeta** eliges otra y se recuerda para la próxima vez. |
+| **Carpeta de destino** | Por defecto `DOWNLOADS\`; con **Cambiar carpeta** eliges otra y se recuerda para la próxima vez. El interruptor **Abrir al terminar** abre la carpeta al acabar. |
 | **Historial** | Botón **Historial** con las últimas 50 descargas: abre su carpeta o vuelve a poner el enlace en la lista. Se guarda solo en tu equipo. |
 
 ## Requisitos

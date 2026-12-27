@@ -1435,6 +1435,7 @@ class App(ReduceScreen):
         self.running = False
         self.updating = False
         self.checking_updates = False
+        self.note = None
         self.cancel = threading.Event()
         setup_fonts(root)
         root.title("VideoFetch")
@@ -1594,6 +1595,10 @@ class App(ReduceScreen):
         Button(row, t("open_folder"), self.open_folder, height=36, padx=16).pack(side="right")
         self.choose_folder_button = Button(row, t("choose_folder"), self.choose_folder, height=36, padx=16)
         self.choose_folder_button.pack(side="right", padx=(0, px(6)))
+        self.open_toggle = Toggle(row, t("open_when_done"),
+                                  value=bool(load_settings().get("open_when_done")),
+                                  command=self.on_open_when_done)
+        self.open_toggle.pack(side="right", padx=(0, px(6)))
 
         # Cookies: small line at the bottom of the card
         tk.Frame(body, bg=BORDER, height=1).pack(fill="x", pady=(px(20), px(12)))
@@ -1618,6 +1623,8 @@ class App(ReduceScreen):
             side="left", fill="x", expand=True)
         self.percent = tk.StringVar(value="")
         label(status_row, textvariable=self.percent, font="mono", fg=MUTED).pack(side="right")
+        self.stats = tk.StringVar(value="")
+        label(status_row, textvariable=self.stats, font="mono", fg=MUTED).pack(side="right", padx=(0, px(10)))
         self.progress = Progress(frame)
         self.progress.pack(fill="x")
 
@@ -1681,6 +1688,9 @@ class App(ReduceScreen):
     def on_browser(self, index):
         self.browser_hint.set(browser_hints()[index])
         save_settings(browser=BROWSER_KEYS[index])
+
+    def on_open_when_done(self, value):
+        save_settings(open_when_done=value)
 
     def on_quality(self, index):
         save_settings(quality=QUALITY_KEYS[index])
@@ -1946,6 +1956,7 @@ class App(ReduceScreen):
         self.start_button.configure(state=state)
         self.reduce_button.configure(state=state)
         self.choose_folder_button.configure(state=state)
+        self.open_toggle.configure(state=state)
         self.stop_button.configure(state="disabled" if enabled else "normal")
         self.update_tools_state()
 
@@ -2080,6 +2091,7 @@ class App(ReduceScreen):
         self.set_dot(ACCENT)
         self.progress.set(0, ACCENT)
         self.percent.set("0 %")
+        self.stats.set("")
         self.log.configure(state="normal")
         self.log.delete("1.0", "end")
         self.log.configure(state="disabled")
@@ -2099,6 +2111,7 @@ class App(ReduceScreen):
     def stop(self):
         self.cancel.set()
         self.status.set(t("stopping"))
+        self.stats.set("")
         self.set_dot(WARNING)
         self.stop_button.configure(state="disabled")
 
@@ -2121,9 +2134,12 @@ class App(ReduceScreen):
             if app.cancel.is_set():
                 raise yt_dlp.utils.DownloadError(t("stopped_by_user"))
             total = data.get("total_bytes") or data.get("total_bytes_estimate")
-            if data["status"] == "downloading" and total:
-                app.events.put(("progress", min(100, data.get("downloaded_bytes", 0) / total * 100)))
+            if data["status"] == "downloading":
+                if total:
+                    app.events.put(("progress", min(100, data.get("downloaded_bytes", 0) / total * 100)))
+                app.events.put(("stats", (data.get("speed"), data.get("eta"))))
             elif data["status"] == "finished":
+                app.events.put(("stats", (None, None)))
                 app.events.put(("status", t("to_mp3") if audio else t("merging")))
 
         def notify(kind, text=""):
@@ -2138,6 +2154,7 @@ class App(ReduceScreen):
                 app.events.put(("status", text))
                 app.events.put(("log", "— " + text))
                 app.events.put(("progress", 0))
+                app.events.put(("stats", (None, None)))
             else:
                 app.events.put(("log", text))
 
@@ -2155,6 +2172,7 @@ class App(ReduceScreen):
                 current_url = url
                 self.events.put(("status", t("downloading", i=index, n=len(urls))))
                 self.events.put(("progress", 0))
+                self.events.put(("stats", (None, None)))
                 new_files = []
                 ok = core.download(url, output, quality, audio, extra=extra, notify=notify, browser=browser,
                                    custom_name=(names or {}).get(url) or None,
@@ -2188,6 +2206,8 @@ class App(ReduceScreen):
                 elif kind == "progress":
                     self.progress.set(value)
                     self.percent.set(f"{value:.0f} %")
+                elif kind == "stats":
+                    self.stats.set(core.download_stats(*value))
                 elif kind == "note":
                     self.note = value
                 elif kind == "done":
@@ -2220,6 +2240,7 @@ class App(ReduceScreen):
                 self.urls.edit_modified(True)
                 self.update_count()
                 self.write_log(t("failed_only_list"))
+        self.stats.set("")
         done = t("downloaded", n=completed)
         if stopped:
             self.status.set(t("status_stopped", done=done) + (" · " + t("with_error", n=failures) if failures else ""))
@@ -2239,6 +2260,8 @@ class App(ReduceScreen):
             self.percent.set("100 %")
         self.set_dot(color)
         self.progress.set(self.progress.value, color)
+        if not stopped and completed and self.open_toggle.value:
+            self.open_folder()
 
     def show_history(self):
         entries = core.load_history()

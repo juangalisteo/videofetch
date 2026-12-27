@@ -839,6 +839,43 @@ def duration_text(seconds):
     return f"{minutes} min {seconds:02d} s" if minutes else f"{seconds} s"
 
 
+def speed_text(value):
+    """Download speed as short text, or '' if it is not available."""
+    try:
+        value = float(value or 0)
+    except (TypeError, ValueError):
+        return ""
+    if value <= 0:
+        return ""
+    if value >= 1024 ** 2:
+        text = f"{value / 1024 ** 2:.1f} MB/s"
+    elif value >= 1024:
+        text = f"{value / 1024:.0f} kB/s"
+    else:
+        text = f"{value:.0f} B/s"
+    return text.replace(".", ",") if get_language() == "es" else text
+
+
+def eta_text(seconds):
+    """Remaining time as short text, or '' if it is not available."""
+    try:
+        seconds = int(seconds or 0)
+    except (TypeError, ValueError):
+        return ""
+    if seconds <= 0:
+        return ""
+    hours, rest = divmod(seconds, 3600)
+    minutes, seconds = divmod(rest, 60)
+    if hours:
+        return f"{hours} h {minutes:02d} min"
+    return f"{minutes} min {seconds:02d} s" if minutes else f"{seconds} s"
+
+
+def download_stats(speed, eta):
+    """Speed and remaining time joined for the status line."""
+    return " · ".join(part for part in (speed_text(speed), eta_text(eta)) if part)
+
+
 WHISPER_MODEL = "small"  # good balance between quality and speed (~500 MB, downloaded once)
 WHISPER_MODELS = ("base", "small", "medium")  # fast, normal and accurate
 MODELS = LIB / "modelos_ia"

@@ -368,6 +368,31 @@ class TestOptions(unittest.TestCase):
         self.assertEqual(info["videofetch_name"], "Mi-Nombre-")
 
 
+class TestStats(LanguageMixin, unittest.TestCase):
+    def test_speed_text(self):
+        idiomas.set_language("en")
+        self.assertEqual(d.speed_text(None), "")
+        self.assertEqual(d.speed_text(0), "")
+        self.assertEqual(d.speed_text(512), "512 B/s")
+        self.assertEqual(d.speed_text(2048), "2 kB/s")
+        self.assertEqual(d.speed_text(2.5 * 1024 ** 2), "2.5 MB/s")
+        idiomas.set_language("es")
+        self.assertEqual(d.speed_text(2.5 * 1024 ** 2), "2,5 MB/s")
+
+    def test_eta_text(self):
+        self.assertEqual(d.eta_text(None), "")
+        self.assertEqual(d.eta_text(0), "")
+        self.assertEqual(d.eta_text(9), "9 s")
+        self.assertEqual(d.eta_text(65), "1 min 05 s")
+        self.assertEqual(d.eta_text(3661), "1 h 01 min")
+
+    def test_download_stats(self):
+        idiomas.set_language("en")
+        self.assertEqual(d.download_stats(None, None), "")
+        self.assertEqual(d.download_stats(1024 ** 2, 65), "1.0 MB/s · 1 min 05 s")
+        self.assertEqual(d.download_stats(None, 30), "30 s")
+
+
 class TestHistory(TempDirMixin, unittest.TestCase):
     def test_missing_and_invalid_history(self):
         base = self.make_dir()

@@ -59,9 +59,9 @@
 | **Reduce size** | The *Reduce size* button compresses a video you already have, so it takes up less space and looks the same. Drag it in or choose it, pick **Compatible (H.264)** or **Maximum saving (H.265)**, the resolution (**Original**, **1080p** or **720p**) and see the estimated size before starting. It saves `name_reduced.mp4` next to it and **never deletes the original**. |
 | **A single audio track** | If the video has several audio tracks, only the main one is kept. |
 | **Language** | The window comes in **English** or **Spanish**: **ES / EN** buttons at the top, next to the version. On first launch it follows the Windows language, then remembers your choice. |
-| **Activity** | The *Show activity* button displays progress, the resolution obtained and any warnings. You can stop at any time. |
+| **Activity** | The *Show activity* button displays progress, speed, remaining time, the resolution obtained and any warnings. You can stop at any time. |
 | **Updates** | **Check for updates** and **Update yt-dlp** buttons in the header. The check is manual and only asks GitHub for the latest published version; no computer data is sent. |
-| **Destination folder** | `DOWNLOADS\` by default; use **Change folder** to pick another one, remembered for next time. |
+| **Destination folder** | `DOWNLOADS\` by default; use **Change folder** to pick another one, remembered for next time. The **Open when done** toggle opens the folder when it finishes. |
 | **History** | **History** button with the last 50 downloads: open their folder or put the link back in the list. Stored only on your computer. |
 
 ## Requirements

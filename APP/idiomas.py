@@ -69,6 +69,13 @@ TEXTS = {
 
     # ── Status, buttons and activity ──
     "ready": ("Todo listo · Añade tus enlaces para comenzar", "All set · Add your links to get started"),
+    "history": ("Historial", "History"),
+    "history_title": ("Últimas descargas", "Recent downloads"),
+    "history_empty": ("Todavía no hay descargas.", "No downloads yet."),
+    "history_use_link": ("Usar enlace", "Use link"),
+    "history_no_link": ("Esta descarga no guardó enlace.", "This download has no saved link."),
+    "history_missing": ("El archivo o su carpeta ya no existe.", "The file or its folder no longer exists."),
+    "close": ("Cerrar", "Close"),
     "show_activity": ("Ver actividad", "Show activity"),
     "hide_activity": ("Ocultar actividad", "Hide activity"),
     "download": ("Descargar", "Download"),

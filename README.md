@@ -62,6 +62,7 @@
 | **Activity** | The *Show activity* button displays progress, the resolution obtained and any warnings. You can stop at any time. |
 | **Updates** | **Check for updates** and **Update yt-dlp** buttons in the header. The check is manual and only asks GitHub for the latest published version; no computer data is sent. |
 | **Destination folder** | `DOWNLOADS\` by default; use **Change folder** to pick another one, remembered for next time. |
+| **History** | **History** button with the last 50 downloads: open their folder or put the link back in the list. Stored only on your computer. |
 
 ## Requirements
 
@@ -106,6 +107,7 @@ GitHub Actions runs them on Windows and Linux for every change.
 5. **05 · Destination**: `DOWNLOADS\` by default; press **Change folder** to choose another one. It is remembered.
 6. Press **Download** (or `Ctrl + Enter`). When it finishes, **Open folder** takes you to the files.
 7. **ES / EN** (top right) switches the language instantly, without losing what you typed.
+8. **History** (bottom) shows the last downloads saved on your computer.
 
 It also works from the console:
 

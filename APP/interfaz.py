@@ -1583,6 +1583,8 @@ class App(ReduceScreen):
         # Reduce size: opens the second screen (compress a video already on the computer).
         self.reduce_button = Button(actions, t("reduce_button"), self.open_reduce, height=40, padx=16)
         self.reduce_button.pack(side="left", padx=(px(6), 0))
+        self.history_button = Button(actions, t("history"), self.show_history, kind="ghost", height=40, padx=14)
+        self.history_button.pack(side="left", padx=(px(6), 0))
         self.start_button = Button(actions, t("download"), self.start, kind="primary", height=44, padx=26)
         self.start_button.pack(side="right")
         self.stop_button = Button(actions, t("stop"), self.stop, height=44, padx=20)
@@ -2095,14 +2097,17 @@ class App(ReduceScreen):
                 current_url = url
                 self.events.put(("status", t("downloading", i=index, n=len(urls))))
                 self.events.put(("progress", 0))
+                new_files = []
                 ok = core.download(url, output, quality, audio, extra=extra, notify=notify, browser=browser,
                                    custom_name=(names or {}).get(url) or None,
                                    cancelled=self.cancel.is_set, subtitles=subtitles,
-                                   playlist=playlist)
+                                   playlist=playlist, downloaded=new_files)
                 if self.cancel.is_set():
                     break
                 if ok:
                     completed += 1
+                    if new_files:
+                        core.add_history(new_files, url)
                     current_url = None
                 else:
                     failures += 1
@@ -2176,6 +2181,77 @@ class App(ReduceScreen):
             self.percent.set("100 %")
         self.set_dot(color)
         self.progress.set(self.progress.value, color)
+
+    def show_history(self):
+        entries = core.load_history()
+        win = tk.Toplevel(self.root)
+        win.title(t("history_title"))
+        win.configure(bg=BG)
+        win.geometry(f"{px(680)}x{px(440)}")
+        win.minsize(px(520), px(320))
+        try:
+            win.transient(self.root)
+        except tk.TclError:
+            pass
+        body = tk.Frame(win, bg=BG)
+        body.pack(fill="both", expand=True, padx=px(18), pady=px(16))
+        label(body, t("history_title"), "big", TEXT).pack(anchor="w", pady=(0, px(10)))
+        if not entries:
+            label(body, t("history_empty"), "body", MUTED).pack(anchor="w", pady=(0, px(14)))
+            Button(body, t("close"), win.destroy, height=38, padx=16).pack(side="right")
+            return
+        list_frame = tk.Frame(body, bg=FIELD)
+        list_frame.pack(fill="both", expand=True)
+        listbox = tk.Listbox(list_frame, bg=FIELD, fg=TEXT, selectbackground=ACCENT_SOFT,
+                             selectforeground=TEXT, font=F["mono"], relief="flat", bd=0,
+                             highlightthickness=0, activestyle="none", exportselection=False)
+        scroll = tk.Scrollbar(list_frame, orient="vertical", command=listbox.yview)
+        listbox.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        listbox.pack(side="left", fill="both", expand=True, padx=px(8), pady=px(8))
+        for entry in entries:
+            when = entry["time"].replace("T", " ")[:16]
+            name = Path(entry["file"]).name
+            listbox.insert("end", f"{when} · {name}" if when else name)
+
+        def selected():
+            choice = listbox.curselection()
+            return entries[choice[0]] if choice else None
+
+        def open_selected():
+            entry = selected()
+            if not entry:
+                return
+            folder = Path(entry["file"]).parent
+            if folder.is_dir():
+                os.startfile(str(folder))
+            else:
+                messagebox.showinfo(t("history_title"), t("history_missing"), parent=win)
+
+        def use_link():
+            entry = selected()
+            if not entry:
+                return
+            if not entry["url"]:
+                messagebox.showinfo(t("history_title"), t("history_no_link"), parent=win)
+                return
+            if self.running or self.reducing or self.updating or self.checking_updates:
+                return
+            self.urls.delete("1.0", "end")
+            self.urls.insert("1.0", entry["url"])
+            self.urls.edit_modified(True)
+            self.update_count()
+            self.urls.focus_set()
+            win.destroy()
+
+        actions = tk.Frame(body, bg=BG)
+        actions.pack(fill="x", pady=(px(12), 0))
+        Button(actions, t("close"), win.destroy, height=38, padx=16).pack(side="right")
+        use_button = Button(actions, t("history_use_link"), use_link, height=38, padx=16)
+        use_button.pack(side="right", padx=(0, px(6)))
+        if self.running or self.reducing or self.updating or self.checking_updates:
+            use_button.configure(state="disabled")
+        Button(actions, t("open_folder"), open_selected, height=38, padx=16).pack(side="right", padx=(0, px(6)))
 
     def close(self):
         if self.reducing:

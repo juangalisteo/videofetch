@@ -349,6 +349,50 @@ class TestOptions(unittest.TestCase):
         self.assertEqual(info["videofetch_name"], "Mi-Nombre-")
 
 
+class TestHistory(TempDirMixin, unittest.TestCase):
+    def test_missing_and_invalid_history(self):
+        base = self.make_dir()
+        self.assertEqual(d.load_history(base / "missing.json"), [])
+        bad = base / "bad.json"
+        bad.write_text("not json", encoding="utf-8")
+        self.assertEqual(d.load_history(bad), [])
+        bad.write_text('{"file": "x"}', encoding="utf-8")
+        self.assertEqual(d.load_history(bad), [])
+        bad.write_text('[{"file": "x"}, "bad", {"url": "no file"}]', encoding="utf-8")
+        self.assertEqual(d.load_history(bad), [{"file": "x", "url": "", "time": ""}])
+
+    def test_add_history_newest_first_and_deduped(self):
+        base = self.make_dir()
+        history = base / "history.json"
+        first = base / "a.mp4"
+        second = base / "b.mp4"
+        d.add_history([first], "u1", time="2026-01-01T10:00:00", path=history)
+        d.add_history([second], "u2", time="2026-01-01T11:00:00", path=history)
+        entries = d.load_history(history)
+        self.assertEqual([entry["file"] for entry in entries], [str(second), str(first)])
+        self.assertEqual(entries[0], {"file": str(second), "url": "u2", "time": "2026-01-01T11:00:00"})
+        entries = d.add_history([first], "u3", time="2026-01-01T12:00:00", path=history)
+        self.assertEqual([entry["file"] for entry in entries], [str(first), str(second)])
+        self.assertEqual(entries[0]["url"], "u3")
+
+    def test_history_limit(self):
+        base = self.make_dir()
+        history = base / "history.json"
+        entries = [{"file": f"f{i}.mp4", "url": "", "time": ""} for i in range(d.HISTORY_LIMIT + 5)]
+        d.save_history(entries, history)
+        loaded = d.load_history(history)
+        self.assertEqual(len(loaded), d.HISTORY_LIMIT)
+        self.assertEqual(loaded[0]["file"], "f0.mp4")
+
+    def test_add_empty_files_returns_current(self):
+        base = self.make_dir()
+        history = base / "history.json"
+        d.add_history([base / "a.mp4"], "u1", time="t1", path=history)
+        entries = d.add_history([], "u2", path=history)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["url"], "u1")
+
+
 class TestLinks(unittest.TestCase):
     def test_normalize_link(self):
         self.assertEqual(d.normalize_link("HTTPS://Example.com/Video"), "https://Example.com/Video")

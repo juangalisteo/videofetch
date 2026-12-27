@@ -44,6 +44,52 @@ def normalize_link(text):
     if not match:
         return None
     return match.group(1).lower() + text[match.end():]
+
+
+HISTORY_FILE = APP / "videofetch_historial.json"
+HISTORY_LIMIT = 50
+
+
+def load_history(path=None):
+    """Returns saved downloads (newest first). Missing or invalid file gives []."""
+    path = Path(path) if path else HISTORY_FILE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    if not isinstance(data, list):
+        return []
+    entries = []
+    for item in data:
+        if isinstance(item, dict) and item.get("file"):
+            entries.append({"file": str(item["file"]), "url": str(item.get("url") or ""),
+                            "time": str(item.get("time") or "")})
+    return entries[:HISTORY_LIMIT]
+
+
+def save_history(entries, path=None):
+    """Saves the download history safely."""
+    path = Path(path) if path else HISTORY_FILE
+    try:
+        temporary = path.with_name(path.name + ".tmp")
+        temporary.write_text(json.dumps(entries[:HISTORY_LIMIT], ensure_ascii=False, indent=2), encoding="utf-8")
+        temporary.replace(path)
+    except OSError:
+        pass
+
+
+def add_history(files, url="", time=None, path=None):
+    """Adds downloaded files to the history (newest first), removing duplicates."""
+    if not files:
+        return load_history(path)
+    import datetime
+    stamp = time or datetime.datetime.now().isoformat(timespec="seconds")
+    new_files = [str(Path(item)) for item in files]
+    current = [entry for entry in load_history(path) if entry.get("file") not in set(new_files)]
+    entries = [{"file": item, "url": url or "", "time": stamp} for item in new_files] + current
+    entries = entries[:HISTORY_LIMIT]
+    save_history(entries, path)
+    return entries
 sys.path.insert(0, str(ROOT))  # in case the folder has not been reorganised yet
 sys.path.insert(0, str(LIB))
 sys.path.insert(0, str(APP))
@@ -985,7 +1031,7 @@ def glob_escape(text):
 
 
 def download(url, output, quality, audio=False, extra=None, notify=None, cancelled=lambda: False,
-             browser=None, custom_name=None, subtitles=None, playlist=False):
+             browser=None, custom_name=None, subtitles=None, playlist=False, downloaded=None):
     """Downloads one link. Returns True if it finished correctly.
 
     1. Normal attempt.
@@ -1031,6 +1077,8 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
                                                   when="post_process")
                 downloader.add_post_processor(make_recorder(downloader, files), when="after_move")
                 if not downloader.download([url]):
+                    if downloaded is not None:
+                        downloaded.extend(media for media, _ in files)
                     if subtitles and files and not cancelled():
                         logger = (extra or {}).get("logger")
                         done = set()
@@ -1227,10 +1275,13 @@ def main():
         section(t("c_link_of", i=index, n=len(urls)))
         print("  " + url + "\n", flush=True)
         subtitle_lang = (args.srt_lang or get_language()) if args.srt else None
+        downloaded = []
         if not download(url, output, quality, audio, browser=args.cookies, custom_name=args.nombre,
-                        subtitles=subtitle_lang, playlist=args.playlist,
+                        subtitles=subtitle_lang, playlist=args.playlist, downloaded=downloaded,
                         notify=lambda kind, text="": kind != "progress" and print("  " + str(text))):
             failures += 1
+        else:
+            add_history(downloaded, url)
     section(t("c_summary"))
     print(t("c_ok", n=len(urls) - failures))
     print(t("c_errors", n=failures))

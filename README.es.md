@@ -62,6 +62,7 @@
 | **Actividad** | El botón *Ver actividad* muestra el progreso, la resolución conseguida y los avisos. Se puede detener en cualquier momento. |
 | **Actualizaciones** | Botones **Buscar actualizaciones** y **Actualizar yt-dlp** en la cabecera. La comprobación es manual y solo consulta la última versión publicada en GitHub; no envía datos del equipo. |
 | **Carpeta de destino** | Por defecto `DOWNLOADS\`; con **Cambiar carpeta** eliges otra y se recuerda para la próxima vez. |
+| **Historial** | Botón **Historial** con las últimas 50 descargas: abre su carpeta o vuelve a poner el enlace en la lista. Se guarda solo en tu equipo. |
 
 ## Requisitos
 
@@ -103,6 +104,7 @@ GitHub Actions las ejecuta en Windows y Linux con cada cambio.
 5. **05 · Destino**: `DOWNLOADS\` por defecto; pulsa **Cambiar carpeta** para elegir otra. Se recuerda.
 6. Pulsa **Descargar** (o `Ctrl + Enter`). Al terminar, **Abrir carpeta** te lleva a los archivos.
 7. **ES / EN** (arriba a la derecha) cambia el idioma al momento, sin perder lo que hayas escrito.
+8. **Historial** (abajo) muestra las últimas descargas guardadas en tu equipo.
 
 También funciona desde la consola:
 

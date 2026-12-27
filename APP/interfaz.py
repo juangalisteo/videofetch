@@ -1662,6 +1662,8 @@ class App(ReduceScreen):
         self.reduce_button.pack(side="left", padx=(px(6), 0))
         self.history_button = Button(actions, t("history"), self.show_history, kind="ghost", height=40, padx=14)
         self.history_button.pack(side="left", padx=(px(6), 0))
+        self.tools_button = Button(actions, t("tools"), self.show_tools, kind="ghost", height=40, padx=12)
+        self.tools_button.pack(side="left", padx=(px(6), 0))
         self.start_button = Button(actions, t("download"), self.start, kind="primary", height=44, padx=26)
         self.start_button.pack(side="right")
         self.stop_button = Button(actions, t("stop"), self.stop, height=44, padx=20)
@@ -2306,6 +2308,13 @@ class App(ReduceScreen):
         self.progress.set(self.progress.value, color)
         if not stopped and completed and self.open_toggle.value:
             self.open_folder()
+
+    def show_tools(self):
+        if not self.details.winfo_manager():
+            self.toggle_details()
+        self.write_log("— " + t("tools"))
+        for line in core.tool_status():
+            self.write_log(line)
 
     def show_history(self):
         entries = core.load_history()

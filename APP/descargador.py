@@ -1189,6 +1189,16 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
     return False
 
 
+def tool_status():
+    """Returns lines with the detected version or path of each external tool."""
+    import yt_dlp
+    lines = [f"{t('c_tool')} {yt_dlp.version.__version__}"]
+    for tool in ("ffmpeg", "ffprobe", "node"):
+        lines.append(f"{tool}: {shutil.which(tool) or t('c_not_found')}")
+    lines.append(f"{t('c_incognito')} {t('c_yes') if impersonation_available() else t('c_no_update')}")
+    return lines
+
+
 UPDATE_LOG = APP / "videofetch_actualizar.log"
 ALL_PACKAGES = ("yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator", "tkinterdnd2")
 YTDLP_PACKAGE = ("yt-dlp[default,curl-cffi]",)
@@ -1301,11 +1311,9 @@ def main():
         return update()
     import yt_dlp
     if args.check:
-        print(t("c_tool"), yt_dlp.version.__version__)
-        for tool in ("ffmpeg", "ffprobe", "node"):
-            print(tool + ":", shutil.which(tool) or t("c_not_found"))
-        print(t("c_incognito"), t("c_yes") if impersonation_available() else t("c_no_update"))
-        print(t("c_destination"), DOWNLOADS)
+        for line in tool_status():
+            print(line)
+        print(t("c_destination"), args.output or DOWNLOADS)
         return 0
     if not shutil.which("ffmpeg"):
         print(t("c_no_ffmpeg"))

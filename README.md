@@ -55,7 +55,7 @@
 | **Format** | **MP4** (video with audio) or **MP3** (audio only, with the thumbnail as cover art). |
 | **Quality** | **720p**, **1080p** or **Best** (4K if the video has it). Works the same for horizontal and vertical videos. |
 | **Ready to edit** | MP4 files always come out as **H.264 + AAC**, the format Sony Vegas, Premiere and DaVinci Resolve open, and the one Windows shows thumbnails for. If the site serves another format, it is converted at the end (using an NVIDIA, Intel or AMD graphics card when available). |
-| **Subtitles (SRT)** | With the **SRT** button on, you also get `name.srt` in the language chosen with the small **ES / EN** selector next to it (the window language by default). It uses the site's subtitles when there are any (YouTube, including its automatic translation, and TikTok); if not (Instagram, X…), it **creates them with AI (Whisper)** on your computer and translates them if needed (the translation uses Google Translate, so only the subtitle text is sent over the Internet). |
+| **Subtitles (SRT)** | With the **SRT** button on, you also get `name.srt` in the language chosen with the small **ES / EN** selector next to it (the window language by default). The **Fast / Normal / Accurate** selector picks the AI model. It uses the site's subtitles when there are any (YouTube, including its automatic translation, and TikTok); if not (Instagram, X…), it **creates them with AI (Whisper)** on your computer and translates them if needed (the translation uses Google Translate, so only the subtitle text is sent over the Internet). |
 | **Reduce size** | The *Reduce size* button compresses a video you already have, so it takes up less space and looks the same. Drag it in or choose it, pick **Compatible (H.264)** or **Maximum saving (H.265)** and see the estimated size before starting. It saves `name_reduced.mp4` next to it and **never deletes the original**. |
 | **A single audio track** | If the video has several audio tracks, only the main one is kept. |
 | **Language** | The window comes in **English** or **Spanish**: **ES / EN** buttons at the top, next to the version. On first launch it follows the Windows language, then remembers your choice. |
@@ -71,7 +71,7 @@
 - **[FFmpeg](https://ffmpeg.org/download.html)** (with `ffprobe`) on the PATH
 - **[Node.js](https://nodejs.org/)** on the PATH (yt-dlp uses it for some YouTube videos)
 - An Internet connection
-- *(SRT button)* about 700 MB of extra space: `02_ACTUALIZAR.cmd` installs Whisper, and the AI model (~500 MB) downloads the first time it is used. An NVIDIA card makes it much faster, but it is not required.
+- *(SRT button)* `02_ACTUALIZAR.cmd` installs Whisper; the AI model downloads the first time it is used: Fast ~150 MB, Normal ~500 MB, Accurate ~1.5 GB. An NVIDIA card makes it much faster, but it is not required.
 
 ## Installation
 
@@ -113,12 +113,12 @@ It also works from the console:
 
 ```bat
 python APP\descargador.py --lang en
-python APP\descargador.py --srt --srt-lang en
+python APP\descargador.py --srt --srt-lang en --whisper-model medium
 python APP\descargador.py --playlist
 python APP\descargador.py --output "D:\Videos"
 ```
 
-Useful options: `--output FOLDER` (destination), `--srt-lang es|en` and `--playlist`.
+Useful options: `--output FOLDER` (destination), `--srt-lang es|en`, `--whisper-model base|small|medium` and `--playlist`.
 
 ## File names
 

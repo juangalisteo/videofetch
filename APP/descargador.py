@@ -822,8 +822,10 @@ def duration_text(seconds):
 
 
 WHISPER_MODEL = "small"  # good balance between quality and speed (~500 MB, downloaded once)
+WHISPER_MODELS = ("base", "small", "medium")  # fast, normal and accurate
 MODELS = LIB / "modelos_ia"
 _whisper = None
+_whisper_name = None
 
 
 def make_recorder(downloader, files):
@@ -852,30 +854,35 @@ def write_srt(path, cues):
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def whisper_model(notify):
-    """Loads Whisper once. Uses an NVIDIA card if it works; otherwise the CPU."""
-    global _whisper
-    if _whisper is None:
-        from faster_whisper import WhisperModel
-        if not any(MODELS.glob("models--*whisper-" + WHISPER_MODEL)):
-            notify("status", t("ai_model_download"))
-            notify("log", t("ai_model_download"))
-        device = "cpu"
+def whisper_model(notify, model_name=WHISPER_MODEL):
+    """Loads Whisper for that model. Uses an NVIDIA card if it works; otherwise the CPU."""
+    global _whisper, _whisper_name
+    if model_name not in WHISPER_MODELS:
+        model_name = WHISPER_MODEL
+    if _whisper is not None and _whisper_name == model_name:
+        return _whisper
+    from faster_whisper import WhisperModel
+    if not any(MODELS.glob("models--*whisper-" + model_name)):
+        notify("status", t("ai_model_download"))
+        notify("log", t("ai_model_download"))
+    device = "cpu"
+    try:
+        import ctranslate2
+        if ctranslate2.get_cuda_device_count() > 0:
+            device = "cuda"
+    except Exception:
+        pass
+    if device == "cuda":
         try:
-            import ctranslate2
-            if ctranslate2.get_cuda_device_count() > 0:
-                device = "cuda"
+            _whisper = (WhisperModel(model_name, device="cuda", compute_type="float16",
+                                     download_root=str(MODELS)), "cuda")
+            _whisper_name = model_name
         except Exception:
-            pass
-        if device == "cuda":
-            try:
-                _whisper = (WhisperModel(WHISPER_MODEL, device="cuda", compute_type="float16",
-                                         download_root=str(MODELS)), "cuda")
-            except Exception:
-                device = "cpu"
-        if device == "cpu":
-            _whisper = (WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8",
-                                     download_root=str(MODELS)), "cpu")
+            device = "cpu"
+    if device == "cpu":
+        _whisper = (WhisperModel(model_name, device="cpu", compute_type="int8",
+                                 download_root=str(MODELS)), "cpu")
+        _whisper_name = model_name
     return _whisper
 
 
@@ -891,13 +898,13 @@ def load_audio(media):
     return np.frombuffer(result.stdout, np.int16).astype(np.float32) / 32768.0
 
 
-def transcribe(media, notify, cancelled):
+def transcribe(media, notify, cancelled, model_name=WHISPER_MODEL):
     """Listens to the file with Whisper. Returns (language, [(start, end, text)]) or None if stopped."""
-    global _whisper
+    global _whisper, _whisper_name
     audio = load_audio(media)
     duration = len(audio) / 16000
     for _ in range(2):
-        model, device = whisper_model(notify)
+        model, device = whisper_model(notify, model_name)
         try:
             segments, info = model.transcribe(audio, vad_filter=True)
             cues = []
@@ -914,8 +921,9 @@ def transcribe(media, notify, cancelled):
             if device != "cuda":
                 raise
             # The graphics card failed (missing CUDA parts): try again on the CPU.
-            _whisper = (type(model)(WHISPER_MODEL, device="cpu", compute_type="int8",
+            _whisper = (type(model)(model_name, device="cpu", compute_type="int8",
                                     download_root=str(MODELS)), "cpu")
+            _whisper_name = model_name
     return None
 
 
@@ -963,7 +971,7 @@ def fetch_site_subtitles(url, media, lang, options, logger=None):
         downloader.download([url])
 
 
-def make_subtitles(media, lang, notify, cancelled, fetch=None):
+def make_subtitles(media, lang, notify, cancelled, fetch=None, model_name=WHISPER_MODEL):
     """Leaves name.srt next to the video: from the site if it gives them; if not, with Whisper."""
     target = media.with_name(media.stem + ".srt")
     if fetch:
@@ -990,7 +998,7 @@ def make_subtitles(media, lang, notify, cancelled, fetch=None):
     notify("status", t("subs_ai_status"))
     notify("progress", 0)
     try:
-        result = transcribe(media, notify, cancelled)
+        result = transcribe(media, notify, cancelled, model_name)
     except Exception as exc:
         notify("log", t("subs_failed") + str(exc)[-300:])
         return
@@ -1031,7 +1039,8 @@ def glob_escape(text):
 
 
 def download(url, output, quality, audio=False, extra=None, notify=None, cancelled=lambda: False,
-             browser=None, custom_name=None, subtitles=None, playlist=False, downloaded=None):
+             browser=None, custom_name=None, subtitles=None, playlist=False, downloaded=None,
+             subtitle_model=WHISPER_MODEL):
     """Downloads one link. Returns True if it finished correctly.
 
     1. Normal attempt.
@@ -1088,8 +1097,10 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
                             if media in done:
                                 continue
                             done.add(media)
-                            make_subtitles(media, subtitles, notify, cancelled, fetch=lambda page=page, media=media:
-                                           fetch_site_subtitles(page or url, media, subtitles, options, logger))
+                            make_subtitles(media, subtitles, notify, cancelled,
+                                           fetch=lambda page=page, media=media: fetch_site_subtitles(
+                                               page or url, media, subtitles, options, logger),
+                                           model_name=subtitle_model)
                     return True
         except Exception as exc:
             if cancelled():
@@ -1209,6 +1220,8 @@ def main():
     parser.add_argument("--lang", choices=LANGUAGES, help=t("c_help_lang"))
     parser.add_argument("--srt", action="store_true", help=t("c_help_srt"))
     parser.add_argument("--srt-lang", choices=LANGUAGES, help=t("c_help_srt_lang"))
+    parser.add_argument("--whisper-model", choices=WHISPER_MODELS, default=WHISPER_MODEL,
+                        help=t("c_help_whisper_model"))
     parser.add_argument("--playlist", action="store_true", help=t("c_help_playlist"))
     parser.add_argument("--output", "--destino", dest="output", help=t("c_help_output"))
     parser.add_argument("--update", action="store_true")
@@ -1278,6 +1291,7 @@ def main():
         downloaded = []
         if not download(url, output, quality, audio, browser=args.cookies, custom_name=args.nombre,
                         subtitles=subtitle_lang, playlist=args.playlist, downloaded=downloaded,
+                        subtitle_model=args.whisper_model,
                         notify=lambda kind, text="": kind != "progress" and print("  " + str(text))):
             failures += 1
         else:

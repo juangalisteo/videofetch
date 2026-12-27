@@ -923,6 +923,7 @@ class ReduceScreen:
         self.r_cancel = threading.Event()
         self.r_estimates = {}  # (video, mode, resolution) -> measured estimate, so it is not measured twice
         self.r_est_token = 0   # a newer estimate (or a reduction) makes the older one stop
+        self.r_result_path = None
         self.dnd = enable_drag_and_drop(self.root)
         if self.dnd:
             self.r_drop_cmd = self.root.register(self.r_dropped)
@@ -1118,6 +1119,7 @@ class ReduceScreen:
     def r_set_empty(self):
         """No video yet: the drop zone and the Choose video button."""
         self.r_path, self.r_details = None, None
+        self.r_result_path = None
         self.r_est_token += 1
         self.r_clear_box()
         zone = DropZone(self.r_video_box, bg=FIELD, border=BORDER_STRONG, radius=12, pad=26)
@@ -1285,6 +1287,11 @@ class ReduceScreen:
         folder.mkdir(exist_ok=True)
         os.startfile(str(folder))
 
+    def r_open_result_file(self):
+        path = getattr(self, "r_result_path", None)
+        if path and Path(path).is_file():
+            os.startfile(str(path))
+
     def r_lock(self, locked):
         state = "disabled" if locked else "normal"
         self.r_mode.configure(state=state)
@@ -1434,9 +1441,11 @@ class ReduceScreen:
 
         label(body, t("saved_line", name=result["target"].name), "small", MUTED,
               wraplength=px(700), justify="left").pack(anchor="w")
+        self.r_result_path = result["target"]
         buttons = tk.Frame(body, bg=SURFACE)
         buttons.pack(fill="x", pady=(px(16), 0))
         Button(buttons, t("open_folder"), self.r_open_folder, kind="primary", height=40, padx=20).pack(side="right")
+        Button(buttons, t("open_file"), self.r_open_result_file, height=40, padx=18).pack(side="right", padx=(0, px(10)))
         Button(buttons, t("reduce_another"), self.r_set_empty, height=40, padx=18).pack(side="right", padx=(0, px(10)))
         panel.pack(fill="x", pady=(px(18), 0), before=self.r_actions)
         self.r_register_drop()

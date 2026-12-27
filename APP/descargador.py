@@ -35,6 +35,15 @@ def prepare_destination(value=None):
     if not path.is_dir():
         raise OSError(f"Not a folder: {path}")
     return path
+
+
+def normalize_link(text):
+    """Returns the link with a lowercase http(s) scheme, or None if it is not a full link."""
+    text = str(text).strip()
+    match = re.match(r"^(https?://)", text, re.IGNORECASE)
+    if not match:
+        return None
+    return match.group(1).lower() + text[match.end():]
 sys.path.insert(0, str(ROOT))  # in case the folder has not been reorganised yet
 sys.path.insert(0, str(LIB))
 sys.path.insert(0, str(APP))
@@ -72,7 +81,8 @@ def collect_urls():
             return []
         if not url:
             return urls
-        if not url.startswith(("https://", "http://")):
+        url = normalize_link(url)
+        if not url:
             print(t("c_invalid_link"))
             continue
         if url in urls:
@@ -1150,7 +1160,9 @@ def main():
     parser.add_argument("--nombre", "--name", dest="nombre", help=t("c_help_name"))
     parser.add_argument("--lang", choices=LANGUAGES, help=t("c_help_lang"))
     parser.add_argument("--srt", action="store_true", help=t("c_help_srt"))
+    parser.add_argument("--srt-lang", choices=LANGUAGES, help=t("c_help_srt_lang"))
     parser.add_argument("--playlist", action="store_true", help=t("c_help_playlist"))
+    parser.add_argument("--output", "--destino", dest="output", help=t("c_help_output"))
     parser.add_argument("--update", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
@@ -1169,12 +1181,17 @@ def main():
     if not shutil.which("ffmpeg"):
         print(t("c_no_ffmpeg"))
         return 1
+    try:
+        output = prepare_destination(args.output)
+    except OSError:
+        print(t("c_bad_destination", path=args.output))
+        return 1
     urls = args.urls
     quality = args.quality
     audio = args.mp3
     if not urls:
         section(t("c_header"))
-        print(t("c_saved_in"))
+        print(t("c_saved_in", path=output))
         section(t("c_step1"))
         for key in ("c_opt1", "c_opt2", "c_opt3", "c_opt4", "c_opt0"):
             print(t(key))
@@ -1193,11 +1210,10 @@ def main():
     if not urls:
         print(t("c_no_links"))
         return 0
-    if any(not url.startswith(("https://", "http://")) for url in urls):
+    urls = [normalize_link(url) for url in urls]
+    if any(url is None for url in urls):
         print(t("c_full_links"))
         return 1
-    output = DOWNLOADS
-    output.mkdir(exist_ok=True)
     section(t("c_running"))
     print(t("c_in_list"), len(urls))
     if audio:
@@ -1210,8 +1226,9 @@ def main():
     for index, url in enumerate(urls, 1):
         section(t("c_link_of", i=index, n=len(urls)))
         print("  " + url + "\n", flush=True)
+        subtitle_lang = (args.srt_lang or get_language()) if args.srt else None
         if not download(url, output, quality, audio, browser=args.cookies, custom_name=args.nombre,
-                        subtitles=get_language() if args.srt else None, playlist=args.playlist,
+                        subtitles=subtitle_lang, playlist=args.playlist,
                         notify=lambda kind, text="": kind != "progress" and print("  " + str(text))):
             failures += 1
     section(t("c_summary"))

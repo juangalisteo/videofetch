@@ -22,6 +22,7 @@ class TestInterfazHelpers(unittest.TestCase):
         self.assertEqual(interfaz.fix_link("http://example.com/v"), "http://example.com/v")
         self.assertEqual(interfaz.fix_link("youtube.com/watch?v=abc"), "https://youtube.com/watch?v=abc")
         self.assertEqual(interfaz.fix_link("youtu.be/abc"), "https://youtu.be/abc")
+        self.assertEqual(interfaz.fix_link("HTTPS://Youtu.be/AbC"), "https://Youtu.be/AbC")
         self.assertIsNone(interfaz.fix_link("texto sin enlace"))
         self.assertIsNone(interfaz.fix_link(""))
 
@@ -40,6 +41,8 @@ class TestInterfazHelpers(unittest.TestCase):
                          ["https://youtu.be/abc", "https://x.com/user/status/1"])
         self.assertEqual(interfaz.extract_links("Mira [vídeo](https://example.com/v)."),
                          ["https://example.com/v"])
+        self.assertEqual(interfaz.extract_links("HTTPS://a.com/1,https://b.com/2;fin"),
+                         ["https://a.com/1", "https://b.com/2"])
         self.assertEqual(interfaz.extract_links("sin enlaces"), [])
 
     def test_short_link(self):

@@ -111,9 +111,12 @@ It also works from the console:
 
 ```bat
 python APP\descargador.py --lang en
-python APP\descargador.py --srt
+python APP\descargador.py --srt --srt-lang en
 python APP\descargador.py --playlist
+python APP\descargador.py --output "D:\Videos"
 ```
+
+Useful options: `--output FOLDER` (destination), `--srt-lang es|en` and `--playlist`.
 
 ## File names
 

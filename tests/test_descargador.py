@@ -349,6 +349,14 @@ class TestOptions(unittest.TestCase):
         self.assertEqual(info["videofetch_name"], "Mi-Nombre-")
 
 
+class TestLinks(unittest.TestCase):
+    def test_normalize_link(self):
+        self.assertEqual(d.normalize_link("HTTPS://Example.com/Video"), "https://Example.com/Video")
+        self.assertEqual(d.normalize_link("  HtTp://example.com  "), "http://example.com")
+        self.assertIsNone(d.normalize_link("youtube.com/watch?v=1"))
+        self.assertIsNone(d.normalize_link(""))
+
+
 class TestDestination(TempDirMixin, unittest.TestCase):
     def test_creates_nested_destination(self):
         base = self.make_dir()

@@ -60,6 +60,12 @@ class TestInterfazHelpers(unittest.TestCase):
             empty.write_text("sin enlaces", encoding="utf-8")
             self.assertEqual(interfaz.links_from_file(empty), [])
 
+    def test_unique_link_lines(self):
+        lines = ["youtube.com/watch?v=1", "https://youtube.com/watch?v=1",
+                 "HTTPS://example.com/v", "https://example.com/v", "no es enlace"]
+        self.assertEqual(interfaz.unique_link_lines(lines),
+                         ["youtube.com/watch?v=1", "HTTPS://example.com/v", "no es enlace"])
+
     def test_short_link(self):
         self.assertEqual(interfaz.short_link("https://www.example.com/a", 30), "example.com/a")
         self.assertEqual(interfaz.short_link("https://example.com", 30), "example.com")

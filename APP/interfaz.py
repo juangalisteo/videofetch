@@ -1557,8 +1557,10 @@ class App(ReduceScreen):
         self.urls.bind("<FocusIn>", lambda e: self.field.set_border(ACCENT))
         self.urls.bind("<FocusOut>", lambda e: self.field.set_border(BORDER))
         self.urls.bind("<Control-Return>", self.shortcut)
+        self.urls.bind("<Control-a>", self.select_all_links)
         self.urls.bind("<<Paste>>", self.paste_typed)  # Ctrl+V also keeps only the links
         root.bind("<Control-Return>", self.shortcut)
+        root.bind("<Control-o>", self.shortcut_load_file)
 
 
         def divider():
@@ -1828,6 +1830,18 @@ class App(ReduceScreen):
     def shortcut(self, event=None):
         if not (self.running or self.updating or self.checking_updates):
             self.start()
+        return "break"
+
+    def select_all_links(self, event=None):
+        if str(self.urls["state"]) == "normal":
+            self.urls.tag_remove("sel", "1.0", "end")
+            self.urls.tag_add("sel", "1.0", "end-1c")
+            self.urls.mark_set("insert", "1.0")
+        return "break"
+
+    def shortcut_load_file(self, event=None):
+        if not (self.running or self.reducing or self.updating or self.checking_updates):
+            self.load_links_file()
         return "break"
 
     def clean_clipboard(self):

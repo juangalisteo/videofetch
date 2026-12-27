@@ -802,6 +802,7 @@ def browser_hints():
 
 
 BROWSER_KEYS = ["firefox", "chrome"]
+FORMAT_KEYS = ["mp4", "mp3"]  # same order as the MP4 / MP3 buttons
 QUALITY_KEYS = ["720", "1080", "original"]  # same order as the 720p / 1080p / Best buttons
 SUBTITLE_KEYS = ["es", "en"]  # same order as the ES / EN subtitle buttons
 WHISPER_KEYS = list(core.WHISPER_MODELS)  # base, small, medium
@@ -1573,10 +1574,12 @@ class App(ReduceScreen):
             return row
 
         divider()
-        self.format_hint = tk.StringVar(value=format_hints()[0])
+        saved_format = load_settings().get("format")
+        format_index = FORMAT_KEYS.index(saved_format) if saved_format in FORMAT_KEYS else 0
+        self.format_hint = tk.StringVar(value=format_hints()[format_index])
         row = option_row("02", t("format"), self.format_hint)
-        self.media = Segmented(row, [t("format_mp4"), t("format_mp3")], index=0, command=self.on_format,
-                               min_width=250)
+        self.media = Segmented(row, [t("format_mp4"), t("format_mp3")], index=format_index,
+                               command=self.on_format, min_width=250)
         self.media.pack(side="right")
 
         divider()
@@ -1606,7 +1609,7 @@ class App(ReduceScreen):
         self.playlists = Toggle(row, t("playlists"), value=bool(load_settings().get("playlists")),
                                 command=self.on_playlists)
         self.playlists.pack(side="right", padx=(0, px(6)))
-        self.update_quality_hint()
+        self.on_format(format_index)
 
         divider()
         eyebrow(body, "04", t("file_name")).pack(anchor="w", pady=(0, px(10)))
@@ -1814,6 +1817,7 @@ class App(ReduceScreen):
         return self.media.current() == 1
 
     def on_format(self, index):
+        save_settings(format=FORMAT_KEYS[index])
         self.format_hint.set(format_hints()[index])
         self.quality.configure(state="disabled" if self.audio() else "normal")
         self.update_quality_hint()

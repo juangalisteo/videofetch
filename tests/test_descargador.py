@@ -428,6 +428,19 @@ class TestHistory(TempDirMixin, unittest.TestCase):
         self.assertEqual(len(loaded), d.HISTORY_LIMIT)
         self.assertEqual(loaded[0]["file"], "f0.mp4")
 
+    def test_remove_and_clear_history(self):
+        base = self.make_dir()
+        history = base / "history.json"
+        first = base / "a.mp4"
+        second = base / "b.mp4"
+        d.add_history([first], "u1", time="t1", path=history)
+        d.add_history([second], "u2", time="t2", path=history)
+        entries = d.remove_history(first, history)
+        self.assertEqual([entry["file"] for entry in entries], [str(second)])
+        self.assertEqual(d.load_history(history), entries)
+        self.assertEqual(d.clear_history(history), [])
+        self.assertEqual(d.load_history(history), [])
+
     def test_add_empty_files_returns_current(self):
         base = self.make_dir()
         history = base / "history.json"

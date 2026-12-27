@@ -2294,6 +2294,7 @@ class App(ReduceScreen):
             when = entry["time"].replace("T", " ")[:16]
             name = Path(entry["file"]).name
             listbox.insert("end", f"{when} · {name}" if when else name)
+        listbox.bind("<Double-Button-1>", lambda event: open_selected())
 
         def selected():
             choice = listbox.curselection()
@@ -2325,6 +2326,21 @@ class App(ReduceScreen):
             self.urls.focus_set()
             win.destroy()
 
+        def remove_selected():
+            entry = selected()
+            if not entry:
+                return
+            core.remove_history(entry["file"])
+            win.destroy()
+            self.show_history()
+
+        def clear_all():
+            if not messagebox.askyesno(t("history_title"), t("history_clear_confirm"), parent=win):
+                return
+            core.clear_history()
+            win.destroy()
+            self.show_history()
+
         actions = tk.Frame(body, bg=BG)
         actions.pack(fill="x", pady=(px(12), 0))
         Button(actions, t("close"), win.destroy, height=38, padx=16).pack(side="right")
@@ -2333,6 +2349,8 @@ class App(ReduceScreen):
         if self.running or self.reducing or self.updating or self.checking_updates:
             use_button.configure(state="disabled")
         Button(actions, t("open_folder"), open_selected, height=38, padx=16).pack(side="right", padx=(0, px(6)))
+        Button(actions, t("history_remove"), remove_selected, height=38, padx=12).pack(side="right", padx=(0, px(6)))
+        Button(actions, t("history_clear"), clear_all, height=38, padx=12).pack(side="right", padx=(0, px(6)))
 
     def close(self):
         if self.reducing:

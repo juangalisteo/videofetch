@@ -54,7 +54,7 @@
 | **Formato** | **MP4** (vídeo con audio) o **MP3** (solo audio, con la miniatura como carátula). |
 | **Calidad** | **720p**, **1080p** o **Máxima** (4K si el vídeo lo tiene). Funciona igual con vídeos horizontales y verticales. |
 | **Listo para editar** | Los MP4 salen siempre en **H.264 + AAC**, el formato que abren Sony Vegas, Premiere y DaVinci Resolve, y del que Windows muestra la miniatura. Si la web lo da en otro formato, se convierte al terminar (usa la tarjeta gráfica NVIDIA, Intel o AMD si la hay). |
-| **Subtítulos (SRT)** | Con el botón **SRT** encendido, también te llevas `nombre.srt` en el idioma de la ventana. Usa los subtítulos de la web si los hay (YouTube, incluida su traducción automática, y TikTok); si no (Instagram, X…), **los crea con IA (Whisper)** en tu equipo y los traduce si hace falta (la traducción usa Google Traductor: solo se envía por Internet el texto de los subtítulos). |
+| **Subtítulos (SRT)** | Con el botón **SRT** encendido, también te llevas `nombre.srt` en el idioma elegido con el pequeño selector **ES / EN** de al lado (por defecto, el de la ventana). Usa los subtítulos de la web si los hay (YouTube, incluida su traducción automática, y TikTok); si no (Instagram, X…), **los crea con IA (Whisper)** en tu equipo y los traduce si hace falta (la traducción usa Google Traductor: solo se envía por Internet el texto de los subtítulos). |
 | **Reducir peso** | El botón *Reducir peso* comprime un vídeo que ya tienes para que ocupe menos y se vea igual. Lo arrastras o lo eliges, escoges **Compatible (H.264)** o **Máximo ahorro (H.265)** y ves el peso estimado antes de empezar. Guarda `nombre_reducido.mp4` a su lado y **nunca borra el original**. |
 | **Una sola pista de audio** | Si el vídeo trae varias pistas, se queda solo la principal. |
 | **Idioma** | Ventana en **español** o **inglés**: botones **ES / EN** arriba, junto a la versión. La primera vez usa el idioma de Windows y después recuerda tu elección. |
@@ -97,7 +97,7 @@ GitHub Actions las ejecuta en Windows y Linux con cada cambio.
 
 1. **01 · Enlaces**: pega un enlace por línea. Dentro del cuadro tienes los iconos de *pegar* y *limpiar*.
 2. **02 · Formato**: MP4 o MP3.
-3. **03 · Calidad**: 720p, 1080p o Máxima (solo en MP4). El botón pequeño **SRT** de al lado: en verde = guarda también los subtítulos en `.srt`.
+3. **03 · Calidad**: 720p, 1080p o Máxima (solo en MP4). El botón pequeño **SRT** de al lado: en verde = guarda también los subtítulos en `.srt`; el selector **ES / EN** elige su idioma.
 4. **04 · Nombre del archivo** *(opcional)*: una casilla por enlace. Vacía = nombre automático.
 5. **05 · Destino**: `DOWNLOADS\` por defecto; pulsa **Cambiar carpeta** para elegir otra. Se recuerda.
 6. Pulsa **Descargar** (o `Ctrl + Enter`). Al terminar, **Abrir carpeta** te lleva a los archivos.

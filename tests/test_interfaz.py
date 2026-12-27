@@ -56,6 +56,12 @@ class TestInterfazHelpers(unittest.TestCase):
         self.assertEqual(len(shortened), 60)
         self.assertIn("…", shortened)
 
+    def test_subtitle_language(self):
+        self.assertEqual(interfaz.subtitle_language("en", "es"), "en")
+        self.assertEqual(interfaz.subtitle_language(None, "es"), "es")
+        self.assertEqual(interfaz.subtitle_language("fr", "en"), "en")
+        self.assertEqual(interfaz.subtitle_language("fr", "fr"), "en")
+
     def test_destination_text(self):
         class Dummy:
             destination = interfaz.DOWNLOADS

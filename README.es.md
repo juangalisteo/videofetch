@@ -109,9 +109,12 @@ También funciona desde la consola:
 ```bat
 python APP\descargador.py
 python APP\descargador.py --lang en
-python APP\descargador.py --srt
+python APP\descargador.py --srt --srt-lang en
 python APP\descargador.py --playlist
+python APP\descargador.py --output "D:\Vídeos"
 ```
+
+Opciones útiles: `--output CARPETA` (destino), `--srt-lang es|en` y `--playlist`.
 
 ## Nombres de los archivos
 

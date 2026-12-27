@@ -616,8 +616,10 @@ class IconButton(tk.Canvas):
 def fix_link(text):
     """Returns the link ready to download, or None if it does not look like one.
     Links pasted without https:// (youtube.com/..., youtu.be/...) get it added."""
-    if text.startswith(("https://", "http://")):
-        return text
+    text = text.strip()
+    full = core.normalize_link(text)
+    if full:
+        return full
     if re.match(r"^[\w-]+(\.[\w-]+)+(/\S*)?$", text):
         return "https://" + text
     return None
@@ -639,8 +641,8 @@ def extract_links(text):
     """Keeps only the web links of a pasted text, one per item.
     Removes anything around them, such as the date and name that Telegram adds
     ("[27/11/2026 12:53] Juan: https://..."). Returns [] if there is no link."""
-    links = re.findall(r"https?://\S+", text)
-    return [link.rstrip(".,;:)]}>\"'") for link in links]
+    links = re.findall(r"https?://[^\s,;<>\"']+", text, re.IGNORECASE)
+    return [fix_link(link.rstrip(".,;:)]}>\"'")) for link in links]
 
 
 def short_link(url, size=30):

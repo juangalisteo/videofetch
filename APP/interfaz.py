@@ -2130,6 +2130,7 @@ class App(ReduceScreen):
         self.cancel.clear()
         self.set_inputs(False)
         self.set_dot(ACCENT)
+        self.root.title("VideoFetch")
         self.progress.set(0, ACCENT)
         self.percent.set("0 %")
         self.stats.set("")
@@ -2247,6 +2248,7 @@ class App(ReduceScreen):
                 elif kind == "progress":
                     self.progress.set(value)
                     self.percent.set(f"{value:.0f} %")
+                    self.root.title(f"VideoFetch · {value:.0f} %")
                 elif kind == "stats":
                     self.stats.set(core.download_stats(*value))
                 elif kind == "note":
@@ -2282,6 +2284,7 @@ class App(ReduceScreen):
                 self.update_count()
                 self.write_log(t("failed_only_list"))
         self.stats.set("")
+        self.root.title("VideoFetch")
         done = t("downloaded", n=completed)
         if stopped:
             self.status.set(t("status_stopped", done=done) + (" · " + t("with_error", n=failures) if failures else ""))

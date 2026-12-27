@@ -31,6 +31,7 @@
 - [Qué hace](#qué-hace)
 - [Requisitos](#requisitos)
 - [Instalación](#instalación)
+- [Pruebas](#pruebas)
 - [Cómo se usa](#cómo-se-usa)
 - [Nombres de los archivos](#nombres-de-los-archivos)
 - [Si una descarga falla](#si-una-descarga-falla)
@@ -78,6 +79,17 @@
 
 > [!TIP]
 > Si te saltas el paso 3, `01_DESCARGAR.cmd` se da cuenta de que falta yt-dlp y te ofrece instalarlo.
+
+## Pruebas
+
+Las pruebas usan solo la biblioteca estándar de Python y necesitan `yt-dlp` instalado:
+
+```bat
+python -m pip install yt-dlp
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions las ejecuta en Windows y Linux con cada cambio.
 
 ## Cómo se usa
 
@@ -138,6 +150,8 @@ VIDEOFETCH
 ├── SISTEMA\                      yt-dlp, Whisper y dependencias (se crea con 02_ACTUALIZAR)
 │   └── modelos_ia\               Modelo de IA de subtítulos (se descarga la primera vez)
 ├── docs\                         Imágenes del README
+├── tests\                        Pruebas automáticas
+├── .github\workflows\tests.yml   Pruebas en GitHub Actions
 ├── README.md / README.es.md     Este documento (inglés / español)
 ├── CHANGELOG.md / CHANGELOG.es.md
 ├── requirements.txt
@@ -176,7 +190,7 @@ Fondo grafito monocromo y un solo color de señal, el naranja.
 - [x] *Reducir peso*: comprimir vídeos que ya tienes (v1.3.0)
 - [ ] GIF de la aplicación en marcha
 - [ ] Versión `.exe` que no necesite Python instalado
-- [ ] Pruebas automáticas (nombres de archivo, repetidos, elección de calidad)
+- [x] Pruebas automáticas (nombres de archivo, repetidos, elección de calidad)
 - [ ] Aviso de nuevas versiones dentro de la ventana
 
 ## Uso responsable

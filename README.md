@@ -31,6 +31,7 @@
 - [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
+- [Tests](#tests)
 - [How to use it](#how-to-use-it)
 - [File names](#file-names)
 - [If a download fails](#if-a-download-fails)
@@ -81,6 +82,17 @@
 
 > [!NOTE]
 > The launcher files and folders keep their original Spanish names (`DESCARGAR` = download, `ACTUALIZAR` = update, `CREAR_ACCESO_DIRECTO` = create shortcut, `SISTEMA` = system) so that existing installations keep working.
+
+## Tests
+
+The tests use only the Python standard library and need `yt-dlp` installed:
+
+```bat
+python -m pip install yt-dlp
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions runs them on Windows and Linux for every change.
 
 ## How to use it
 
@@ -140,6 +152,8 @@ VIDEOFETCH
 ├── SISTEMA\                      yt-dlp, Whisper and dependencies (created by 02_ACTUALIZAR)
 │   └── modelos_ia\               AI subtitle model (downloaded the first time)
 ├── docs\                         README images
+├── tests\                        Automated tests
+├── .github\workflows\tests.yml   Tests in GitHub Actions
 ├── README.md / README.es.md      This document (English / Spanish)
 ├── CHANGELOG.md / CHANGELOG.es.md
 ├── requirements.txt
@@ -178,7 +192,7 @@ A monochrome graphite background and a single signal colour: orange.
 - [x] *Reduce size*: compress videos you already have (v1.3.0)
 - [ ] GIF of the app in action
 - [ ] `.exe` version that does not need Python installed
-- [ ] Automated tests (file names, duplicates, quality selection)
+- [x] Automated tests (file names, duplicates, quality selection)
 - [ ] New-version notice inside the window
 
 ## Responsible use

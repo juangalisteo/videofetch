@@ -1,0 +1,52 @@
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "APP"
+sys.path.insert(0, str(APP))
+
+try:
+    import tkinter  # noqa: F401
+    import interfaz  # noqa: E402
+    IMPORT_ERROR = None
+except Exception as exc:  # tkinter or yt-dlp missing on some test runners
+    interfaz = None
+    IMPORT_ERROR = exc
+
+
+@unittest.skipIf(interfaz is None, f"interfaz could not be imported: {IMPORT_ERROR}")
+class TestInterfazHelpers(unittest.TestCase):
+    def test_fix_link(self):
+        self.assertEqual(interfaz.fix_link("https://youtu.be/abc"), "https://youtu.be/abc")
+        self.assertEqual(interfaz.fix_link("http://example.com/v"), "http://example.com/v")
+        self.assertEqual(interfaz.fix_link("youtube.com/watch?v=abc"), "https://youtube.com/watch?v=abc")
+        self.assertEqual(interfaz.fix_link("youtu.be/abc"), "https://youtu.be/abc")
+        self.assertIsNone(interfaz.fix_link("texto sin enlace"))
+        self.assertIsNone(interfaz.fix_link(""))
+
+    def test_extract_links(self):
+        text = "[27/11/2026 12:53] Juan: https://youtu.be/abc https://x.com/user/status/1,"
+        self.assertEqual(interfaz.extract_links(text),
+                         ["https://youtu.be/abc", "https://x.com/user/status/1"])
+        self.assertEqual(interfaz.extract_links("Mira [vídeo](https://example.com/v)."),
+                         ["https://example.com/v"])
+        self.assertEqual(interfaz.extract_links("sin enlaces"), [])
+
+    def test_short_link(self):
+        self.assertEqual(interfaz.short_link("https://www.example.com/a", 30), "example.com/a")
+        self.assertEqual(interfaz.short_link("https://example.com", 30), "example.com")
+        shortened = interfaz.short_link("https://example.com/" + "x" * 50, 20)
+        self.assertEqual(len(shortened), 20)
+        self.assertTrue(shortened.endswith("…"))
+
+    def test_short_name(self):
+        self.assertEqual(interfaz.short_name("corto", 60), "corto")
+        long_name = "a" * 40 + "b" * 40
+        shortened = interfaz.short_name(long_name, 60)
+        self.assertEqual(len(shortened), 60)
+        self.assertIn("…", shortened)
+
+
+if __name__ == "__main__":
+    unittest.main()

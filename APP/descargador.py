@@ -530,6 +530,7 @@ REDUCE_ENCODERS = {
 # (H.265, H.264). Used for the estimate and as the top limit of the new file.
 REDUCE_TARGETS = [(360, 450, 750), (480, 650, 1100), (720, 1200, 2000), (1080, 2400, 4000),
                   (1440, 4500, 7500), (100000, 9000, 15000)]
+REDUCE_RESOLUTIONS = ("original", "1080", "720")
 REDUCE_AUDIO_KBPS = 128  # enough for voice and music; heavier audio is converted to this
 # If the new file keeps more than this share, it is not worth it: it is deleted.
 REDUCE_WORTH_IT = 0.90
@@ -584,9 +585,23 @@ def video_details(path):
             "video_kbps": video_kbps, "audio_kbps": audio_kbps}
 
 
-def reduce_plan(details, mode):
+def reduce_scale_filter(details, resolution="original"):
+    """FFmpeg scale filter when the target resolution is smaller than the video, or []."""
+    wanted = {"720": 720, "1080": 1080}.get(str(resolution))
+    width, height = details["width"], details["height"]
+    short = min(width, height) or 0
+    if not wanted or not short or short <= wanted:
+        return []
+    size = f"-2:{wanted}" if width >= height else f"{wanted}:-2"
+    return ["-vf", f"scale={size}"]
+
+
+def reduce_plan(details, mode, resolution="original"):
     """What the new file will be: top video bitrate, how the audio is treated and the estimated size."""
     short = min(details["width"], details["height"]) or 720
+    wanted = {"720": 720, "1080": 1080}.get(str(resolution))
+    if wanted and short > wanted:
+        short = wanted
     target = next(row for row in REDUCE_TARGETS if short <= row[0])[1 if mode == "max" else 2]
     if details["fps"] > 40:
         target *= 1.4  # 50/60 frames per second need more
@@ -646,13 +661,14 @@ def sample_piece_size(command, cancelled, timeout=600):
         return os.fstat(output.fileno()).st_size or None
 
 
-def sample_estimate(path, details, mode, cancelled=lambda: False):
+def sample_estimate(path, details, mode, cancelled=lambda: False, resolution="original"):
     """Estimated size measured on the real video: three short pieces (beginning, middle and
     end) are compressed with the same settings and their size is scaled to the whole video.
     A quick sum from the bitrate alone fails: a talk with a still camera shrinks a lot,
     a video with a lot of movement very little. Returns the plan (see reduce_plan) with
     "estimate" and "small" measured, the plain plan if the pieces fail, or None if cancelled."""
-    plan = reduce_plan(details, mode)
+    plan = reduce_plan(details, mode, resolution)
+    scale = reduce_scale_filter(details, resolution)
     duration = details["duration"]
     if not duration:
         return plan
@@ -671,7 +687,7 @@ def sample_estimate(path, details, mode, cancelled=lambda: False):
             if cancelled():
                 return None
             command = ["ffmpeg", "-v", "error", "-ss", f"{start:.2f}", "-i", str(path), "-t", f"{length:.2f}",
-                       "-map", "0:v:0", "-an", *args, "-f", "matroska", "pipe:1"]
+                       "-map", "0:v:0", "-an", *scale, *args, "-f", "matroska", "pipe:1"]
             piece = sample_piece_size(command, cancelled)
             if cancelled():
                 return None
@@ -741,7 +757,7 @@ def reduced_path(path):
     return target
 
 
-def reduce_video(path, mode, notify, cancelled=lambda: False):
+def reduce_video(path, mode, notify, cancelled=lambda: False, resolution="original"):
     """Compresses a video into a new MP4 next to it. The original is never touched.
 
     Returns a dict: ok, target (the new file), before and after (bytes), encoder,
@@ -750,7 +766,8 @@ def reduce_video(path, mode, notify, cancelled=lambda: False):
     details = video_details(path)
     before = details["bytes"]
     duration = details["duration"]
-    plan = reduce_plan(details, mode)
+    plan = reduce_plan(details, mode, resolution)
+    scale = reduce_scale_filter(details, resolution)
     target = reduced_path(path)
     temporary = target.with_name(target.stem + ".reduce.mp4")
     audio = ["-c:a", "copy"] if plan["copy_audio"] else ["-c:a", "aac", "-b:a", f"{REDUCE_AUDIO_KBPS}k"]
@@ -767,7 +784,8 @@ def reduce_video(path, mode, notify, cancelled=lambda: False):
         notify("progress", 0)
         # Top bitrate: the quality setting decides, but never above it (so the file shrinks).
         command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(path),
-                   "-map", "0:v:0", "-map", "0:a:0?", *video_encode_args(name, video_args, plan), *audio,
+                   "-map", "0:v:0", "-map", "0:a:0?", *scale,
+                   *video_encode_args(name, video_args, plan), *audio,
                    "-movflags", "+faststart", str(temporary)]
         ok, error = run_ffmpeg(command, duration, notify, cancelled)
         if ok:

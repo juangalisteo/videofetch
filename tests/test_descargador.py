@@ -190,6 +190,25 @@ class TestReducePlanning(unittest.TestCase):
         self.assertTrue(plan["small"])
         self.assertFalse(plan["measured"])
 
+    def test_resolution_scaling_filters(self):
+        self.assertEqual(d.reduce_scale_filter({"width": 1920, "height": 1080}, "720"),
+                         ["-vf", "scale=-2:720"])
+        self.assertEqual(d.reduce_scale_filter({"width": 1080, "height": 1920}, "720"),
+                         ["-vf", "scale=720:-2"])
+        self.assertEqual(d.reduce_scale_filter({"width": 2560, "height": 1440}, "1080"),
+                         ["-vf", "scale=-2:1080"])
+        self.assertEqual(d.reduce_scale_filter({"width": 1920, "height": 1080}, "1080"), [])
+        self.assertEqual(d.reduce_scale_filter({"width": 640, "height": 360}, "720"), [])
+        self.assertEqual(d.reduce_scale_filter({"width": 1920, "height": 1080}, "original"), [])
+
+    def test_resolution_changes_target_bitrate(self):
+        hd = self.details(width=1920, height=1080)
+        self.assertEqual(d.reduce_plan(hd, "compatible", "1080")["video_kbps"], 4000)
+        self.assertEqual(d.reduce_plan(hd, "compatible", "720")["video_kbps"], 2000)
+        self.assertEqual(d.reduce_plan(hd, "max", "720")["video_kbps"], 1200)
+        small = self.details(width=640, height=360, video_kbps=5000.0)
+        self.assertEqual(d.reduce_plan(small, "compatible", "1080")["video_kbps"], 750)
+
     def test_video_encode_args(self):
         plan = {"video_kbps": 1000}
         qsv = d.video_encode_args("h264_qsv", ["-c:v", "h264_qsv"], plan)

@@ -17,6 +17,7 @@ import sys
 import threading
 import tkinter as tk
 import tkinter.font as tkfont
+import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox
 
@@ -863,7 +864,7 @@ class ReduceScreen:
 
     # ── Switching screens ──
     def open_reduce(self):
-        if self.running:
+        if self.running or self.updating or self.checking_updates:
             return
         if self.r_area is None:
             self.build_reduce_ui()
@@ -1370,6 +1371,8 @@ class App(ReduceScreen):
         self.root = root
         self.events = queue.Queue()
         self.running = False
+        self.updating = False
+        self.checking_updates = False
         self.cancel = threading.Event()
         setup_fonts(root)
         root.title("VideoFetch")
@@ -1405,6 +1408,13 @@ class App(ReduceScreen):
         self.language = Segmented(header, ["ES", "EN"], index=LANGUAGES.index(get_language()),
                                   command=self.on_language, compact=True)
         self.language.pack(side="right", padx=(0, px(10)))
+        # Maintenance: update yt-dlp and check for new releases (left of the language selector).
+        self.check_button = Button(header, t("check_updates"), self.check_updates, kind="ghost",
+                                   height=32, padx=10)
+        self.check_button.pack(side="right", padx=(0, px(6)))
+        self.update_button = Button(header, t("update_ytdlp"), self.update_tool, kind="ghost",
+                                    height=32, padx=10)
+        self.update_button.pack(side="right", padx=(0, px(4)))
 
         # Intro
         label(frame, t("title"), "title").pack(anchor="w", pady=(px(34), px(6)))
@@ -1601,7 +1611,7 @@ class App(ReduceScreen):
 
     def on_language(self, index):
         """Switches the language and redraws the window without losing what was typed."""
-        if self.running:
+        if self.running or self.updating or self.checking_updates:
             return
         keep = dict(
             lines=int(self.urls.cget("height")),
@@ -1649,7 +1659,7 @@ class App(ReduceScreen):
         self.dot.itemconfigure("dot", fill=color)
 
     def shortcut(self, event=None):
-        if not self.running:
+        if not (self.running or self.updating or self.checking_updates):
             self.start()
         return "break"
 
@@ -1804,6 +1814,96 @@ class App(ReduceScreen):
         self.start_button.configure(state=state)
         self.reduce_button.configure(state=state)
         self.stop_button.configure(state="disabled" if enabled else "normal")
+        self.update_tools_state()
+
+    def update_tools_state(self):
+        state = "disabled" if (self.running or self.reducing or self.updating or self.checking_updates) else "normal"
+        self.update_button.configure(state=state)
+        self.check_button.configure(state=state)
+
+    # ── Updates ──
+    def update_tool(self):
+        if self.running or self.reducing or self.updating or self.checking_updates:
+            return
+        self.updating = True
+        self.set_inputs(False)
+        self.stop_button.configure(state="disabled")
+        self.set_dot(ACCENT)
+        self.status.set(t("update_tool_status"))
+        self.percent.set("")
+        self.progress.set(0, ACCENT)
+        self.write_log("— " + t("update_tool_status"))
+
+        def log_line(line):
+            text = line.rstrip("\r\n")
+            if text:
+                self.events.put(("log", text))
+
+        def work():
+            try:
+                code = core.update_ytdlp(log=log_line)
+            except Exception as exc:
+                self.events.put(("log", str(exc)))
+                code = 1
+            self.events.put(("update_done", code))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def finish_update(self, code):
+        self.updating = False
+        self.set_inputs(True)
+        if code == 0:
+            self.status.set(t("update_tool_done"))
+            self.set_dot(SUCCESS)
+            self.progress.set(100, SUCCESS)
+            self.percent.set("100 %")
+            messagebox.showinfo(t("update_tool_title"), t("update_tool_done"))
+        else:
+            self.status.set(t("update_tool_failed"))
+            self.set_dot(DANGER)
+            self.progress.set(0, DANGER)
+            self.percent.set("")
+            self.write_log(t("update_tool_failed"))
+            messagebox.showerror(t("update_tool_title"), t("update_tool_failed"))
+
+    def check_updates(self):
+        if self.running or self.reducing or self.updating or self.checking_updates:
+            return
+        self.checking_updates = True
+        self.update_tools_state()
+        self.status.set(t("update_checking"))
+        self.set_dot(ACCENT)
+
+        def work():
+            self.events.put(("check_done", core.latest_release()))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def finish_check(self, result):
+        self.checking_updates = False
+        self.update_tools_state()
+        if self.running or self.reducing or self.updating:
+            # Another task took over while the check was running.
+            if result and core.is_newer(result[0], APP_VERSION):
+                self.write_log(t("update_available_status", latest=result[0]))
+            return
+        self.set_dot(FAINT)
+        self.status.set(t("ready"))
+        if result is None:
+            self.status.set(t("update_check_failed"))
+            self.set_dot(DANGER)
+            messagebox.showwarning(t("check_updates_title"), t("update_check_failed"))
+            return
+        latest, url = result
+        if core.is_newer(latest, APP_VERSION):
+            self.status.set(t("update_available_status", latest=latest))
+            self.set_dot(SUCCESS)
+            if messagebox.askyesno(t("update_available_title"),
+                                   t("update_available", latest=latest, current=f"v{APP_VERSION}")):
+                webbrowser.open(url)
+        else:
+            self.status.set(t("update_latest", version=f"v{APP_VERSION}"))
+            messagebox.showinfo(t("check_updates_title"), t("update_latest", version=f"v{APP_VERSION}"))
 
     def copy_log(self):
         self.root.clipboard_clear()
@@ -1817,6 +1917,8 @@ class App(ReduceScreen):
 
     # ── Download ──
     def start(self):
+        if self.running or self.updating or self.checking_updates:
+            return
         lines = list(dict.fromkeys(line.strip() for line in self.urls.get("1.0", "end").splitlines() if line.strip()))
         if not lines:
             messagebox.showinfo(t("no_links_title"), t("no_links"))
@@ -1934,6 +2036,10 @@ class App(ReduceScreen):
                     self.note = value
                 elif kind == "done":
                     self.finish(*value)
+                elif kind == "update_done":
+                    self.finish_update(value)
+                elif kind == "check_done":
+                    self.finish_check(value)
                 elif kind.startswith("r_"):
                     self.r_event(kind, value)
                 elif not self.cancel.is_set():
@@ -1971,6 +2077,9 @@ class App(ReduceScreen):
             return
         if self.running:
             messagebox.showinfo(t("busy_title"), t("busy"))
+            return
+        if self.updating:
+            messagebox.showinfo(t("busy_update_title"), t("busy_update"))
             return
         self.root.destroy()
 

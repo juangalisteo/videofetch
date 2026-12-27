@@ -1,8 +1,10 @@
+import io
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "APP"
@@ -331,6 +333,99 @@ class TestOptions(unittest.TestCase):
         info = {"extractor_key": "Youtube", "id": "1", "title": "Titulo"}
         options["match_filter"](info)
         self.assertEqual(info["videofetch_name"], "Mi-Nombre-")
+
+
+class TestUpdates(unittest.TestCase):
+    def test_version_tuple_and_comparison(self):
+        self.assertEqual(d.version_tuple("v1.2.3"), (1, 2, 3))
+        self.assertEqual(d.version_tuple("1.3.0-beta"), (1, 3, 0))
+        self.assertEqual(d.version_tuple("sin version"), ())
+        self.assertTrue(d.is_newer("v1.4.0", "1.3.0"))
+        self.assertTrue(d.is_newer("1.10.0", "1.9.9"))
+        self.assertTrue(d.is_newer("1.3.0.1", "1.3.0"))
+        self.assertFalse(d.is_newer("1.3.0", "1.3.0"))
+        self.assertFalse(d.is_newer("1.2.9", "1.3.0"))
+        self.assertFalse(d.is_newer("invalid", "1.3.0"))
+        self.assertFalse(d.is_newer("1.4.0", "invalid"))
+
+    def test_latest_release_reads_github_api(self):
+        response = io.BytesIO(
+            b'{"tag_name": "v1.4.0", "html_url": "https://github.com/x/y/releases/tag/v1.4.0"}'
+        )
+        with mock.patch("urllib.request.urlopen", return_value=response) as urlopen:
+            self.assertEqual(d.latest_release(),
+                             ("v1.4.0", "https://github.com/x/y/releases/tag/v1.4.0"))
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.full_url, d.RELEASE_API)
+        self.assertEqual(request.get_header("User-agent"), "VideoFetch")
+        self.assertEqual(urlopen.call_args.kwargs["timeout"], 10)
+
+    def test_latest_release_rejects_bad_url_and_missing_tag(self):
+        for payload in (b'{"tag_name": "v1.4.0", "html_url": "javascript:alert(1)"}',
+                        b'{"html_url": "https://example.com"}'):
+            response = io.BytesIO(payload)
+            with mock.patch("urllib.request.urlopen", return_value=response):
+                result = d.latest_release()
+            if b"tag_name" in payload:
+                self.assertEqual(result, ("v1.4.0", d.RELEASE_PAGE))
+            else:
+                self.assertIsNone(result)
+
+    def test_latest_release_offline_returns_none(self):
+        with mock.patch("urllib.request.urlopen", side_effect=OSError("offline")):
+            self.assertIsNone(d.latest_release())
+
+    def test_update_ytdlp_installs_only_yt_dlp_and_reports_log(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        log_path = Path(temp.name) / "update.log"
+        old_log = d.UPDATE_LOG
+        d.UPDATE_LOG = log_path
+        self.addCleanup(setattr, d, "UPDATE_LOG", old_log)
+        output = ["Collecting yt-dlp\n", "Successfully installed yt-dlp\n"]
+
+        class FakeProcess:
+            def __init__(self):
+                self.stdout = iter(output)
+
+            def wait(self):
+                return 0
+
+        seen = []
+        with mock.patch.object(d.subprocess, "Popen", return_value=FakeProcess()) as popen:
+            code = d.update_ytdlp(log=seen.append)
+        self.assertEqual(code, 0)
+        self.assertEqual(seen, output)
+        command = popen.call_args.args[0]
+        self.assertEqual(command[:4], [d.sys.executable, "-m", "pip", "install"])
+        self.assertIn("--upgrade", command)
+        self.assertEqual(command[-1], "yt-dlp[default,curl-cffi]")
+        self.assertNotIn("faster-whisper", command)
+        log_text = log_path.read_text(encoding="utf-8")
+        self.assertIn("Successfully installed yt-dlp", log_text)
+        self.assertIn("exit code 0", log_text)
+
+    def test_update_installs_all_packages(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        log_path = Path(temp.name) / "update.log"
+        old_log = d.UPDATE_LOG
+        d.UPDATE_LOG = log_path
+        self.addCleanup(setattr, d, "UPDATE_LOG", old_log)
+
+        class FakeProcess:
+            stdout = iter(())
+
+            def wait(self):
+                return 1
+
+        with mock.patch.object(d.subprocess, "Popen", return_value=FakeProcess()) as popen:
+            code = d.update()
+        self.assertEqual(code, 1)
+        command = popen.call_args.args[0]
+        for package in ("yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator", "tkinterdnd2"):
+            self.assertIn(package, command)
+        self.assertIn("exit code 1", log_path.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -11,10 +11,12 @@ This program is free software: you can redistribute it and/or modify it under th
 of the GNU General Public License, version 3 or (at your option) any later version.
 """
 import argparse
+import json
 import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -1031,25 +1033,79 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
 
 
 UPDATE_LOG = APP / "videofetch_actualizar.log"
+ALL_PACKAGES = ("yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator", "tkinterdnd2")
+YTDLP_PACKAGE = ("yt-dlp[default,curl-cffi]",)
+RELEASE_API = "https://api.github.com/repos/juangalisteo/videofetch/releases/latest"
+RELEASE_PAGE = "https://github.com/juangalisteo/videofetch/releases/latest"
 
 
-def update():
-    """Installs / updates the download tool, the AI subtitle parts and drag and drop in SISTEMA.
+def _pip_install(packages, log=None):
+    """Installs or updates the packages in SISTEMA. Returns pip's exit code.
     Everything shown on screen is also saved to APP\\videofetch_actualizar.log."""
     import datetime
-    command = [sys.executable, "-m", "pip", "install", "--upgrade", "--target", str(LIB),
-               "yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator", "tkinterdnd2"]
-    with UPDATE_LOG.open("w", encoding="utf-8") as log:
-        log.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} · {' '.join(command)}\n")
+    command = [sys.executable, "-m", "pip", "install", "--upgrade", "--target", str(LIB), *packages]
+    with UPDATE_LOG.open("w", encoding="utf-8") as logfile:
+        logfile.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} · {' '.join(command)}\n")
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                   encoding="utf-8", errors="replace")
+                                   encoding="utf-8", errors="replace",
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         for line in process.stdout:
-            print(line, end="", flush=True)
-            log.write(line)
-            log.flush()
+            if log:
+                log(line)
+            else:
+                print(line, end="", flush=True)
+            logfile.write(line)
+            logfile.flush()
         code = process.wait()
-        log.write(f"\n--- exit code {code} ---\n")
+        logfile.write(f"\n--- exit code {code} ---\n")
     return code
+
+
+def update(log=None):
+    """Installs / updates yt-dlp, the AI subtitle parts and drag and drop in SISTEMA."""
+    return _pip_install(ALL_PACKAGES, log)
+
+
+def update_ytdlp(log=None):
+    """Updates only yt-dlp in SISTEMA (quick update from the window)."""
+    return _pip_install(YTDLP_PACKAGE, log)
+
+
+def version_tuple(value):
+    """Turns "v1.2.3" into (1, 2, 3). Returns () if there is no version number."""
+    match = re.match(r"^v?(\d+(?:\.\d+)*)", str(value or "").strip(), re.IGNORECASE)
+    if not match:
+        return ()
+    return tuple(int(part) for part in match.group(1).split("."))
+
+
+def is_newer(latest, current):
+    """True if latest is a newer version than current."""
+    latest_version, current_version = version_tuple(latest), version_tuple(current)
+    if not latest_version or not current_version:
+        return False
+    size = max(len(latest_version), len(current_version))
+    latest_version += (0,) * (size - len(latest_version))
+    current_version += (0,) * (size - len(current_version))
+    return latest_version > current_version
+
+
+def latest_release(timeout=10):
+    """Returns (tag, page URL) of the latest GitHub release, or None if it cannot be read."""
+    request = urllib.request.Request(RELEASE_API, headers={
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "VideoFetch",
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            data = json.load(response)
+        tag = str(data.get("tag_name") or "").strip()
+        url = str(data.get("html_url") or RELEASE_PAGE)
+        if not url.startswith(("https://", "http://")):
+            url = RELEASE_PAGE
+        return (tag, url) if tag else None
+    except Exception:
+        return None
 
 
 def language_from_args(argv):

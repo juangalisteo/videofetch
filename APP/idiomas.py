@@ -274,6 +274,31 @@ TEXTS = {
     "reduce_another": ("Reducir otro vídeo", "Reduce another video"),
     "busy_reduce_title": ("Reducción en marcha", "Reduction in progress"),
     "busy_reduce": ("Pulsa Cancelar y espera a que termine antes de cerrar.", "Press Cancel and wait for it to finish before closing."),
+
+    # ── Updates (window buttons) ──
+    "check_updates": ("Buscar actualizaciones", "Check for updates"),
+    "check_updates_title": ("Buscar actualizaciones", "Check for updates"),
+    "update_ytdlp": ("Actualizar yt-dlp", "Update yt-dlp"),
+    "update_checking": ("Buscando actualizaciones…", "Checking for updates…"),
+    "update_latest": ("Ya tienes la última versión de VideoFetch ({version}).",
+                      "You already have the latest version of VideoFetch ({version})."),
+    "update_available_title": ("Nueva versión disponible", "Update available"),
+    "update_available": ("Hay una versión nueva de VideoFetch: {latest} (tienes {current}).\n\n"
+                         "¿Quieres abrir la página de la versión?",
+                         "A new version of VideoFetch is available: {latest} (you have {current}).\n\n"
+                         "Do you want to open the release page?"),
+    "update_available_status": ("Nueva versión disponible: {latest}", "Update available: {latest}"),
+    "update_check_failed": ("No se pudo comprobar la actualización. Revisa la conexión a Internet.",
+                            "Could not check for updates. Check your Internet connection."),
+    "update_tool_title": ("Actualizar yt-dlp", "Update yt-dlp"),
+    "update_tool_status": ("Actualizando yt-dlp…", "Updating yt-dlp…"),
+    "update_tool_done": ("yt-dlp actualizado. Cierra y vuelve a abrir VideoFetch para usarlo.",
+                         "yt-dlp updated. Close and reopen VideoFetch to use it."),
+    "update_tool_failed": ("No se pudo actualizar yt-dlp. Mira la actividad para ver el detalle.",
+                           "Could not update yt-dlp. Check the activity for details."),
+    "busy_update_title": ("Actualización en marcha", "Update in progress"),
+    "busy_update": ("Espera a que termine la actualización antes de cerrar.",
+                    "Wait for the update to finish before closing."),
 }
 
 _current = None

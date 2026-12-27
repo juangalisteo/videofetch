@@ -59,6 +59,7 @@
 | **A single audio track** | If the video has several audio tracks, only the main one is kept. |
 | **Language** | The window comes in **English** or **Spanish**: **ES / EN** buttons at the top, next to the version. On first launch it follows the Windows language, then remembers your choice. |
 | **Activity** | The *Show activity* button displays progress, the resolution obtained and any warnings. You can stop at any time. |
+| **Updates** | **Check for updates** and **Update yt-dlp** buttons in the header. The check is manual and only asks GitHub for the latest published version; no computer data is sent. |
 
 ## Requirements
 
@@ -193,7 +194,7 @@ A monochrome graphite background and a single signal colour: orange.
 - [ ] GIF of the app in action
 - [ ] `.exe` version that does not need Python installed
 - [x] Automated tests (file names, duplicates, quality selection)
-- [ ] New-version notice inside the window
+- [x] New-version notice and update yt-dlp from the window
 
 ## Responsible use
 

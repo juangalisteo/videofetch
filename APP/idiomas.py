@@ -61,6 +61,7 @@ TEXTS = {
     "open_folder": ("Abrir carpeta", "Open folder"),
     "choose_folder": ("Cambiar carpeta", "Change folder"),
     "choose_folder_title": ("Elige la carpeta de destino", "Choose the destination folder"),
+    "open_when_done": ("Abrir al terminar", "Open when done"),
     "destination_failed_title": ("Carpeta no disponible", "Folder not available"),
     "destination_failed": ("No se puede usar la carpeta de destino:\n\n{path}\n\n"
                            "Elige otra carpeta con «Cambiar carpeta».",

@@ -47,6 +47,14 @@ class TestInterfazHelpers(unittest.TestCase):
         self.assertEqual(len(shortened), 60)
         self.assertIn("…", shortened)
 
+    def test_destination_text(self):
+        class Dummy:
+            destination = interfaz.DOWNLOADS
+
+        self.assertEqual(interfaz.App.destination_text(Dummy()), "VIDEOFETCH \\ DOWNLOADS")
+        Dummy.destination = Path("/tmp/carpeta de videos")
+        self.assertEqual(interfaz.App.destination_text(Dummy()), "/tmp/carpeta de videos")
+
 
 if __name__ == "__main__":
     unittest.main()

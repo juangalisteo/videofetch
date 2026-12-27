@@ -60,6 +60,7 @@
 | **Language** | The window comes in **English** or **Spanish**: **ES / EN** buttons at the top, next to the version. On first launch it follows the Windows language, then remembers your choice. |
 | **Activity** | The *Show activity* button displays progress, the resolution obtained and any warnings. You can stop at any time. |
 | **Updates** | **Check for updates** and **Update yt-dlp** buttons in the header. The check is manual and only asks GitHub for the latest published version; no computer data is sent. |
+| **Destination folder** | `DOWNLOADS\` by default; use **Change folder** to pick another one, remembered for next time. |
 
 ## Requirements
 
@@ -101,7 +102,7 @@ GitHub Actions runs them on Windows and Linux for every change.
 2. **02 · Format**: MP4 or MP3.
 3. **03 · Quality**: 720p, 1080p or Best (MP4 only). The small **SRT** button next to it: green = also save subtitles as `.srt`.
 4. **04 · File name** *(optional)*: one box per link. Empty = automatic name.
-5. **05 · Destination**: the `DOWNLOADS\` folder, inside VideoFetch.
+5. **05 · Destination**: `DOWNLOADS\` by default; press **Change folder** to choose another one. It is remembered.
 6. Press **Download** (or `Ctrl + Enter`). When it finishes, **Open folder** takes you to the files.
 7. **ES / EN** (top right) switches the language instantly, without losing what you typed.
 

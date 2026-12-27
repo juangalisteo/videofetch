@@ -86,6 +86,16 @@ class TestInterfazHelpers(unittest.TestCase):
         self.assertEqual(interfaz.saved_whisper_model("fr"), "small")
         self.assertEqual(interfaz.saved_whisper_model(None), "small")
 
+    def test_parse_geometry(self):
+        self.assertEqual(interfaz.parse_geometry("900x700+100+50", 1920, 1080),
+                         (900, 700, 100, 50))
+        self.assertIsNone(interfaz.parse_geometry("", 1920, 1080))
+        self.assertIsNone(interfaz.parse_geometry("bad", 1920, 1080))
+        self.assertIsNone(interfaz.parse_geometry("500x400+0+0", 1920, 1080))
+        self.assertIsNone(interfaz.parse_geometry("900x700-1+0", 1920, 1080))
+        self.assertIsNone(interfaz.parse_geometry("900x700+1500+0", 1920, 1080))
+        self.assertIsNone(interfaz.parse_geometry("900x700+0+800", 1920, 1080))
+
     def test_destination_text(self):
         class Dummy:
             destination = interfaz.DOWNLOADS

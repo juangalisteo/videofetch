@@ -818,6 +818,21 @@ def subtitle_language(saved, window_language):
 def saved_whisper_model(value):
     """Returns a valid saved Whisper model, or the default one."""
     return value if value in WHISPER_KEYS else core.WHISPER_MODEL
+
+
+def parse_geometry(value, screen_width, screen_height, min_width=780, min_height=420):
+    """Returns (width, height, x, y) if the saved geometry fits on screen, else None."""
+    match = re.match(r"^(\d+)x(\d+)([+-]\d+)([+-]\d+)$", str(value or "").strip())
+    if not match:
+        return None
+    width, height, x, y = (int(part) for part in match.groups())
+    if width < min_width or height < min_height:
+        return None
+    if width > screen_width or height > screen_height:
+        return None
+    if x < 0 or y < 0 or x + width > screen_width or y + height > screen_height:
+        return None
+    return width, height, x, y
 SETTINGS = APP / "videofetch_ajustes.json"
 
 
@@ -1707,6 +1722,11 @@ class App(ReduceScreen):
         height = min(needed, usable)
         x = max(0, (self.root.winfo_screenwidth() - width) // 2)
         y = max(0, (usable - height) // 2)
+        saved = parse_geometry(load_settings().get("window_geometry"),
+                               self.root.winfo_screenwidth(), self.root.winfo_screenheight(),
+                               px(780), px(420))
+        if saved:
+            width, height, x, y = saved
         self.root.geometry(f"{width}x{height}+{x}+{y}")
         self.root.minsize(px(780), px(420))
 
@@ -2415,6 +2435,10 @@ class App(ReduceScreen):
         if self.updating:
             messagebox.showinfo(t("busy_update_title"), t("busy_update"))
             return
+        try:
+            save_settings(window_geometry=self.root.geometry())
+        except Exception:
+            pass
         self.root.destroy()
 
 

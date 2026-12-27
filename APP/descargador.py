@@ -90,6 +90,19 @@ def add_history(files, url="", time=None, path=None):
     entries = entries[:HISTORY_LIMIT]
     save_history(entries, path)
     return entries
+
+
+def remove_history(file, path=None):
+    """Removes one file from the history and returns the remaining entries."""
+    entries = [entry for entry in load_history(path) if entry.get("file") != str(file)]
+    save_history(entries, path)
+    return entries
+
+
+def clear_history(path=None):
+    """Clears the whole download history."""
+    save_history([], path)
+    return []
 sys.path.insert(0, str(ROOT))  # in case the folder has not been reorganised yet
 sys.path.insert(0, str(LIB))
 sys.path.insert(0, str(APP))

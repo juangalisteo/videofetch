@@ -1,21 +1,31 @@
 package com.videofetch.app
 
 import android.Manifest
+import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
+import android.view.GestureDetector
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -23,6 +33,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,25 +42,33 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -57,6 +77,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -68,6 +89,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -78,6 +101,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,24 +109,51 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
-private enum class HomeTab { DOWNLOAD, PLAYLISTS, HISTORY, SETTINGS }
+private enum class HomeTab { DOWNLOAD, SEARCH, PLAYLISTS, HISTORY, SETTINGS }
 
 private val DownloadIcon: ImageVector by lazy {
     ImageVector.Builder(
@@ -128,6 +179,41 @@ private val DownloadIcon: ImageVector by lazy {
             close()
         }
     }.build()
+}
+
+private val PauseIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Pause",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(6f, 5f)
+            horizontalLineTo(10f)
+            verticalLineTo(19f)
+            horizontalLineTo(6f)
+            close()
+            moveTo(14f, 5f)
+            horizontalLineTo(18f)
+            verticalLineTo(19f)
+            horizontalLineTo(14f)
+            close()
+        }
+    }.build()
+}
+
+private fun formatVideoTime(millis: Long): String {
+    val total = (millis.coerceAtLeast(0L) / 1000L)
+    val hours = total / 3600
+    val minutes = (total % 3600) / 60
+    val seconds = total % 60
+    return if (hours > 0) {
+        String.format("%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format("%d:%02d", minutes, seconds)
+    }
 }
 
 private val HistoryIcon: ImageVector by lazy {
@@ -165,6 +251,12 @@ private val HistoryIcon: ImageVector by lazy {
             close()
         }
     }.build()
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 class MainActivity : ComponentActivity() {
@@ -212,51 +304,40 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
         val colors = MaterialTheme.colorScheme
         val typography = MaterialTheme.typography
         val busy = state.downloading || state.updating
-        Box(modifier = Modifier.fillMaxSize()) {
-            Scaffold(
-                containerColor = colors.background,
-                topBar = {
-                    TopAppBar(
-                        title = {
-                            if (tab == HomeTab.DOWNLOAD) {
-                                Column {
-                                    Text(
-                                        text = "VideoFetch",
-                                        style = typography.titleLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.tagline),
-                                        style = typography.bodySmall,
-                                        color = colors.onSurfaceVariant,
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    text = stringResource(
-                                        when (tab) {
-                                            HomeTab.PLAYLISTS -> R.string.nav_playlists
-                                            HomeTab.HISTORY -> R.string.nav_history
-                                            else -> R.string.nav_settings
-                                        }
-                                    ),
-                                    style = typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = colors.background,
-                            scrolledContainerColor = colors.surfaceContainer,
-                            titleContentColor = colors.onBackground,
-                        ),
-                    )
-                },
-            ) { padding ->
+        val hazeState = remember { HazeState() }
+        val activity = LocalContext.current.findActivity()
+        BackHandler(enabled = state.playingResult != null) { viewModel.closePlayer() }
+        BackHandler(enabled = state.playingResult == null && tab != HomeTab.DOWNLOAD) { tab = HomeTab.DOWNLOAD }
+        BackHandler(enabled = state.playingResult == null && tab == HomeTab.DOWNLOAD && state.downloading) {
+            activity?.moveTaskToBack(true)
+        }
+        val contentTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
+        val blurActive = state.blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val dark = colors.background.luminance() < 0.5f
+        val topGlass = if (blurActive) {
+            Modifier.hazeEffect(
+                state = hazeState,
+                style = HazeStyle(
+                    backgroundColor = colors.background.copy(alpha = if (dark) 0.78f else 0.86f),
+                    tints = listOf(HazeTint(colors.surface.copy(alpha = if (dark) 0.16f else 0.28f))),
+                    blurRadius = 14.dp,
+                    noiseFactor = 0f,
+                ),
+            )
+        } else {
+            Modifier.background(colors.background)
+        }
+        val contentSourceModifier = if (blurActive) {
+            Modifier.fillMaxSize().hazeSource(hazeState)
+        } else {
+            Modifier.fillMaxSize()
+        }
+        Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+            Box(
+                modifier = contentSourceModifier,
+            ) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding),
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     when (tab) {
@@ -267,6 +348,14 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             onClear = viewModel::clearLinks,
                             onStart = viewModel::startDownload,
                             onCancel = viewModel::cancelDownload,
+                            topPadding = contentTopPadding,
+                        )
+                        HomeTab.SEARCH -> SearchTab(
+                            state = state,
+                            onSearch = { query -> viewModel.searchYouTube(query) },
+                            onPlay = viewModel::playSearchResult,
+                            onAdd = viewModel::addSearchResultToLinks,
+                            topPadding = contentTopPadding,
                         )
                         HomeTab.PLAYLISTS -> PlaylistsTab(
                             state = state,
@@ -277,10 +366,12 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             onPlaylist = viewModel::setPlaylist,
                             onStart = viewModel::startDownload,
                             onCancel = viewModel::cancelDownload,
+                            topPadding = contentTopPadding,
                         )
                         HomeTab.HISTORY -> HistoryTab(
                             state = state,
                             onClearLog = viewModel::clearLog,
+                            topPadding = contentTopPadding,
                         )
                         HomeTab.SETTINGS -> SettingsTab(
                             state = state,
@@ -290,20 +381,86 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             onSubtitles = viewModel::setSubtitles,
                             onSubtitleLanguage = viewModel::setSubtitleLanguage,
                             onTheme = viewModel::setTheme,
+                            onBlurEnabled = viewModel::setBlurEnabled,
                             onAutoUpdate = viewModel::setAutoUpdateYtDlp,
                             onUpdate = viewModel::updateYtDlp,
                             onImportCookies = viewModel::importCookies,
                             onCookiesEnabled = viewModel::setCookiesEnabled,
                             onRemoveCookies = viewModel::removeCookies,
+                            topPadding = contentTopPadding,
                         )
                     }
                 }
             }
+            TopAppBar(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .then(topGlass),
+                title = {
+                    if (tab == HomeTab.DOWNLOAD) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_videofetch_mark),
+                                contentDescription = null,
+                                modifier = Modifier.size(40.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = "VideoFetch",
+                                    style = typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = stringResource(R.string.tagline),
+                                    style = typography.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(
+                                when (tab) {
+                                    HomeTab.SEARCH -> R.string.nav_search
+                                    HomeTab.PLAYLISTS -> R.string.nav_playlists
+                                    HomeTab.HISTORY -> R.string.nav_history
+                                    else -> R.string.nav_settings
+                                }
+                            ),
+                            style = typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
+                    titleContentColor = colors.onBackground,
+                ),
+            )
             FloatingNavBar(
                 selected = tab,
                 onSelect = { tab = it },
+                hazeState = hazeState,
+                blurEnabled = state.blurEnabled,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+            state.playingResult?.let { result ->
+                VideoPlayerOverlay(
+                    result = result,
+                    loading = state.playbackLoading,
+                    urls = state.playbackUrls,
+                    error = state.playbackError,
+                    quality = state.playbackQuality,
+                    onQuality = viewModel::setPlaybackQuality,
+                    onDismiss = viewModel::closePlayer,
+                    onAdd = { viewModel.addSearchResultToLinks(result) },
+                )
+            }
         }
     }
 }
@@ -312,6 +469,8 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
 private fun FloatingNavBar(
     selected: HomeTab,
     onSelect: (HomeTab) -> Unit,
+    hazeState: HazeState,
+    blurEnabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -322,15 +481,35 @@ private fun FloatingNavBar(
         unselectedIconColor = colors.onSurfaceVariant,
         unselectedTextColor = colors.onSurfaceVariant,
     )
+    val blurEnabled = blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val dark = colors.background.luminance() < 0.5f
+    val glassAlpha = if (dark) 0.72f else 0.84f
+    val tintAlpha = if (dark) 0.36f else 0.2f
+    val glassModifier = if (blurEnabled) {
+        Modifier.hazeEffect(
+            state = hazeState,
+            style = HazeStyle(
+                backgroundColor = colors.surfaceContainerHigh.copy(alpha = glassAlpha),
+                tints = listOf(HazeTint(colors.surfaceContainerHigh.copy(alpha = tintAlpha))),
+                blurRadius = 16.dp,
+                noiseFactor = 0f,
+            ),
+        )
+    } else {
+        Modifier
+    }
     Surface(
         modifier = modifier
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .shadow(8.dp, RoundedCornerShape(32.dp), clip = false)
+            .clip(RoundedCornerShape(32.dp))
+            .then(glassModifier),
         shape = RoundedCornerShape(32.dp),
-        color = colors.surfaceContainerHigh,
-        tonalElevation = 3.dp,
-        shadowElevation = 8.dp,
+        color = if (blurEnabled) Color.Transparent else colors.surfaceContainerHigh,
+        tonalElevation = if (blurEnabled) 0.dp else 3.dp,
+        shadowElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier
@@ -343,6 +522,14 @@ private fun FloatingNavBar(
                 onClick = { onSelect(HomeTab.DOWNLOAD) },
                 icon = DownloadIcon,
                 label = stringResource(R.string.nav_download),
+                colors = itemColors,
+                modifier = Modifier.weight(1f),
+            )
+            NavItem(
+                selected = selected == HomeTab.SEARCH,
+                onClick = { onSelect(HomeTab.SEARCH) },
+                icon = Icons.Filled.Search,
+                label = stringResource(R.string.nav_search),
                 colors = itemColors,
                 modifier = Modifier.weight(1f),
             )
@@ -398,6 +585,7 @@ private fun RowScope.NavItem(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         modifier = modifier.height(64.dp),
@@ -407,6 +595,7 @@ private fun RowScope.NavItem(
 
 @Composable
 private fun DownloadTab(
+    topPadding: Dp,
     state: DownloadUiState,
     onLinksChange: (String) -> Unit,
     onAppend: (String) -> Unit,
@@ -418,7 +607,7 @@ private fun DownloadTab(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -442,7 +631,575 @@ private fun DownloadTab(
 }
 
 @Composable
+private fun SearchTab(
+    topPadding: Dp,
+    state: DownloadUiState,
+    onSearch: (String) -> Unit,
+    onPlay: (SearchResult) -> Unit,
+    onAdd: (SearchResult) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    var query by rememberSaveable { mutableStateOf(state.searchQuery) }
+    LazyColumn(
+        modifier = Modifier
+            .widthIn(max = 720.dp)
+            .fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            SectionCard {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    enabled = !state.searching,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    textStyle = typography.bodyLarge,
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.search_placeholder),
+                            style = typography.bodyMedium,
+                            color = colors.onSurfaceVariant.copy(alpha = 0.85f),
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { onSearch(query) },
+                            enabled = !state.searching && query.isNotBlank(),
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = stringResource(R.string.search_action),
+                                tint = if (query.isNotBlank()) colors.primary else colors.onSurfaceVariant,
+                            )
+                        }
+                    },
+                )
+            }
+        }
+        if (state.searching) {
+            item {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp),
+                    color = colors.primary,
+                    trackColor = colors.surfaceVariant,
+                )
+            }
+        }
+        state.searchError?.let { error ->
+            item {
+                SectionCard {
+                    Text(
+                        text = error,
+                        style = typography.bodyMedium,
+                        color = colors.error,
+                    )
+                }
+            }
+        }
+        if (!state.searching && state.searchResults.isNotEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.search_results, state.searchResults.size),
+                    style = typography.labelLarge,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+            items(state.searchResults, key = { it.id }, contentType = { "search_result" }) { result ->
+                SearchResultCard(
+                    result = result,
+                    onPlay = { onPlay(result) },
+                    onAdd = { onAdd(result) },
+                )
+            }
+        } else if (!state.searching && state.searchError == null) {
+            item {
+                SectionCard {
+                    Text(
+                        text = stringResource(R.string.search_idle),
+                        style = typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchResultCard(
+    result: SearchResult,
+    onPlay: () -> Unit,
+    onAdd: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val context = LocalContext.current
+    val imageRequest = remember(result.thumbnailUrl) {
+        ImageRequest.Builder(context)
+            .data(result.thumbnailUrl)
+            .size(256, 144)
+            .crossfade(false)
+            .build()
+    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onPlay),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(128.dp)
+                    .height(72.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = imageRequest,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = stringResource(R.string.search_play),
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                if (result.duration.isNotBlank()) {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.75f),
+                        shape = RoundedCornerShape(5.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp),
+                    ) {
+                        Text(
+                            text = result.duration,
+                            color = Color.White,
+                            style = typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = result.title,
+                    style = typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = result.channel,
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                TextButton(
+                    onClick = onAdd,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 36.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.search_add),
+                        style = typography.labelMedium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoPlayerOverlay(
+    result: SearchResult,
+    loading: Boolean,
+    urls: List<String>,
+    error: String?,
+    quality: String,
+    onQuality: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onAdd: () -> Unit,
+) {
+    val window = LocalContext.current.findActivity()?.window
+    DisposableEffect(window) {
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+    val blockerInteraction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        // Swallow touches that no player control handles, so the screen below never receives them.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable(
+                    interactionSource = blockerInteraction,
+                    indication = null,
+                    onClick = {},
+                ),
+        )
+        when {
+            loading -> Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = Color(0xFFFF7A3D))
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.playback_loading),
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            error != null -> Box(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = error,
+                    color = Color(0xFFFFB4AB),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            urls.isNotEmpty() -> PlayerSurface(urls, quality, onQuality)
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.78f), Color.Transparent),
+                    )
+                )
+                .statusBarsPadding()
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.close),
+                    tint = Color.White,
+                )
+            }
+            Text(
+                text = result.title,
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 4.dp),
+            )
+            TextButton(
+                onClick = onAdd,
+                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFFF8A55)),
+            ) {
+                Icon(
+                    imageVector = DownloadIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.player_add_download),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerSurface(
+    urls: List<String>,
+    quality: String,
+    onQuality: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val exoPlayer = remember { ExoPlayer.Builder(context).build() }
+    var playbackError by remember { mutableStateOf<String?>(null) }
+    var seekHint by remember { mutableStateOf<String?>(null) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var showQuality by remember { mutableStateOf(false) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var position by remember { mutableStateOf(0L) }
+    var duration by remember { mutableStateOf(0L) }
+    DisposableEffect(exoPlayer) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = error.message ?: error.errorCodeName
+            }
+        }
+        exoPlayer.addListener(listener)
+        onDispose {
+            exoPlayer.removeListener(listener)
+            exoPlayer.release()
+        }
+    }
+    LaunchedEffect(urls) {
+        playbackError = null
+        val factory = DefaultMediaSourceFactory(context)
+        val source = if (urls.size >= 2) {
+            MergingMediaSource(
+                factory.createMediaSource(MediaItem.fromUri(urls[0])),
+                factory.createMediaSource(MediaItem.fromUri(urls[1])),
+            )
+        } else {
+            factory.createMediaSource(MediaItem.fromUri(urls[0]))
+        }
+        exoPlayer.setMediaSource(source)
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+    }
+    LaunchedEffect(exoPlayer) {
+        while (isActive) {
+            isPlaying = exoPlayer.isPlaying
+            position = exoPlayer.currentPosition.coerceAtLeast(0L)
+            duration = exoPlayer.duration.let { if (it > 0) it else 0L }
+            delay(250)
+        }
+    }
+    LaunchedEffect(controlsVisible, isPlaying) {
+        if (controlsVisible && isPlaying && !showQuality) {
+            delay(4000)
+            controlsVisible = false
+        }
+    }
+    LaunchedEffect(seekHint) {
+        if (seekHint != null) {
+            delay(700)
+            seekHint = null
+        }
+    }
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (playbackError != null) {
+            Text(
+                text = playbackError ?: "",
+                color = Color(0xFFFFB4AB),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(24.dp),
+            )
+        } else {
+            AndroidView(
+                factory = { ctx ->
+                    val view = PlayerView(ctx).apply {
+                        player = exoPlayer
+                        useController = false
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    }
+                    val gestures = GestureDetector(
+                        ctx,
+                        object : GestureDetector.SimpleOnGestureListener() {
+                            override fun onSingleTapConfirmed(event: MotionEvent): Boolean {
+                                controlsVisible = !controlsVisible
+                                return true
+                            }
+
+                            override fun onDoubleTap(event: MotionEvent): Boolean {
+                                val width = view.width.coerceAtLeast(1)
+                                when {
+                                    event.x < width / 3f -> {
+                                        exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                                        seekHint = "−10 s"
+                                        controlsVisible = false
+                                    }
+                                    event.x > width * 2f / 3f -> {
+                                        val target = exoPlayer.currentPosition + 10_000L
+                                        val total = exoPlayer.duration
+                                        exoPlayer.seekTo(if (total > 0) target.coerceAtMost(total) else target)
+                                        seekHint = "+10 s"
+                                        controlsVisible = false
+                                    }
+                                    else -> exoPlayer.playWhenReady = !exoPlayer.playWhenReady
+                                }
+                                return true
+                            }
+                        },
+                    )
+                    view.setOnTouchListener { _, event ->
+                        gestures.onTouchEvent(event)
+                        true
+                    }
+                    view
+                },
+                update = { view -> view.player = exoPlayer },
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (controlsVisible) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.55f),
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(64.dp)
+                        .clickable {
+                            exoPlayer.playWhenReady = !exoPlayer.playWhenReady
+                            controlsVisible = true
+                        },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isPlaying) PauseIcon else Icons.Filled.PlayArrow,
+                            contentDescription = if (isPlaying) {
+                                stringResource(R.string.pause)
+                            } else {
+                                stringResource(R.string.search_play)
+                            },
+                            tint = Color.White,
+                            modifier = Modifier.size(36.dp),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
+                            )
+                        )
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Slider(
+                        value = position.coerceIn(0L, maxOf(duration, 1L)).toFloat(),
+                        onValueChange = { exoPlayer.seekTo(it.toLong()) },
+                        valueRange = 0f..maxOf(duration, 1L).toFloat(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color(0xFFFF7A3D),
+                            activeTrackColor = Color(0xFFFF7A3D),
+                            inactiveTrackColor = Color.White.copy(alpha = 0.35f),
+                        ),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val timeColor = Color.White.copy(alpha = 0.85f)
+                        Text(
+                            text = formatVideoTime(position),
+                            color = timeColor,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = RobotoMonoFamily,
+                        )
+                        Text(
+                            text = " / " + formatVideoTime(duration),
+                            color = timeColor,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = RobotoMonoFamily,
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        val qualityLabel = when (quality) {
+                            "480" -> stringResource(R.string.quality_480)
+                            "720" -> stringResource(R.string.quality_720)
+                            "1080" -> stringResource(R.string.quality_1080)
+                            else -> stringResource(R.string.quality_auto)
+                        }
+                        TextButton(
+                            onClick = { showQuality = true },
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Settings,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = qualityLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+                }
+            }
+            seekHint?.let { hint ->
+                Surface(
+                    color = Color.Black.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(
+                        text = hint,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    )
+                }
+            }
+        }
+    }
+    if (showQuality) {
+        ChoiceSheet(
+            title = stringResource(R.string.quality_title),
+            options = listOf(
+                stringResource(R.string.quality_auto) to "auto",
+                stringResource(R.string.quality_480) to "480",
+                stringResource(R.string.quality_720) to "720",
+                stringResource(R.string.quality_1080) to "1080",
+            ),
+            selected = quality,
+            onSelect = {
+                showQuality = false
+                controlsVisible = true
+                onQuality(it)
+            },
+            onDismiss = {
+                showQuality = false
+                controlsVisible = true
+            },
+        )
+    }
+}
+
+@Composable
 private fun PlaylistsTab(
+    topPadding: Dp,
     state: DownloadUiState,
     busy: Boolean,
     onLinksChange: (String) -> Unit,
@@ -459,11 +1216,11 @@ private fun PlaylistsTab(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            SectionCard(stringResource(R.string.nav_playlists)) {
+            SectionCard {
                 Text(
                     text = stringResource(R.string.playlists_description),
                     style = typography.bodyMedium,
@@ -600,6 +1357,7 @@ private fun PlaylistsTab(
 
 @Composable
 private fun HistoryTab(
+    topPadding: Dp,
     state: DownloadUiState,
     onClearLog: () -> Unit,
 ) {
@@ -609,11 +1367,11 @@ private fun HistoryTab(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            SectionCard(stringResource(R.string.nav_history)) {
+            SectionCard {
                 if (state.log.isBlank()) {
                     Text(
                         text = stringResource(R.string.history_empty),
@@ -657,6 +1415,7 @@ private enum class SettingsSheet { FORMAT, QUALITY, SUBTITLE_LANGUAGE, THEME }
 
 @Composable
 private fun SettingsTab(
+    topPadding: Dp,
     state: DownloadUiState,
     busy: Boolean,
     onFormat: (VideoFormat) -> Unit,
@@ -664,6 +1423,7 @@ private fun SettingsTab(
     onSubtitles: (Boolean) -> Unit,
     onSubtitleLanguage: (SubtitleLanguage) -> Unit,
     onTheme: (AppTheme) -> Unit,
+    onBlurEnabled: (Boolean) -> Unit,
     onAutoUpdate: (Boolean) -> Unit,
     onUpdate: () -> Unit,
     onImportCookies: (Uri) -> Unit,
@@ -701,7 +1461,7 @@ private fun SettingsTab(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item { SettingsSectionHeader(stringResource(R.string.settings_download)) }
@@ -853,6 +1613,15 @@ private fun SettingsTab(
                     enabled = !busy,
                     onClick = { activeSheet = SettingsSheet.THEME },
                 )
+                GroupDivider()
+                SettingSwitchRow(
+                    icon = Icons.AutoMirrored.Filled.List,
+                    title = stringResource(R.string.blur_title),
+                    supporting = stringResource(R.string.blur_summary),
+                    checked = state.blurEnabled,
+                    enabled = !busy,
+                    onCheckedChange = onBlurEnabled,
+                )
             }
         }
         item { SettingsSectionHeader(stringResource(R.string.settings_engine)) }
@@ -906,10 +1675,10 @@ private fun SettingsTab(
                         }
                     },
                     leadingContent = {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
+                        Image(
+                            painter = painterResource(R.drawable.ic_videofetch_mark),
                             contentDescription = null,
-                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(28.dp),
                         )
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -1278,9 +2047,9 @@ private fun LinksFields(
         textStyle = typography.bodyLarge,
         placeholder = {
             Text(
-                text = stringResource(R.string.links_hint),
+                text = stringResource(R.string.links_placeholder),
                 style = typography.bodyMedium,
-                color = colors.onSurfaceVariant.copy(alpha = 0.75f),
+                color = colors.onSurfaceVariant.copy(alpha = 0.85f),
             )
         },
     )
@@ -1342,14 +2111,29 @@ private fun ActionCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (state.downloading) {
-                LinearProgressIndicator(
-                    progress = { state.progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp),
-                    color = colors.primary,
-                    trackColor = colors.surfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LinearProgressIndicator(
+                        progress = { state.progress },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(8.dp),
+                        color = colors.primary,
+                        trackColor = colors.surfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.progress_percent,
+                            (state.progress * 100f).roundToInt().coerceIn(0, 100),
+                        ),
+                        style = typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary,
+                    )
+                }
             }
             Text(
                 text = state.status.ifBlank { stringResource(R.string.ready_status) },
@@ -1399,7 +2183,7 @@ private fun ActionCard(
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun SectionCard(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     ElevatedCard(
         colors = CardDefaults.elevatedCardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1412,12 +2196,14 @@ private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Un
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            if (title != null) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             content()
         }
     }

@@ -6,6 +6,29 @@ All notable changes to VideoFetch are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] · 2026-12-28
+
+### Added
+- **New VideoFetch logo** (Play → Download): Windows `.ico`, window icon, Android launcher and adaptive/monochrome icons, in-app brand mark and README banners.
+- Android **YouTube search** tab: fast direct InnerTube search with automatic yt-dlp fallback, thumbnails, title, channel, duration and **Add** to the download list.
+- Android **internal video player** with ExoPlayer/Media3: no WebView or YouTube app; full-screen centered overlay, orientation changes, keep-screen-on, custom controls, double-tap sides for −10 s / +10 s, tap center for play/pause and quality picker (Auto 480p / 480p / 720p / 1080p), plus **Add to download** from the player.
+- Android **background-safe downloads**: active queue is persisted and resumed after an unexpected close, partial files continue, and Back while downloading minimizes instead of closing.
+- Android **download progress**: real progress bar and percentage in the notification and in the Download card.
+- Android **blur**: frosted top bar over scrolled content and floating bottom navigation (Haze), with a Settings switch **Blur** enabled by default; solid fallback on Android < 12.
+- Android **Search performance**: local search field state, immutable result model, fixed-size Coil requests, flat result cards, lazy content types and reduced blur cost.
+- Android **Settings**: new blur switch; corrected duplicated labels and missing `Historial`/`Listas` headings; clearer helper texts.
+
+### Changed
+- Version 2.1.0 across desktop, Android and documentation; Android `versionCode` 3.
+- Android navigation and player use custom controls with own icons and Outfit/Roboto Mono typography.
+
+### Fixed
+- Light theme glass navigation colours and shadow.
+- Player touches no longer leak to search results (no accidental video loads during playback).
+- Duplicate link hint placeholder and middle-dot phrasing fixed.
+- Duplicate `Historial`/`Listas` title inside cards removed.
+- Android back now returns to the previous tab; player back closes playback first.
+
 ## [2.0.0] · 2026-12-28
 
 ### Added
@@ -19,6 +42,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Android **Cookies import**: pick a Netscape `cookies.txt` file, enable/disable it and remove it from Settings; yt-dlp uses it for private or restricted videos.
 - Android bundles **Outfit** (modern geometric Google Font, Google Sans-like) for all Material typography and **Roboto Mono** for log text, working offline; license files in `android/licenses/`.
 - Android Settings rebuilt as a grouped Material list with bottom-sheet pickers for format, quality, subtitle language and theme; engine section holds silent auto-update on launch (default on) and manual yt-dlp update; persistent activity history.
+- Android **YouTube search** tab using yt-dlp flat search (updated automatically on launch), result cards and internal ExoPlayer preview without opening YouTube or a WebView.
 - Windows **portable executable** `VideoFetch.exe` (`VideoFetch-2.0.0-windows-x64.zip`): PyInstaller bundle with Python, yt-dlp, FFmpeg/ffprobe and Node included; no Python install needed. Built on GitHub Actions.
 - Windows: **full Fluent 2 redesign in Tkinter** with a NavigationView sidebar (Download, Reduce size, History, Settings), page headers, 8 px cards, Segoe UI Variable typography, Fluent switches and focus rings.
 - Windows Settings rebuilt from scratch: grouped settings cards with clickable picker rows and Fluent choice dialogs for format, quality, subtitle language, AI model, theme, language and browser cookies; maintenance actions in their own card.

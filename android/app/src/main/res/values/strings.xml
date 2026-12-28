@@ -3,7 +3,7 @@
     <string name="app_name">VideoFetch</string>
     <string name="tagline">Your videos, on your device</string>
     <string name="links_title">Links</string>
-    <string name="links_hint">One link per line · Duplicates are downloaded once</string>
+    <string name="links_hint">One link per line. Duplicates are downloaded only once.</string>
     <string name="paste">Paste</string>
     <string name="clear">Clear</string>
     <string name="format_title">Format</string>
@@ -16,7 +16,7 @@
     <string name="download">Download</string>
     <string name="cancel">Cancel</string>
     <string name="update_ytdlp">Update yt-dlp</string>
-    <string name="ready_status">Ready · Add your links to start</string>
+    <string name="ready_status">Ready. Add your links to start.</string>
     <string name="no_links">Paste at least one video link.</string>
     <string name="invalid_links">Some lines are not valid links. Check them and try again.</string>
     <string name="downloading">Downloading %1$d of %2$d…</string>
@@ -30,11 +30,11 @@
     <string name="ytdlp_failed">Could not update yt-dlp: %1$s</string>
     <string name="engine_failed">Could not start the download engine: %1$s</string>
     <string name="saved_in">Saved in %1$s</string>
-    <string name="version_label">v2.0.0 · Android</string>
+    <string name="version_label">v2.1.0 · Android</string>
     <string name="subtitles_title">Subtitles</string>
-    <string name="subtitles_note">SRT from the site in Spanish or English · AI Whisper coming later</string>
+    <string name="subtitles_note">SRT from the site in Spanish or English. AI Whisper coming later.</string>
     <string name="no_subtitles">No subtitles found on the site.</string>
-    <string name="editor_ready_note">MP4 H.264 + AAC when available · 720p/1080p/Best · Vertical videos</string>
+    <string name="editor_ready_note">MP4 H.264 + AAC when available, 720p/1080p/Best, vertical videos</string>
     <string name="privacy_note">No accounts · No ads · No telemetry</string>
     <string name="downloading_notification">Downloading in background</string>
     <string name="playlist_toggle">Full playlist</string>
@@ -80,4 +80,27 @@
     <string name="cookies_imported">Cookies imported.</string>
     <string name="cookies_removed">Cookies removed.</string>
     <string name="cookies_failed">Could not import cookies: %1$s</string>
+    <string name="links_placeholder">https://www.youtube.com/watch?v=…\nhttps://www.tiktok.com/@user/video/…</string>
+    <string name="nav_search">Search</string>
+    <string name="search_placeholder">Search YouTube videos</string>
+    <string name="search_action">Search</string>
+    <string name="search_results">%1$d results</string>
+    <string name="search_empty">No videos found.</string>
+    <string name="search_failed">Search failed: %1$s</string>
+    <string name="search_add">Add</string>
+    <string name="search_added">Link added to Download.</string>
+    <string name="search_play">Play</string>
+    <string name="search_idle">Type a search to find YouTube videos.</string>
+    <string name="playback_loading">Loading video…</string>
+    <string name="playback_failed">Could not play: %1$s</string>
+    <string name="close">Close</string>
+    <string name="player_add_download">Add to download</string>
+    <string name="quality_auto">Auto (480p)</string>
+    <string name="quality_480">480p</string>
+    <string name="pause">Pause</string>
+    <string name="progress_percent">%1$d %%</string>
+    <string name="downloading_notification_progress">%1$s · %2$d %%</string>
+    <string name="resuming_download">Resuming interrupted download…</string>
+    <string name="blur_title">Bar blur</string>
+    <string name="blur_summary">Frosted glass on the top bar and navigation</string>
 </resources>

@@ -232,7 +232,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     fun requestPreview(link: String) {
         val url = UrlUtils.extractLinks(link).firstOrNull() ?: link.trim()
-        if (UrlUtils.youtubeVideoId(url) != null) {
+        if (UrlUtils.youtubeVideoId(url) != null || UrlUtils.isTikTokUrl(url)) {
             _previewLink.value = url
         } else if (url.isNotEmpty()) {
             addSharedText(link)
@@ -264,15 +264,20 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         searchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val videoId = UrlUtils.youtubeVideoId(query)
-                val results = if (videoId != null) {
-                    listOf(fetchYouTubeLinkResult(videoId))
-                } else {
-                    val direct = try {
-                        searchYouTubeDirect(query)
-                    } catch (e: Exception) {
-                        emptyList()
+                val results = when {
+                    videoId != null -> listOf(fetchYouTubeLinkResult(videoId))
+                    UrlUtils.isTikTokUrl(query) -> {
+                        val url = UrlUtils.extractLinks(query).firstOrNull() ?: UrlUtils.fixLink(query) ?: query
+                        listOf(fetchTikTokLinkResult(url))
                     }
-                    if (direct.isNotEmpty()) direct else searchYouTubeWithYtDlp(query)
+                    else -> {
+                        val direct = try {
+                            searchYouTubeDirect(query)
+                        } catch (e: Exception) {
+                            emptyList()
+                        }
+                        if (direct.isNotEmpty()) direct else searchYouTubeWithYtDlp(query)
+                    }
                 }
                 _state.update {
                     it.copy(
@@ -293,6 +298,41 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 }
             }
         }
+    }
+
+    private fun fetchTikTokLinkResult(url: String): SearchResult {
+        var title = app.getString(R.string.tiktok_link_title)
+        var channel = ""
+        var thumbnail = ""
+        try {
+            val endpoint = URL(
+                "https://www.tiktok.com/oembed?url=" + URLEncoder.encode(url, "UTF-8")
+            )
+            val connection = endpoint.openConnection() as HttpURLConnection
+            connection.connectTimeout = 6000
+            connection.readTimeout = 6000
+            connection.setRequestProperty(
+                "User-Agent",
+                "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+            )
+            if (connection.responseCode in 200..299) {
+                val json = JSONObject(
+                    connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                )
+                title = json.optString("title").trim().ifBlank { title }
+                channel = json.optString("author_name").trim()
+                thumbnail = json.optString("thumbnail_url").trim()
+            }
+        } catch (_: Exception) {
+        }
+        return SearchResult(
+            id = url,
+            title = title,
+            channel = channel,
+            duration = "",
+            url = url,
+            thumbnailUrl = thumbnail,
+        )
     }
 
     private fun fetchYouTubeLinkResult(videoId: String): SearchResult {
@@ -489,6 +529,10 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         request.addOption("--no-playlist")
         request.addOption("--no-check-formats")
         request.addOption("--cache-dir", File(app.cacheDir, "yt-dlp-cache").apply { mkdirs() }.absolutePath)
+        val snapshot = _state.value
+        if (snapshot.cookiesEnabled && snapshot.cookiesAvailable) {
+            cookiesFile().takeIf { it.isFile }?.let { request.addOption("--cookies", it.absolutePath) }
+        }
         request.addOption("-f", previewFormat(quality))
         request.addOption("-g")
         val response = YoutubeDL.getInstance().execute(request)

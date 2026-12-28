@@ -82,7 +82,7 @@
     <string name="cookies_failed">No se pudieron importar las cookies: %1$s</string>
     <string name="links_placeholder">https://www.youtube.com/watch?v=…\nhttps://www.tiktok.com/@usuario/video/…</string>
     <string name="nav_search">Buscar</string>
-    <string name="search_placeholder">Busca vídeos o pega un enlace de YouTube</string>
+    <string name="search_placeholder">Busca vídeos o pega un enlace de YouTube o TikTok</string>
     <string name="search_action">Buscar</string>
     <string name="search_results">%1$d resultados</string>
     <string name="search_empty">No se encontraron vídeos.</string>
@@ -90,7 +90,7 @@
     <string name="search_add">Añadir</string>
     <string name="search_added">Enlace añadido a Descargar.</string>
     <string name="search_play">Reproducir</string>
-    <string name="search_idle">Escribe una búsqueda o pega un enlace de YouTube.</string>
+    <string name="search_idle">Escribe una búsqueda o pega un enlace de YouTube o TikTok.</string>
     <string name="playback_loading">Cargando vídeo…</string>
     <string name="playback_failed">No se pudo reproducir: %1$s</string>
     <string name="close">Cerrar</string>
@@ -104,4 +104,5 @@
     <string name="blur_title">Desenfoque de barras</string>
     <string name="blur_summary">Cristal difuminado en la barra superior y la navegación</string>
     <string name="youtube_link_title">Vídeo de YouTube</string>
+    <string name="tiktok_link_title">Vídeo de TikTok</string>
 </resources>

@@ -43,6 +43,15 @@ class UrlUtilsTest {
     }
 
     @Test
+    fun detectsTikTokLinks() {
+        org.junit.Assert.assertTrue(UrlUtils.isTikTokUrl("https://www.tiktok.com/@user/video/123456789"))
+        org.junit.Assert.assertTrue(UrlUtils.isTikTokUrl("https://vm.tiktok.com/ZMabc123/"))
+        org.junit.Assert.assertTrue(UrlUtils.isTikTokUrl("mira https://vt.tiktok.com/ZSabc/"))
+        org.junit.Assert.assertFalse(UrlUtils.isTikTokUrl("https://youtu.be/dQw4w9WgXcQ"))
+        org.junit.Assert.assertFalse(UrlUtils.isTikTokUrl("texto normal"))
+    }
+
+    @Test
     fun keepsOnlyFailedLines() {
         val text = "https://a.com/ok\nhttps://b.com/fail\n"
         assertEquals(listOf("https://b.com/fail"), UrlUtils.keepFailedLines(text, listOf("https://b.com/fail")))

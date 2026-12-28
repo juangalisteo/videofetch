@@ -1290,9 +1290,9 @@ private fun LinksFields(
         textStyle = typography.bodyLarge,
         placeholder = {
             Text(
-                text = stringResource(R.string.links_hint),
+                text = stringResource(R.string.links_placeholder),
                 style = typography.bodyMedium,
-                color = colors.onSurfaceVariant.copy(alpha = 0.75f),
+                color = colors.onSurfaceVariant.copy(alpha = 0.85f),
             )
         },
     )

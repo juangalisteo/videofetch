@@ -5,3 +5,4 @@ yt-dlp[default,curl-cffi]
 faster-whisper   # subtítulos con IA / AI subtitles (Whisper)
 deep-translator  # traducción de los subtítulos / subtitle translation
 tkinterdnd2      # arrastrar vídeos a «Reducir peso» / drag videos into "Reduce size"
+pillow           # miniaturas de resultados de búsqueda / search result thumbnails

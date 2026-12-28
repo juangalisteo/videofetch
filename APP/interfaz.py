@@ -1,6 +1,6 @@
 """VideoFetch · download window (shares its options with the console launcher).
 
-Project:   VideoFetch v2.1.2
+Project:   VideoFetch v2.1.3
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -17,6 +17,7 @@ import sys
 import threading
 import tkinter as tk
 import tkinter.font as tkfont
+import urllib.request
 import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox
@@ -38,7 +39,7 @@ if not ICO_FILE.exists():
 import yt_dlp
 from idiomas import t, get_language, set_language, LANGUAGES  # texts in Spanish and English
 
-APP_VERSION = "2.1.2"
+APP_VERSION = "2.1.3"
 
 # Sharp text on scaled displays (Windows).
 if sys.platform == "win32":
@@ -348,6 +349,10 @@ class NavButton(tk.Canvas):
             self.create_line(cx + px(7), cy + px(7), cx + px(2), cy + px(2), fill=color, width=w,
                              arrow="last", arrowshape=(px(4), px(4), px(2)))
             self.create_rectangle(cx - px(5), cy + px(3), cx + px(5), cy + px(8), outline=color, width=w)
+        elif self.kind == "search":
+            self.create_oval(cx - px(7), cy - px(7), cx + px(2), cy + px(2), outline=color, width=w)
+            self.create_line(cx + px(1), cy + px(1), cx + px(7), cy + px(7), fill=color, width=w,
+                             capstyle="round")
         elif self.kind == "history":
             self.create_oval(cx - px(7), cy - px(7), cx + px(7), cy + px(7), outline=color, width=w)
             self.create_line(cx, cy - px(4), cx, cy, cx + px(4), cy + px(2), fill=color, width=w,
@@ -1891,6 +1896,10 @@ class App(ReduceScreen):
         self.checking_updates = False
         self.note = None
         self.cancel = threading.Event()
+        self.search_results = []
+        self.search_query = ""
+        self.searching = False
+        self.search_images = []
         self.theme_name = saved_theme(load_settings().get("theme"))
         apply_theme(self.theme_name)
         setup_fonts(root)
@@ -1932,6 +1941,7 @@ class App(ReduceScreen):
         self.nav_buttons = {}
         nav_defs = (
             ("download", "download", "download"),
+            ("search", "search_nav", "search"),
             ("reduce", "reduce_title", "reduce"),
             ("history", "history", "history"),
             ("settings", "settings", "settings"),
@@ -1957,9 +1967,11 @@ class App(ReduceScreen):
         self.pages = tk.Frame(main, bg=BG)
         self.pages.pack(fill="both", expand=True)
         self.area = ScrollArea(self.pages)
+        self.search_area = ScrollArea(self.pages)
         self.settings_area = ScrollArea(self.pages)
         self.history_area = ScrollArea(self.pages)
         self.build_download_page()
+        self.build_search_page()
         self.build_settings_page()
         self.build_history_page()
         self.update_quality_hint()
@@ -1977,20 +1989,21 @@ class App(ReduceScreen):
         self.show_page(key)
 
     def show_page(self, key):
-        if key not in ("download", "reduce", "history", "settings"):
+        if key not in ("download", "search", "reduce", "history", "settings"):
             key = "download"
         if getattr(self, "r_area", None) is not None and self.r_area.winfo_exists():
             if self.r_area.winfo_manager():
                 if self.reducing and key != "reduce":
                     return
                 self.r_area.pack_forget()
-        for name in ("area", "settings_area", "history_area"):
+        for name in ("area", "search_area", "settings_area", "history_area"):
             area = getattr(self, name, None)
             if area is not None and area.winfo_exists() and area.winfo_manager():
                 area.pack_forget()
-        areas = {"download": self.area, "settings": self.settings_area, "history": self.history_area}
+        areas = {"download": self.area, "search": self.search_area, "settings": self.settings_area, "history": self.history_area}
         title_keys = {
             "download": ("download", "subtitle"),
+            "search": ("search_nav", "search_subtitle"),
             "settings": ("settings", "settings_subtitle"),
             "history": ("history", "history_subtitle"),
             "reduce": ("reduce_title", "reduce_lead"),
@@ -2132,6 +2145,176 @@ class App(ReduceScreen):
         self.copy_icon = IconButton(self.details.inner, "copy", self.copy_log)
         self.copy_icon.place(relx=1.0, x=-px(18), y=px(2), anchor="ne")
         self.card, self.frame = card, frame
+
+    def build_search_page(self):
+        area = self.search_area
+        frame = tk.Frame(area.content, bg=BG)
+        frame.pack(fill="both", expand=True, padx=px(28), pady=(px(20), px(28)))
+
+        card = Panel(frame, bg=SURFACE, border=BORDER, radius=8, pad=20)
+        card.pack(fill="x")
+        body = card.inner
+        label(body, t("search_hint"), "body", MUTED).pack(anchor="w", pady=(0, px(10)))
+        row = tk.Frame(body, bg=SURFACE)
+        row.pack(fill="x")
+        self.search_query_var = tk.StringVar(value=self.search_query)
+        field = Panel(row, bg=FIELD, border=BORDER, radius=6, pad=4)
+        field.pack(side="left", fill="x", expand=True)
+        self.search_entry = tk.Entry(
+            field.inner, textvariable=self.search_query_var, font=F["input"],
+            bg=FIELD, fg=TEXT, insertbackground=ACCENT, insertwidth=px(2),
+            selectbackground=ACCENT_SOFT, selectforeground=TEXT, relief="flat", bd=0,
+            highlightthickness=0,
+        )
+        self.search_entry.pack(fill="x", padx=px(10), pady=px(7))
+        self.search_entry.bind("<Return>", lambda e: self.run_search())
+        self.search_entry.bind("<FocusIn>", lambda e: field.set_border(ACCENT_TEXT))
+        self.search_entry.bind("<FocusOut>", lambda e: field.set_border(BORDER))
+        self.search_button = Button(row, t("search_action"), self.run_search,
+                                    kind="primary", height=36, padx=18)
+        self.search_button.pack(side="right", padx=(px(10), 0))
+        self.search_status_var = tk.StringVar(value="")
+        label(body, textvariable=self.search_status_var, font="small", fg=MUTED).pack(anchor="w", pady=(px(10), 0))
+        self.search_list = tk.Frame(frame, bg=BG)
+        self.search_list.pack(fill="both", expand=True, pady=(px(14), 0))
+        self.render_search_results()
+
+    def run_search(self):
+        if getattr(self, "searching", False):
+            return
+        query = self.search_query_var.get().strip()
+        if not query:
+            return
+        self.searching = True
+        self.search_query = query
+        self.search_status_var.set(t("searching"))
+        self.search_button.configure(state="disabled")
+        self.search_results = []
+        self._clear_search_results()
+
+        def work():
+            try:
+                options = {
+                    "quiet": True, "no_warnings": True, "extract_flat": True,
+                    "playlistend": 12, "skip_download": True, "socket_timeout": 15,
+                }
+                with yt_dlp.YoutubeDL(options) as ydl:
+                    info = ydl.extract_info(f"ytsearch12:{query}", download=False)
+                entries = (info or {}).get("entries") or []
+                results = []
+                for entry in entries:
+                    vid = entry.get("id")
+                    title = (entry.get("title") or "").strip()
+                    if not isinstance(vid, str) or len(vid) != 11 or not title:
+                        continue
+                    channel = (entry.get("channel") or entry.get("uploader") or "").strip()
+                    seconds = entry.get("duration")
+                    duration = ""
+                    if isinstance(seconds, (int, float)) and seconds > 0:
+                        total = int(seconds)
+                        duration = (f"{total // 3600}:{(total % 3600) // 60:02d}:{total % 60:02d}"
+                                    if total >= 3600 else f"{total // 60}:{total % 60:02d}")
+                    thumbnail = None
+                    try:
+                        request = urllib.request.Request(
+                            f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+                            headers={"User-Agent": "Mozilla/5.0"},
+                        )
+                        thumbnail = urllib.request.urlopen(request, timeout=6).read()
+                    except Exception:
+                        thumbnail = None
+                    results.append({
+                        "url": f"https://www.youtube.com/watch?v={vid}",
+                        "title": title,
+                        "channel": channel,
+                        "duration": duration,
+                        "thumbnail": thumbnail,
+                    })
+                self.events.put(("search_done", results))
+            except Exception as exc:
+                self.events.put(("search_failed", str(exc)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def finish_search(self, results):
+        self.searching = False
+        if hasattr(self, "search_button") and self.search_button.winfo_exists():
+            self.search_button.configure(state="normal")
+        self.search_results = results
+        self.search_status_var.set(
+            t("search_results", n=len(results)) if results else t("search_empty")
+        )
+        self.render_search_results()
+
+    def fail_search(self, error):
+        self.searching = False
+        if hasattr(self, "search_button") and self.search_button.winfo_exists():
+            self.search_button.configure(state="normal")
+        self.search_status_var.set(t("search_failed", error=error))
+
+    def _clear_search_results(self):
+        if hasattr(self, "search_list") and self.search_list.winfo_exists():
+            for child in self.search_list.winfo_children():
+                child.destroy()
+        self.search_images = []
+
+    def _thumbnail_image(self, data):
+        if not data:
+            return None
+        try:
+            import io
+            from PIL import Image, ImageTk
+            image = Image.open(io.BytesIO(data)).convert("RGB")
+            image.thumbnail((px(132), px(74)))
+            return ImageTk.PhotoImage(image)
+        except Exception:
+            return None
+
+    def render_search_results(self):
+        if not hasattr(self, "search_list") or not self.search_list.winfo_exists():
+            return
+        self._clear_search_results()
+        for result in self.search_results:
+            card = Panel(self.search_list, bg=SURFACE, border=BORDER, radius=8, pad=12)
+            card.pack(fill="x", pady=(0, px(8)))
+            row = tk.Frame(card.inner, bg=SURFACE)
+            row.pack(fill="x")
+            thumb_box = tk.Frame(row, bg=RAISED, width=px(132), height=px(74))
+            thumb_box.pack(side="left")
+            thumb_box.pack_propagate(False)
+            photo = self._thumbnail_image(result.get("thumbnail"))
+            if photo is not None:
+                self.search_images.append(photo)
+                tk.Label(thumb_box, image=photo, bg=RAISED, bd=0).pack(expand=True)
+            else:
+                placeholder = tk.Canvas(thumb_box, width=px(132), height=px(74), bg=RAISED,
+                                        highlightthickness=0, bd=0)
+                placeholder.pack()
+                placeholder.create_polygon(px(54), px(22), px(54), px(52), px(82), px(37),
+                                           fill=ACCENT_HOVER)
+            text = tk.Frame(row, bg=SURFACE)
+            text.pack(side="left", fill="x", expand=True, padx=(px(12), px(12)))
+            label(text, result["title"], "body", TEXT, wraplength=px(480), justify="left").pack(anchor="w")
+            meta = result["channel"]
+            if result["duration"]:
+                meta += (" · " if meta else "") + result["duration"]
+            if meta:
+                label(text, meta, "small", MUTED).pack(anchor="w", pady=(px(4), 0))
+            Button(row, t("search_add"), lambda u=result["url"]: self.add_search_result(u),
+                   height=32, padx=12).pack(side="right", anchor="center")
+        self.root.update_idletasks()
+
+    def add_search_result(self, url):
+        if self.urls is None or str(self.urls["state"]) != "normal":
+            return
+        self.urls.mark_set("insert", "end-1c")
+        self.insert_links(url, "insert")
+        self.urls.edit_modified(True)
+        self.update_count()
+        self.status.set(t("search_added"))
+        self.show_page("download")
+        self.area._resize()
+        self.urls.focus_set()
 
     def build_settings_page(self):
         area = self.settings_area
@@ -2523,7 +2706,7 @@ class App(ReduceScreen):
         self.root.configure(bg=BG)
         dark_title_bar(self.root)
         page = keep.get("page", "download")
-        self.show_page(page if page in ("download", "settings", "history") else "download")
+        self.show_page(page if page in ("download", "search", "settings", "history") else "download")
         self.urls.configure(height=keep["lines"])
         if keep["links"]:
             self.urls.insert("1.0", keep["links"])
@@ -3075,6 +3258,10 @@ class App(ReduceScreen):
                     self.finish_update(value)
                 elif kind == "check_done":
                     self.finish_check(value)
+                elif kind == "search_done":
+                    self.finish_search(value)
+                elif kind == "search_failed":
+                    self.fail_search(value)
                 elif kind.startswith("r_"):
                     self.r_event(kind, value)
                 elif not self.cancel.is_set():

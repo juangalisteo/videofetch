@@ -3,7 +3,7 @@
 Every text the user sees lives here. To change a sentence, change it only in
 this file. t("key") returns the text in the chosen language.
 
-Project:   VideoFetch v2.1.2
+Project:   VideoFetch v2.1.3
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -91,6 +91,17 @@ TEXTS = {
     "settings_subtitle": ("Personaliza la descarga y la apariencia", "Customize downloads and appearance"),
     "history_subtitle": ("Tus últimas descargas", "Your recent downloads"),
     "privacy_sidebar": ("GPL-3.0-or-later · Código abierto", "GPL-3.0-or-later · Open source"),
+    "search_nav": ("Buscar", "Search"),
+    "search_subtitle": ("Busca en YouTube y añade a la cola", "Search YouTube and add to the queue"),
+    "search_hint": ("Busca vídeos por título, tema o canal", "Search videos by title, topic or channel"),
+    "search_placeholder": ("Título, tema o canal…", "Title, topic or channel…"),
+    "search_action": ("Buscar", "Search"),
+    "searching": ("Buscando…", "Searching…"),
+    "search_empty": ("No se encontraron vídeos.", "No videos found."),
+    "search_failed": ("No se pudo buscar: {error}", "Search failed: {error}"),
+    "search_results": ("{n} resultados", "{n} results"),
+    "search_add": ("Añadir", "Add"),
+    "search_added": ("Añadido a la lista de descarga.", "Added to the download list."),
     "settings_download": ("Descarga", "Download"),
     "settings_appearance": ("Apariencia", "Appearance"),
     "settings_session": ("Sesión", "Session"),

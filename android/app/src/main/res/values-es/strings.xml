@@ -30,7 +30,7 @@
     <string name="ytdlp_failed">No se pudo actualizar yt-dlp: %1$s</string>
     <string name="engine_failed">No se pudo iniciar el motor de descarga: %1$s</string>
     <string name="saved_in">Guardado en %1$s</string>
-    <string name="version_label">v2.1.2 · Android</string>
+    <string name="version_label">v2.1.3 · Android</string>
     <string name="subtitles_title">Subtítulos</string>
     <string name="subtitles_note">SRT de la web en español o inglés. Whisper IA más adelante.</string>
     <string name="no_subtitles">La web no ofrece subtítulos.</string>
@@ -116,4 +116,6 @@
     <string name="about_source_url">github.com/juangalisteo/videofetch</string>
     <string name="about_authors">Autores</string>
     <string name="about_authors_names">Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero</string>
+    <string name="tiktok_captcha_hint">TikTok ha pedido captcha. Resuélvelo arriba y los resultados aparecerán solos.</string>
+    <string name="tiktok_login_hint">TikTok pide iniciar sesión. Hazlo arriba y los resultados aparecerán solos.</string>
 </resources>

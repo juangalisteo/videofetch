@@ -226,10 +226,16 @@ private val PauseIcon: ImageVector by lazy {
 
 class TikTokBridge {
     var onResults: (String) -> Unit = {}
+    var onStatus: (String) -> Unit = {}
 
     @JavascriptInterface
     fun postResults(json: String) {
         Handler(Looper.getMainLooper()).post { onResults(json) }
+    }
+
+    @JavascriptInterface
+    fun postStatus(status: String) {
+        Handler(Looper.getMainLooper()).post { onStatus(status) }
     }
 }
 
@@ -250,6 +256,14 @@ private const val TIKTOK_EXTRACT_JS = """
       });
       if (out.length && window.vfBridge) {
         window.vfBridge.postResults(JSON.stringify(out.slice(0, 20)));
+      }
+      var body = ((document.body && document.body.innerText) || '').toLowerCase();
+      var hasCaptcha = !!document.querySelector('iframe[src*="captcha"], [class*="captcha"], [id*="captcha"], [class*="verify"]') ||
+        body.indexOf('captcha') >= 0 || body.indexOf('verify') >= 0;
+      if (hasCaptcha) {
+        window.vfBridge && window.vfBridge.postStatus('captcha');
+      } else if (location.pathname.indexOf('/login') === 0 || body.indexOf('log in to tiktok') >= 0) {
+        window.vfBridge && window.vfBridge.postStatus('login');
       }
     } catch (e) {}
   }
@@ -767,13 +781,20 @@ private fun SearchTab(
     var tiktokUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var tiktokResults by remember { mutableStateOf(emptyList<SearchResult>()) }
     var tiktokLoading by remember { mutableStateOf(false) }
+    var tiktokStatus by remember { mutableStateOf<String?>(null) }
     val tiktokFallbackTitle = stringResource(R.string.tiktok_link_title)
+    val tiktokWaitingText = when (tiktokStatus) {
+        "captcha" -> stringResource(R.string.tiktok_captcha_hint)
+        "login" -> stringResource(R.string.tiktok_login_hint)
+        else -> stringResource(R.string.tiktok_web_waiting)
+    }
     val busy = state.searching
     val triggerSearch = {
         val text = query.trim()
         if (text.isNotEmpty() && !busy) {
             if (tikTokMode) {
                 tiktokResults = emptyList()
+                tiktokStatus = null
                 tiktokLoading = true
                 tiktokUrl = "https://www.tiktok.com/search?q=" + Uri.encode(text)
             } else {
@@ -851,6 +872,7 @@ private fun SearchTab(
                                 .fillMaxWidth()
                                 .height(340.dp)
                                 .clip(RoundedCornerShape(12.dp)),
+                            onStatus = { status -> tiktokStatus = status },
                             onResults = { raw ->
                                 try {
                                     val array = JSONArray(raw)
@@ -876,6 +898,7 @@ private fun SearchTab(
                                     if (parsed.isNotEmpty()) {
                                         tiktokResults = parsed
                                         tiktokLoading = false
+                                        tiktokStatus = null
                                     }
                                 } catch (_: Exception) {
                                 }
@@ -892,7 +915,7 @@ private fun SearchTab(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = stringResource(R.string.tiktok_web_waiting),
+                                text = tiktokWaitingText,
                                 style = typography.bodySmall,
                                 color = colors.onSurfaceVariant,
                             )
@@ -919,7 +942,7 @@ private fun SearchTab(
                     item {
                         SectionCard {
                             Text(
-                                text = stringResource(R.string.tiktok_web_waiting),
+                                text = tiktokWaitingText,
                                 style = typography.bodyMedium,
                                 color = colors.onSurfaceVariant,
                             )
@@ -996,15 +1019,18 @@ private fun SearchTab(
 private fun TikTokWebView(
     url: String,
     onResults: (String) -> Unit,
+    onStatus: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val bridge = remember { TikTokBridge() }
     bridge.onResults = onResults
+    bridge.onStatus = onStatus
     AndroidView(
         factory = { ctx ->
             WebView(ctx).apply webView@ {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                settings.cacheMode = WebSettings.LOAD_DEFAULT
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -1015,6 +1041,7 @@ private fun TikTokWebView(
                 addJavascriptInterface(bridge, "vfBridge")
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, pageUrl: String) {
+                        CookieManager.getInstance().flush()
                         view.evaluateJavascript(TIKTOK_EXTRACT_JS, null)
                     }
                 }

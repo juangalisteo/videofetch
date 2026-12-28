@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.1.2-FF5A1F?style=flat-square&labelColor=121214" alt="Version 2.1.2">
+  <img src="https://img.shields.io/badge/version-2.1.3-FF5A1F?style=flat-square&labelColor=121214" alt="Version 2.1.3">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-FF5A1F?style=flat-square&labelColor=121214" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Python-3.13-FF5A1F?style=flat-square&labelColor=121214" alt="Python 3.13">
   <img src="https://img.shields.io/badge/license-GPL--3.0-FF5A1F?style=flat-square&labelColor=121214" alt="GPL-3.0 license">
@@ -67,7 +67,7 @@
 
 ## Portable EXE (Windows)
 
-Download **`VideoFetch-2.1.2-windows-x64.zip`** from [Releases](../../releases), unzip the folder and run **`VideoFetch.exe`**.
+Download **`VideoFetch-2.1.3-windows-x64.zip`** from [Releases](../../releases), unzip the folder and run **`VideoFetch.exe`**.
 
 It includes Python, yt-dlp, FFmpeg/ffprobe and Node: no Python installation or `02_ACTUALIZAR.cmd` needed. Settings, history and activity live in `APP\` beside the exe and downloads go to `DOWNLOADS\`. The exe is not code-signed, so SmartScreen may ask for confirmation (**More info → Run anyway**).
 
@@ -180,7 +180,7 @@ VIDEOFETCH
 
 ## Android
 
-Native Kotlin + Jetpack Compose + Material 3 app using `youtubedl-android` and bundled FFmpeg (v2.1.2). Includes sharing/pasting links, editor-ready MP4 (H.264 + AAC), MP3, 720p/1080p/Best, playlists, SRT subtitles ES/EN, foreground downloads, unique names, failed-link retry, in-app yt-dlp update and Light/Dark/AMOLED/Dynamic (Material You) themes with a full Material 3 redesign, floating bottom navigation, grouped Settings, cookies.txt import, Outfit/Roboto Mono Google Fonts, silent yt-dlp auto-update on launch and history. Every release includes a debuggable debug APK and a signed non-debuggable release APK. Local Whisper AI is not available yet.
+Native Kotlin + Jetpack Compose + Material 3 app using `youtubedl-android` and bundled FFmpeg (v2.1.3). Includes sharing/pasting links, editor-ready MP4 (H.264 + AAC), MP3, 720p/1080p/Best, playlists, SRT subtitles ES/EN, foreground downloads, unique names, failed-link retry, in-app yt-dlp update and Light/Dark/AMOLED/Dynamic (Material You) themes with a full Material 3 redesign, floating bottom navigation, grouped Settings, cookies.txt import, Outfit/Roboto Mono Google Fonts, silent yt-dlp auto-update on launch and history. Every release includes a debuggable debug APK and a signed non-debuggable release APK. Local Whisper AI is not available yet.
 
 Code, status and build: [`android/README.md`](android/README.md).
 
@@ -217,7 +217,7 @@ Three themes: **Dark** (original graphite), **Light** and **AMOLED** (true black
 - [x] SRT subtitles, with AI (Whisper) when the site has none (v1.2.0)
 - [x] *Reduce size*: compress videos you already have (v1.3.0)
 - [x] Updates, history, playlists, configurable subtitles and console options (v1.4.0)
-- [x] Native Android app, Light/Dark/AMOLED themes and Material 3 / Fluent improvements (v2.1.2)
+- [x] Native Android app, Light/Dark/AMOLED themes and Material 3 / Fluent improvements (v2.1.3)
 - [ ] GIF of the app in action
 - [ ] `.exe` version that does not need Python installed
 - [x] Automated tests (file names, duplicates, quality selection)
@@ -247,4 +247,4 @@ it must also be released under the GPL with its source code.
 Copyright © 2026 Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero.
 Versions 1.0.0 and 1.1.0 were released under the MIT license.
 
-<p align="center"><sub>VideoFetch v2.1.2 · Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero</sub></p>
+<p align="center"><sub>VideoFetch v2.1.3 · Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero</sub></p>

@@ -6,6 +6,16 @@ All notable changes to VideoFetch are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [2.1.3] · 2026-12-28
+
+### Added
+- Windows **Search** page in the Fluent 2 sidebar: YouTube search through yt-dlp (`ytsearch12`), result cards with thumbnail, title, channel and duration, and **Add** to the download queue.
+- Android experimental TikTok WebView search now detects **captcha** and **login** requirements, shows a clear inline hint, persists WebView cookies/DOM storage and flushes cookies on page load.
+
+### Changed
+- Windows requires `pillow` for search thumbnails (added to `requirements.txt` and `02_ACTUALIZAR.cmd` package list).
+- Version 2.1.3 across desktop, Android and documentation; Android `versionCode` 6.
+
 ## [2.1.2] · 2026-12-28
 
 ### Added

@@ -2,7 +2,7 @@
 
 Portable launcher: paths come from this file, never from the folder it is started from.
 
-Project:   VideoFetch v2.1.2
+Project:   VideoFetch v2.1.3
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -1242,7 +1242,7 @@ def tool_status():
 
 
 UPDATE_LOG = APP / "videofetch_actualizar.log"
-ALL_PACKAGES = ("yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator", "tkinterdnd2")
+ALL_PACKAGES = ("yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator", "tkinterdnd2", "pillow")
 YTDLP_PACKAGE = ("yt-dlp[default,curl-cffi]",)
 RELEASE_API = "https://api.github.com/repos/juangalisteo/videofetch/releases/latest"
 RELEASE_PAGE = "https://github.com/juangalisteo/videofetch/releases/latest"

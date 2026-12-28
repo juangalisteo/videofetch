@@ -30,7 +30,7 @@
     <string name="ytdlp_failed">Could not update yt-dlp: %1$s</string>
     <string name="engine_failed">Could not start the download engine: %1$s</string>
     <string name="saved_in">Saved in %1$s</string>
-    <string name="version_label">v2.1.0 · Android</string>
+    <string name="version_label">v2.1.1 · Android</string>
     <string name="subtitles_title">Subtitles</string>
     <string name="subtitles_note">SRT from the site in Spanish or English. AI Whisper coming later.</string>
     <string name="no_subtitles">No subtitles found on the site.</string>
@@ -82,7 +82,7 @@
     <string name="cookies_failed">Could not import cookies: %1$s</string>
     <string name="links_placeholder">https://www.youtube.com/watch?v=…\nhttps://www.tiktok.com/@user/video/…</string>
     <string name="nav_search">Search</string>
-    <string name="search_placeholder">Search YouTube videos</string>
+    <string name="search_placeholder">Search videos or paste a YouTube link</string>
     <string name="search_action">Search</string>
     <string name="search_results">%1$d results</string>
     <string name="search_empty">No videos found.</string>
@@ -90,7 +90,7 @@
     <string name="search_add">Add</string>
     <string name="search_added">Link added to Download.</string>
     <string name="search_play">Play</string>
-    <string name="search_idle">Type a search to find YouTube videos.</string>
+    <string name="search_idle">Type a search or paste a YouTube link.</string>
     <string name="playback_loading">Loading video…</string>
     <string name="playback_failed">Could not play: %1$s</string>
     <string name="close">Close</string>
@@ -103,4 +103,5 @@
     <string name="resuming_download">Resuming interrupted download…</string>
     <string name="blur_title">Bar blur</string>
     <string name="blur_summary">Frosted glass on the top bar and navigation</string>
+    <string name="youtube_link_title">YouTube video</string>
 </resources>

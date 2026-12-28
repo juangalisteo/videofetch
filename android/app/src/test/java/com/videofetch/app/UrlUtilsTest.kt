@@ -31,6 +31,18 @@ class UrlUtilsTest {
     }
 
     @Test
+    fun detectsYouTubeVideoLinks() {
+        val id = "dQw4w9WgXcQ"
+        assertEquals(id, UrlUtils.youtubeVideoId("https://www.youtube.com/watch?v=$id"))
+        assertEquals(id, UrlUtils.youtubeVideoId("https://youtu.be/$id?t=10"))
+        assertEquals(id, UrlUtils.youtubeVideoId("https://www.youtube.com/shorts/$id"))
+        assertEquals(id, UrlUtils.youtubeVideoId("https://m.youtube.com/live/$id"))
+        assertEquals(id, UrlUtils.youtubeVideoId("mira https://youtu.be/$id"))
+        assertNull(UrlUtils.youtubeVideoId("https://example.com/watch?v=$id"))
+        assertNull(UrlUtils.youtubeVideoId("consulta normal"))
+    }
+
+    @Test
     fun keepsOnlyFailedLines() {
         val text = "https://a.com/ok\nhttps://b.com/fail\n"
         assertEquals(listOf("https://b.com/fail"), UrlUtils.keepFailedLines(text, listOf("https://b.com/fail")))

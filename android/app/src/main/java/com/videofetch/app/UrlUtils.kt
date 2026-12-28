@@ -38,6 +38,30 @@ object UrlUtils {
         return result
     }
 
+    fun youtubeVideoId(text: String): String? {
+        val candidate = extractLinks(text).firstOrNull() ?: fixLink(text) ?: return null
+        val uri = try {
+            java.net.URI(candidate)
+        } catch (_: Exception) {
+            return null
+        }
+        val host = uri.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.") ?: return null
+        val path = uri.path.orEmpty()
+        val id = when {
+            host == "youtu.be" -> path.trim('/').substringBefore('/')
+            host == "youtube.com" || host == "music.youtube.com" || host == "youtube-nocookie.com" -> {
+                if (path == "/watch") {
+                    Regex("""(?:^|[?&])v=([A-Za-z0-9_-]{11})""").find(uri.rawQuery.orEmpty())?.groupValues?.get(1)
+                } else {
+                    Regex("""^/(shorts|live|embed|v)/([A-Za-z0-9_-]{11})""")
+                        .find(path)?.groupValues?.get(2)
+                }
+            }
+            else -> null
+        }
+        return id?.takeIf { it.length == 11 }
+    }
+
     fun keepFailedLines(text: String, failed: Collection<String>): List<String> {
         val failedSet = failed.toSet()
         return text.lines().map { it.trim() }.filter { line ->

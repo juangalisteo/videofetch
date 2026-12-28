@@ -6,6 +6,16 @@ Todos los cambios importantes de VideoFetch se apuntan aquí.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versiones según [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.1.1] · 28-12-2026
+
+### Añadido
+- **Buscar** en Android reconoce enlaces de YouTube (`watch?v=`, `youtu.be`, `/shorts/`, `/live/`, `/embed/`): muestra título, canal y miniatura mediante oEmbed en una tarjeta para previsualizar antes de descargar o añadir a la lista de descarga.
+- El placeholder y el estado vacío de Buscar indican que se puede pegar un enlace de YouTube.
+
+### Cambiado
+- Línea de release unificada: el ejecutable portable de Windows y los APK de Android salen juntos en una sola release `v2.1.1`.
+- `versionCode` Android 4 y versión 2.1.1 en escritorio, Android y documentación.
+
 ## [2.1.0] · 28-12-2026
 
 ### Añadido

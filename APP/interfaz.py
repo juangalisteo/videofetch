@@ -22,11 +22,19 @@ from pathlib import Path
 from tkinter import filedialog, messagebox
 
 sys.dont_write_bytecode = True  # no __pycache__ folders next to the program
-APP = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("descargador", APP / "descargador.py")
-core = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(core)
+if getattr(sys, "frozen", False):
+    import descargador as core
+    APP = core.APP
+else:
+    APP = Path(__file__).resolve().parent
+    spec = importlib.util.spec_from_file_location("descargador", APP / "descargador.py")
+    core = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(core)
 ROOT, DOWNLOADS = core.ROOT, core.DOWNLOADS
+BUNDLE = Path(getattr(sys, "_MEIPASS", APP))
+ICO_FILE = BUNDLE / "videofetch.ico"
+if not ICO_FILE.exists():
+    ICO_FILE = APP / "videofetch.ico"
 import yt_dlp
 from idiomas import t, get_language, set_language, LANGUAGES  # texts in Spanish and English
 
@@ -1134,7 +1142,7 @@ def window_icon(root):
     icon.put(ON_ACCENT, to=(9, 25, 23, 27))
     root.iconphoto(True, icon)
     root._icon = icon
-    ico = APP / "videofetch.ico"
+    ico = ICO_FILE
     if sys.platform == "win32" and ico.exists():
         try:
             root.iconbitmap(str(ico))           # this window

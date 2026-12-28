@@ -65,6 +65,12 @@
 | **Carpeta de destino** | Por defecto `DOWNLOADS\`; con **Cambiar carpeta** eliges otra y se recuerda para la próxima vez. El interruptor **Abrir al terminar** abre la carpeta al acabar. |
 | **Historial** | Botón **Historial** con las últimas 50 descargas: abre su carpeta o vuelve a poner el enlace en la lista. Se guarda solo en tu equipo. |
 
+## Ejecutable portátil (Windows)
+
+Descarga **`VideoFetch-2.0.0-windows-x64.zip`** desde [Releases](../../releases), descomprime la carpeta y ejecuta **`VideoFetch.exe`**.
+
+Incluye Python, yt-dlp, FFmpeg/ffprobe y Node: no hace falta instalar Python ni ejecutar `02_ACTUALIZAR.cmd`. Los ajustes, historial y actividad se guardan en `APP\` junto al exe y las descargas van a `DOWNLOADS\`. El exe no está firmado, así que SmartScreen puede pedir confirmación (**Más información → Ejecutar de todas formas**).
+
 ## Requisitos
 
 - **Windows 10 u 11**

@@ -12,6 +12,7 @@ of the GNU General Public License, version 3 or (at your option) any later versi
 """
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -22,10 +23,27 @@ from urllib.parse import urlparse
 
 # Layout: VIDEOFETCH\APP (this file), VIDEOFETCH\SISTEMA (internal parts)
 # and VIDEOFETCH\DOWNLOADS (the videos). Paths do not depend on where the folder is.
-APP = Path(__file__).resolve().parent
-ROOT = APP.parent
-LIB = ROOT / "SISTEMA"
-DOWNLOADS = ROOT / "DOWNLOADS"
+# When packed with PyInstaller, writable data lives beside VideoFetch.exe and
+# bundled tools (ffmpeg, ffprobe, node) live in the bundle's tools folder.
+FROZEN = bool(getattr(sys, "frozen", False))
+if FROZEN:
+    ROOT = Path(sys.executable).resolve().parent
+    APP = ROOT / "APP"
+    APP.mkdir(parents=True, exist_ok=True)
+    LIB = ROOT / "SISTEMA"
+    DOWNLOADS = ROOT / "DOWNLOADS"
+    _BUNDLE = Path(getattr(sys, "_MEIPASS", ROOT))
+    _TOOLS = _BUNDLE / "tools"
+    if _TOOLS.is_dir():
+        os.environ["PATH"] = str(_TOOLS) + os.pathsep + os.environ.get("PATH", "")
+    for _entry in (str(LIB), str(APP)):
+        if _entry not in sys.path:
+            sys.path.insert(0, _entry)
+else:
+    APP = Path(__file__).resolve().parent
+    ROOT = APP.parent
+    LIB = ROOT / "SISTEMA"
+    DOWNLOADS = ROOT / "DOWNLOADS"
 
 
 def prepare_destination(value=None):
@@ -103,9 +121,14 @@ def clear_history(path=None):
     """Clears the whole download history."""
     save_history([], path)
     return []
-sys.path.insert(0, str(ROOT))  # in case the folder has not been reorganised yet
-sys.path.insert(0, str(LIB))
-sys.path.insert(0, str(APP))
+# Windows source installs keep their wheels in SISTEMA; frozen builds bundle them.
+# On Linux tests run against the system Python packages.
+if FROZEN or sys.platform == "win32":
+    sys.path.insert(0, str(ROOT))  # in case the folder has not been reorganised yet
+    sys.path.insert(0, str(LIB))
+    sys.path.insert(0, str(APP))
+else:
+    sys.path.insert(0, str(APP))
 from idiomas import t, set_language, get_language, LANGUAGES  # noqa: E402  (texts in Spanish and English)
 
 # Social media: named as @username and, if they fail, retried in "incognito mode".
@@ -1225,10 +1248,66 @@ RELEASE_API = "https://api.github.com/repos/juangalisteo/videofetch/releases/lat
 RELEASE_PAGE = "https://github.com/juangalisteo/videofetch/releases/latest"
 
 
+def _frozen_wheel_update(package, log=None):
+    """Updates a pure-Python wheel into SISTEMA in the packaged exe (no pip needed)."""
+    import datetime
+    import io
+    import zipfile
+    lines = []
+
+    def emit(text):
+        lines.append(text)
+        if log:
+            log(text)
+        else:
+            print(text, end="", flush=True)
+
+    try:
+        with urllib.request.urlopen(f"https://pypi.org/pypi/{package}/json", timeout=20) as response:
+            data = json.load(response)
+        wheels = [item for item in data.get("urls", [])
+                  if str(item.get("filename", "")).endswith(".whl")]
+        if not wheels:
+            raise RuntimeError("No wheel found on PyPI")
+        wheel = wheels[0]
+        emit(f"Downloading {wheel['filename']}...\n")
+        with urllib.request.urlopen(wheel["url"], timeout=60) as response:
+            payload = response.read()
+        LIB.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            roots = {name.split("/")[0] for name in archive.namelist()
+                     if "/" in name and not name.startswith(".")}
+            for root in roots:
+                target = LIB / root
+                if target.is_dir():
+                    shutil.rmtree(target)
+                elif target.exists():
+                    target.unlink()
+            archive.extractall(LIB)
+        emit("Done.\n")
+        code = 0
+    except Exception as exc:
+        emit(f"Error: {exc}\n")
+        code = 1
+    try:
+        UPDATE_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with UPDATE_LOG.open("w", encoding="utf-8") as file:
+            file.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} · wheel {package}\n")
+            file.writelines(lines)
+            file.write(f"\n--- exit code {code} ---\n")
+    except Exception:
+        pass
+    return code
+
+
 def _pip_install(packages, log=None):
     """Installs or updates the packages in SISTEMA. Returns pip's exit code.
     Everything shown on screen is also saved to APP\\videofetch_actualizar.log."""
     import datetime
+    if FROZEN:
+        if any(package.split("[")[0] == "yt-dlp" for package in packages):
+            return _frozen_wheel_update("yt-dlp", log)
+        return 1
     command = [sys.executable, "-m", "pip", "install", "--upgrade", "--target", str(LIB), *packages]
     with UPDATE_LOG.open("w", encoding="utf-8") as logfile:
         logfile.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} · {' '.join(command)}\n")

@@ -6,9 +6,10 @@ object DownloadOptions {
         quality: Quality,
         subtitles: Boolean,
         subtitleLanguage: SubtitleLanguage,
+        playlist: Boolean = false,
     ): List<Pair<String, String?>> {
         val options = mutableListOf<Pair<String, String?>>()
-        options.add("--no-playlist" to null)
+        options.add((if (playlist) "--yes-playlist" else "--no-playlist") to null)
         options.add("--no-mtime" to null)
         if (format == VideoFormat.MP3) {
             options.add("-f" to "ba/b")

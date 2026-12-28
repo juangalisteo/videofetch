@@ -8,8 +8,11 @@ Native Android app (Kotlin + Jetpack Compose + Material 3) for VideoFetch.
 - Engine: `io.github.junkfood02.youtubedl-android:library` + `ffmpeg` `0.18.1` (yt-dlp, Python and FFmpeg bundled).
 - Share links from YouTube/TikTok/Instagram/... (share sheet) or paste them from the clipboard.
 - MP4 or MP3; quality 720p / 1080p / Best, using the short side (vertical videos included).
+- Optional playlist downloads with the **Lista / Playlist** toggle.
 - MP4 prefers H.264 + AAC and merges into MP4, ready for mobile editors when the site offers it.
-- Optional SRT subtitles from the site in Spanish or English.
+- Optional SRT subtitles from the site in Spanish or English, paired per downloaded video.
+- Share again into the running app thanks to single-task share handling.
+- Prevent downloads while yt-dlp is updating.
 - Foreground service with notification while downloading; progress and cancel.
 - Saves to `Movies/VideoFetch`, `Music/VideoFetch` or `Download/VideoFetch` (SRT) with unique names, never overwrites.
 - Retries or keeps only failed links after a batch with errors.
@@ -22,7 +25,6 @@ Native Android app (Kotlin + Jetpack Compose + Material 3) for VideoFetch.
 - Local AI subtitles (Whisper via ONNX): `faster-whisper`/`ctranslate2` does not run on Android.
 - “Reduce size” video compression screen (FFmpeg is already bundled).
 - Browser cookies / WebView login.
-- Playlists/channel ranges.
 - Release signing and AAB; current workflow builds a debug APK.
 - Only `arm64-v8a` and `x86_64` ABIs in debug builds.
 

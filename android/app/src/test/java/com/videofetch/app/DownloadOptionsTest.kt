@@ -36,6 +36,16 @@ class DownloadOptionsTest {
     }
 
     @Test
+    fun playlistOptionTogglesFlag() {
+        val off = DownloadOptions.build(VideoFormat.MP4, Quality.BEST, false, SubtitleLanguage.ES, playlist = false)
+        assertTrue(off.has("--no-playlist"))
+        assertFalse(off.has("--yes-playlist"))
+        val on = DownloadOptions.build(VideoFormat.MP4, Quality.BEST, false, SubtitleLanguage.ES, playlist = true)
+        assertTrue(on.has("--yes-playlist"))
+        assertFalse(on.has("--no-playlist"))
+    }
+
+    @Test
     fun subtitleOptionsUseSelectedLanguage() {
         val es = DownloadOptions.build(VideoFormat.MP4, Quality.BEST, true, SubtitleLanguage.ES)
         assertEquals("es,es-.*,spa.*", es.valueOf("--sub-langs"))

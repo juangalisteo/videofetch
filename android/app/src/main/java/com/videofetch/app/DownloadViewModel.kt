@@ -28,7 +28,9 @@ data class DownloadUiState(
     val quality: Quality = Quality.BEST,
     val subtitles: Boolean = false,
     val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.ES,
+    val playlist: Boolean = false,
     val downloading: Boolean = false,
+    val updating: Boolean = false,
     val progress: Float = 0f,
     val status: String = "",
     val log: String = "",
@@ -62,30 +64,40 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setSubtitles(value: Boolean) {
-        if (_state.value.downloading) return
+        if (_state.value.downloading || _state.value.updating) return
         _state.update { it.copy(subtitles = value) }
     }
 
     fun setSubtitleLanguage(value: SubtitleLanguage) {
-        if (_state.value.downloading) return
+        if (_state.value.downloading || _state.value.updating) return
         _state.update { it.copy(subtitleLanguage = value) }
     }
 
     fun consumeInitialShare(text: String) {
         if (handledInitialShare || text.isBlank()) return
         handledInitialShare = true
+        addSharedText(text)
+    }
+
+    fun addSharedText(text: String) {
+        if (text.isBlank()) return
         val links = UrlUtils.extractLinks(text)
-        appendLinks(if (links.isNotEmpty()) links.joinToString("\n") else text)
+        appendLinks(if (links.isNotEmpty()) links.joinToString("\n") else text.trim())
     }
 
     fun setFormat(value: VideoFormat) {
-        if (_state.value.downloading) return
+        if (_state.value.downloading || _state.value.updating) return
         _state.update { it.copy(format = value) }
     }
 
     fun setQuality(value: Quality) {
-        if (_state.value.downloading) return
+        if (_state.value.downloading || _state.value.updating) return
         _state.update { it.copy(quality = value) }
+    }
+
+    fun setPlaylist(value: Boolean) {
+        if (_state.value.downloading || _state.value.updating) return
+        _state.update { it.copy(playlist = value) }
     }
 
     fun clearLog() {
@@ -94,7 +106,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     fun startDownload() {
         val snapshot = _state.value
-        if (snapshot.downloading) return
+        if (snapshot.downloading || snapshot.updating) return
         val error = VideoFetchApp.initError
         if (error != null) {
             _state.update { it.copy(status = app.getString(R.string.engine_failed, error)) }
@@ -147,7 +159,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                     try {
                         val saved = downloadOne(
                             url, snapshot.format, snapshot.quality,
-                            snapshot.subtitles, snapshot.subtitleLanguage,
+                            snapshot.subtitles, snapshot.subtitleLanguage, snapshot.playlist,
                         )
                         completed++
                         appendLog(app.getString(R.string.saved_in, saved.joinToString(", ")))
@@ -201,11 +213,12 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         quality: Quality,
         subtitles: Boolean,
         subtitleLanguage: SubtitleLanguage,
+        playlist: Boolean,
     ): List<String> {
         val cacheRoot = File(app.cacheDir, "video_fetch_tmp/${UUID.randomUUID()}").apply { mkdirs() }
         val request = YoutubeDLRequest(url)
         request.addOption("-o", File(cacheRoot, "%(title)s.%(ext)s").absolutePath)
-        for ((flag, value) in DownloadOptions.build(format, quality, subtitles, subtitleLanguage)) {
+        for ((flag, value) in DownloadOptions.build(format, quality, subtitles, subtitleLanguage, playlist)) {
             if (value == null) request.addOption(flag) else request.addOption(flag, value)
         }
         val processId = UUID.randomUUID().toString()
@@ -229,20 +242,25 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 MediaStoreExporter.export(app, file, format == VideoFormat.MP3)
             }.toMutableList()
             if (subtitles) {
-                val srt = files.filter { it.extension.equals("srt", ignoreCase = true) }
-                    .sortedBy { it.name }
-                    .firstOrNull()
-                if (srt != null) {
-                    val videoStem = mediaFiles.first().nameWithoutExtension
-                    val targetSrt = File(cacheRoot, "$videoStem.srt")
+                val srts = files.filter { it.extension.equals("srt", ignoreCase = true) }.sortedBy { it.name }
+                val used = mutableSetOf<File>()
+                for (media in mediaFiles) {
+                    val stem = media.nameWithoutExtension
+                    val srt = srts.firstOrNull { candidate ->
+                        candidate !in used &&
+                            (candidate.nameWithoutExtension == stem ||
+                                candidate.name.startsWith("$stem."))
+                    } ?: continue
+                    used.add(srt)
+                    val targetSrt = File(cacheRoot, "$stem.srt")
                     if (srt.absolutePath != targetSrt.absolutePath) {
                         targetSrt.delete()
                         srt.copyTo(targetSrt, overwrite = true)
                     }
                     saved.add(MediaStoreExporter.exportSubtitle(app, targetSrt))
-                } else {
-                    val message = app.getString(R.string.no_subtitles)
-                    appendLog(message)
+                }
+                if (used.isEmpty()) {
+                    appendLog(app.getString(R.string.no_subtitles))
                 }
             }
             return saved
@@ -253,13 +271,13 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun updateYtDlp() {
-        if (_state.value.downloading) return
+        if (_state.value.downloading || _state.value.updating) return
         val error = VideoFetchApp.initError
         if (error != null) {
             _state.update { it.copy(status = app.getString(R.string.engine_failed, error)) }
             return
         }
-        _state.update { it.copy(status = app.getString(R.string.updating_ytdlp)) }
+        _state.update { it.copy(status = app.getString(R.string.updating_ytdlp), updating = true) }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val result = YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE)
@@ -275,6 +293,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 val text = app.getString(R.string.ytdlp_failed, e.message ?: e.javaClass.simpleName)
                 _state.update { it.copy(status = text) }
                 appendLog(text)
+            } finally {
+                _state.update { it.copy(updating = false) }
             }
         }
     }

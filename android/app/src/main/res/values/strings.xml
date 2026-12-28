@@ -31,11 +31,12 @@
     <string name="engine_failed">Could not start the download engine: %1$s</string>
     <string name="saved_in">Saved in %1$s</string>
     <string name="version_label">v1.4.0 · Android</string>
-    <string name="playlist_note">Playlist support and advanced options coming in the next updates.</string>
     <string name="subtitles_title">04 · SUBTITLES</string>
     <string name="subtitles_note">SRT from the site in Spanish or English · AI Whisper coming later</string>
     <string name="no_subtitles">No subtitles found on the site.</string>
     <string name="editor_ready_note">MP4 H.264 + AAC when available · 720p/1080p/Best · Vertical videos</string>
     <string name="privacy_note">No accounts · No ads · No telemetry</string>
     <string name="downloading_notification">Downloading in background</string>
+    <string name="playlist_toggle">Playlist</string>
+    <string name="playlist_hint">Download every video in a playlist</string>
 </resources>

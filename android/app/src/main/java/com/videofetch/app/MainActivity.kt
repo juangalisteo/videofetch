@@ -67,6 +67,8 @@ private val SuccessColor = Color(0xFF34D399)
 private val DangerColor = Color(0xFFF87171)
 
 class MainActivity : ComponentActivity() {
+    private lateinit var viewModel: DownloadViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -80,18 +82,23 @@ class MainActivity : ComponentActivity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
         }
-        val viewModel = ViewModelProvider(this)[DownloadViewModel::class.java]
-        val sharedText = if (intent?.action == Intent.ACTION_SEND) {
-            intent.getStringExtra(Intent.EXTRA_TEXT)
-        } else {
-            null
-        }
+        viewModel = ViewModelProvider(this)[DownloadViewModel::class.java]
+        val sharedText = sharedText(intent)
         setContent {
             VideoFetchTheme {
                 VideoFetchScreen(viewModel, sharedText)
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        sharedText(intent)?.let { viewModel.addSharedText(it) }
+    }
+
+    private fun sharedText(intent: Intent?): String? =
+        if (intent?.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT) else null
 }
 
 @Composable
@@ -131,7 +138,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
         ) {
             Header(
                 onUpdateYtDlp = viewModel::updateYtDlp,
-                enabled = !state.downloading,
+                enabled = !state.downloading && !state.updating,
             )
             Card(
                 colors = CardDefaults.cardColors(containerColor = SurfaceColor),
@@ -152,7 +159,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                     OutlinedTextField(
                         value = state.linksInput,
                         onValueChange = viewModel::updateLinks,
-                        enabled = !state.downloading,
+                        enabled = !state.downloading && !state.updating,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 150.dp),
@@ -179,11 +186,11 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                                     viewModel.appendLinks(if (links.isNotEmpty()) links.joinToString("\n") else text)
                                 }
                             },
-                            enabled = !state.downloading,
+                            enabled = !state.downloading && !state.updating,
                         ) { Text(stringResource(R.string.paste)) }
                         OutlinedButton(
                             onClick = viewModel::clearLinks,
-                            enabled = !state.downloading && state.linksInput.isNotEmpty(),
+                            enabled = !state.downloading && !state.updating && state.linksInput.isNotEmpty(),
                         ) { Text(stringResource(R.string.clear)) }
                     }
                     HorizontalDivider(color = BorderColor)
@@ -194,7 +201,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             stringResource(R.string.format_mp3) to VideoFormat.MP3,
                         ),
                         selected = state.format,
-                        enabled = !state.downloading,
+                        enabled = !state.downloading && !state.updating,
                         onSelect = viewModel::setFormat,
                     )
                     SectionTitle(stringResource(R.string.quality_title))
@@ -205,9 +212,26 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             stringResource(R.string.quality_best) to Quality.BEST,
                         ),
                         selected = state.quality,
-                        enabled = !state.downloading && state.format == VideoFormat.MP4,
+                        enabled = !state.downloading && !state.updating && state.format == VideoFormat.MP4,
                         onSelect = viewModel::setQuality,
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TogglePill(
+                            label = stringResource(R.string.playlist_toggle),
+                            active = state.playlist,
+                            enabled = !state.downloading && !state.updating,
+                            onClick = { viewModel.setPlaylist(!state.playlist) },
+                        )
+                        Text(
+                            text = stringResource(R.string.playlist_hint),
+                            color = MutedColor,
+                            fontSize = 12.sp,
+                        )
+                    }
                     HorizontalDivider(color = BorderColor)
                     SectionTitle(stringResource(R.string.subtitles_title))
                     Text(
@@ -223,7 +247,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                         TogglePill(
                             label = "SRT",
                             active = state.subtitles,
-                            enabled = !state.downloading,
+                            enabled = !state.downloading && !state.updating,
                             onClick = { viewModel.setSubtitles(!state.subtitles) },
                         )
                         Row(
@@ -232,7 +256,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                         ) {
                             listOf("ES" to SubtitleLanguage.ES, "EN" to SubtitleLanguage.EN).forEach { (label, lang) ->
                                 val active = state.subtitleLanguage == lang && state.subtitles
-                                val enabled = !state.downloading && state.subtitles
+                                val enabled = !state.downloading && !state.updating && state.subtitles
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
@@ -281,8 +305,14 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
             } else {
                 Button(
                     onClick = viewModel::startDownload,
+                    enabled = !state.updating,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Graphite),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Accent,
+                        contentColor = Graphite,
+                        disabledContainerColor = FieldColor,
+                        disabledContentColor = MutedColor,
+                    ),
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(stringResource(R.string.download), fontWeight = FontWeight.Bold, fontSize = 16.sp)

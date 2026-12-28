@@ -14,6 +14,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -189,17 +190,19 @@ private val VideoFetchTypography = Typography(
 fun VideoFetchTheme(theme: AppTheme, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val systemDark = isSystemInDarkTheme()
-    val colorScheme = when (theme) {
-        AppTheme.DYNAMIC -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (systemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            } else {
-                brandColorScheme(if (systemDark) AppTheme.DARK else AppTheme.LIGHT)
+    val colorScheme = remember(theme, systemDark, context) {
+        when (theme) {
+            AppTheme.DYNAMIC -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    if (systemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                } else {
+                    brandColorScheme(if (systemDark) AppTheme.DARK else AppTheme.LIGHT)
+                }
             }
+            else -> brandColorScheme(theme)
         }
-        else -> brandColorScheme(theme)
     }
-    val darkTheme = colorScheme.background.luminance() < 0.5f
+    val darkTheme = remember(colorScheme) { colorScheme.background.luminance() < 0.5f }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

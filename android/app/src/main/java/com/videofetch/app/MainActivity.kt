@@ -128,7 +128,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -463,15 +462,19 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
         } else {
             Modifier.background(colors.background)
         }
-        val contentSourceModifier = (if (blurActive) {
-            Modifier.fillMaxSize().hazeSource(hazeState)
-        } else {
-            Modifier.fillMaxSize()
-        }).graphicsLayer {
-            val progress = tabBackProgress.coerceIn(0f, 1f)
-            scaleX = 1f - 0.07f * progress
-            scaleY = 1f - 0.07f * progress
-            alpha = 1f - 0.2f * progress
+        val contentSourceModifier = Modifier.fillMaxSize().let { base ->
+            if (blurActive) base.hazeSource(hazeState) else base
+        }.let { base ->
+            if (tabBackProgress > 0f) {
+                base.graphicsLayer {
+                    val progress = tabBackProgress.coerceIn(0f, 1f)
+                    scaleX = 1f - 0.07f * progress
+                    scaleY = 1f - 0.07f * progress
+                    alpha = 1f - 0.2f * progress
+                }
+            } else {
+                base
+            }
         }
         Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
             Box(
@@ -654,7 +657,6 @@ private fun FloatingNavBar(
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(32.dp), clip = false)
             .clip(RoundedCornerShape(32.dp))
             .then(glassModifier),
         shape = RoundedCornerShape(32.dp),

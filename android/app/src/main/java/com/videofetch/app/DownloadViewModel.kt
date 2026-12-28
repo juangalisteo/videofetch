@@ -10,6 +10,7 @@ import java.net.URLEncoder
 import java.util.Locale
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -54,6 +55,7 @@ data class SearchResult(
     val thumbnailUrl: String,
 )
 
+@Immutable
 data class DownloadUiState(
     val linksInput: String = "",
     val format: VideoFormat = VideoFormat.MP4,
@@ -109,6 +111,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private var prefetchKey: String? = null
     private val streamCache = mutableMapOf<String, Pair<List<String>, Long>>()
     @Volatile private var lastNotifiedProgress = -1
+    @Volatile private var lastProgressStateAt = 0L
     private var currentProcessId: String? = null
     @Volatile private var cancelRequested = false
     private var handledInitialShare = false
@@ -870,11 +873,16 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
         val processId = UUID.randomUUID().toString()
         currentProcessId = processId
+        lastProgressStateAt = 0L
         try {
             val response = YoutubeDL.getInstance().execute(request, processId) { progress, _, _ ->
                 val fraction = (progress / 100f).coerceIn(0f, 1f)
-                _state.update { it.copy(progress = fraction) }
                 val percent = (fraction * 100f).roundToInt().coerceIn(0, 100)
+                val now = SystemClock.elapsedRealtime()
+                if (fraction >= 1f || now - lastProgressStateAt >= 100L) {
+                    lastProgressStateAt = now
+                    _state.update { it.copy(progress = fraction) }
+                }
                 if (percent != lastNotifiedProgress) {
                     lastNotifiedProgress = percent
                     DownloadService.update(app, percent)

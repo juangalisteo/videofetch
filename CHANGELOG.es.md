@@ -6,6 +6,29 @@ Todos los cambios importantes de VideoFetch se apuntan aquí.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versiones según [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.1.0] · 28-12-2026
+
+### Añadido
+- **Nuevo logo de VideoFetch** (Play → Download): `.ico` de Windows, icono de ventana, iconos Android normales/adaptativos/monochrome, marca en la app y banners del README.
+- Pestaña Android **Buscar en YouTube**: búsqueda rápida directa por InnerTube con fallback automático a yt-dlp, miniaturas, título, canal, duración y botón **Añadir** a la lista de descarga.
+- **Reproductor interno Android** con ExoPlayer/Media3: sin WebView ni app de YouTube; overlay centrado a pantalla completa, rotación, pantalla siempre encendida, controles propios, doble toque lateral −10 s / +10 s, toque central play/pausa y selector de calidad (Auto 480p / 480p / 720p / 1080p), más **Añadir a descarga** desde el reproductor.
+- **Descargas seguras en segundo plano**: la cola activa se guarda y se reanuda tras un cierre inesperado, los archivos parciales continúan y Atrás durante la descarga minimiza en vez de cerrar.
+- **Progreso de descarga Android**: barra real y porcentaje en la notificación y en la tarjeta Descargar.
+- **Blur Android**: barra superior difuminada sobre el contenido al hacer scroll y navegación inferior flotante (Haze), con interruptor **Desenfoque** en Ajustes activado por defecto; fallback sólido en Android < 12.
+- **Rendimiento de Buscar**: campo local, modelo inmutable, peticiones Coil de tamaño fijo, tarjetas planas, tipos de contenido lazy y menor coste de blur.
+- **Ajustes Android**: nuevo interruptor de desenfoque; títulos duplicados corregidos en `Historial`/`Listas` y textos de ayuda más claros.
+
+### Cambiado
+- Versión 2.1.0 en escritorio, Android y documentación; `versionCode` Android 3.
+- Navegación y reproductor Android con controles propios e iconos Outfit/Roboto Mono.
+
+### Corregido
+- Colores y sombra de la navegación cristal en modo claro.
+- Los toques del reproductor ya no se cuelan a los resultados de búsqueda.
+- Placeholder de enlaces duplicado y puntos `·` entre frases.
+- Títulos duplicados `Historial`/`Listas` dentro de las tarjetas.
+- Atrás vuelve a la pestaña anterior; en el reproductor cierra primero la reproducción.
+
 ## [2.0.0] · 28-12-2026
 
 ### Añadido

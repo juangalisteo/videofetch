@@ -1,6 +1,7 @@
 package com.videofetch.app
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import android.app.Application
 import android.content.Context
 import android.net.Uri
@@ -90,6 +91,7 @@ data class DownloadUiState(
     val playbackError: String? = null,
 )
 
+@Stable
 class DownloadViewModel(application: Application) : AndroidViewModel(application) {
     private val app: Application get() = getApplication()
     private val prefs by lazy { app.getSharedPreferences("videofetch", Context.MODE_PRIVATE) }

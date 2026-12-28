@@ -64,6 +64,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -118,6 +120,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -447,7 +450,27 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
             activity?.moveTaskToBack(true)
         }
         val contentTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
-        val blurActive = state.blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val settingsState = remember(
+            state.format, state.quality, state.subtitles, state.subtitleLanguage,
+            state.theme, state.cookiesAvailable, state.cookiesEnabled, state.blurEnabled,
+            state.autoUpdateYtDlp, state.updating, state.tiktokSearchEnabled,
+        ) {
+            SettingsUiState(
+                format = state.format,
+                quality = state.quality,
+                subtitles = state.subtitles,
+                subtitleLanguage = state.subtitleLanguage,
+                theme = state.theme,
+                cookiesAvailable = state.cookiesAvailable,
+                cookiesEnabled = state.cookiesEnabled,
+                blurEnabled = state.blurEnabled,
+                autoUpdateYtDlp = state.autoUpdateYtDlp,
+                updating = state.updating,
+                tiktokSearchEnabled = state.tiktokSearchEnabled,
+            )
+        }
+        val blurActive = state.blurEnabled && state.theme != AppTheme.AMOLED &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         val dark = colors.background.luminance() < 0.5f
         val topGlass = if (blurActive) {
             Modifier.hazeEffect(
@@ -525,20 +548,9 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                                 topPadding = contentTopPadding,
                             )
                             HomeTab.SETTINGS -> SettingsTab(
-                                state = state,
+                                state = settingsState,
                                 busy = busy,
-                                onFormat = viewModel::setFormat,
-                                onQuality = viewModel::setQuality,
-                                onSubtitles = viewModel::setSubtitles,
-                                onSubtitleLanguage = viewModel::setSubtitleLanguage,
-                                onTheme = viewModel::setTheme,
-                                onBlurEnabled = viewModel::setBlurEnabled,
-                                onTikTokSearchEnabled = viewModel::setTikTokSearchEnabled,
-                                onAutoUpdate = viewModel::setAutoUpdateYtDlp,
-                                onUpdate = viewModel::updateYtDlp,
-                                onImportCookies = viewModel::importCookies,
-                                onCookiesEnabled = viewModel::setCookiesEnabled,
-                                onRemoveCookies = viewModel::removeCookies,
+                                viewModel = viewModel,
                                 topPadding = contentTopPadding,
                             )
                         }
@@ -599,7 +611,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                 selected = tab,
                 onSelect = { selectTab(it) },
                 hazeState = hazeState,
-                blurEnabled = state.blurEnabled,
+                blurEnabled = blurActive,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
             state.playingResult?.let { result ->
@@ -1797,28 +1809,32 @@ private fun HistoryTab(
 
 private enum class SettingsSheet { FORMAT, QUALITY, SUBTITLE_LANGUAGE, THEME }
 
+@Immutable
+private data class SettingsUiState(
+    val format: VideoFormat,
+    val quality: Quality,
+    val subtitles: Boolean,
+    val subtitleLanguage: SubtitleLanguage,
+    val theme: AppTheme,
+    val cookiesAvailable: Boolean,
+    val cookiesEnabled: Boolean,
+    val blurEnabled: Boolean,
+    val autoUpdateYtDlp: Boolean,
+    val updating: Boolean,
+    val tiktokSearchEnabled: Boolean,
+)
+
 @Composable
 private fun SettingsTab(
     topPadding: Dp,
-    state: DownloadUiState,
+    state: SettingsUiState,
     busy: Boolean,
-    onFormat: (VideoFormat) -> Unit,
-    onQuality: (Quality) -> Unit,
-    onSubtitles: (Boolean) -> Unit,
-    onSubtitleLanguage: (SubtitleLanguage) -> Unit,
-    onTheme: (AppTheme) -> Unit,
-    onBlurEnabled: (Boolean) -> Unit,
-    onTikTokSearchEnabled: (Boolean) -> Unit,
-    onAutoUpdate: (Boolean) -> Unit,
-    onUpdate: () -> Unit,
-    onImportCookies: (Uri) -> Unit,
-    onCookiesEnabled: (Boolean) -> Unit,
-    onRemoveCookies: () -> Unit,
+    viewModel: DownloadViewModel,
 ) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val cookiePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) onImportCookies(uri)
+        if (uri != null) viewModel.importCookies(uri)
     }
     val formatLabel = stringResource(
         if (state.format == VideoFormat.MP4) R.string.format_mp4 else R.string.format_mp3
@@ -1843,15 +1859,16 @@ private fun SettingsTab(
     )
     var activeSheet by remember { mutableStateOf<SettingsSheet?>(null) }
 
-    LazyColumn(
+    Column(
         modifier = Modifier
             .widthIn(max = 720.dp)
-            .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        item { SettingsSectionHeader(stringResource(R.string.settings_download)) }
-        item {
+            SettingsSectionHeader(stringResource(R.string.settings_download))
+
             SettingsGroup {
                 SettingClickRow(
                     icon = Icons.Filled.PlayArrow,
@@ -1883,7 +1900,7 @@ private fun SettingsTab(
                     },
                     checked = state.subtitles,
                     enabled = !busy,
-                    onCheckedChange = onSubtitles,
+                    onCheckedChange = viewModel::setSubtitles,
                 )
                 if (state.subtitles) {
                     GroupDivider()
@@ -1897,9 +1914,9 @@ private fun SettingsTab(
                     )
                 }
             }
-        }
-        item { SettingsSectionHeader(stringResource(R.string.cookies_section)) }
-        item {
+
+            SettingsSectionHeader(stringResource(R.string.cookies_section))
+
             SettingsGroup {
                 ListItem(
                     headlineContent = {
@@ -1952,7 +1969,7 @@ private fun SettingsTab(
                         supporting = stringResource(R.string.cookies_use_summary),
                         checked = state.cookiesEnabled,
                         enabled = !busy,
-                        onCheckedChange = onCookiesEnabled,
+                        onCheckedChange = viewModel::setCookiesEnabled,
                     )
                     GroupDivider()
                     ListItem(
@@ -1972,7 +1989,7 @@ private fun SettingsTab(
                         },
                         trailingContent = {
                             TextButton(
-                                onClick = onRemoveCookies,
+                                onClick = viewModel::removeCookies,
                                 enabled = !busy,
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) {
@@ -1987,9 +2004,9 @@ private fun SettingsTab(
                     )
                 }
             }
-        }
-        item { SettingsSectionHeader(stringResource(R.string.appearance_title)) }
-        item {
+
+            SettingsSectionHeader(stringResource(R.string.appearance_title))
+
             SettingsGroup {
                 SettingClickRow(
                     icon = null,
@@ -2006,12 +2023,12 @@ private fun SettingsTab(
                     supporting = stringResource(R.string.blur_summary),
                     checked = state.blurEnabled,
                     enabled = !busy,
-                    onCheckedChange = onBlurEnabled,
+                    onCheckedChange = viewModel::setBlurEnabled,
                 )
             }
-        }
-        item { SettingsSectionHeader(stringResource(R.string.settings_engine)) }
-        item {
+
+            SettingsSectionHeader(stringResource(R.string.settings_engine))
+
             SettingsGroup {
                 SettingSwitchRow(
                     icon = Icons.Filled.Refresh,
@@ -2019,7 +2036,7 @@ private fun SettingsTab(
                     supporting = stringResource(R.string.auto_update_summary),
                     checked = state.autoUpdateYtDlp,
                     enabled = !busy,
-                    onCheckedChange = onAutoUpdate,
+                    onCheckedChange = viewModel::setAutoUpdateYtDlp,
                 )
                 GroupDivider()
                 SettingUpdateRow(
@@ -2031,12 +2048,12 @@ private fun SettingsTab(
                     },
                     loading = state.updating,
                     enabled = !busy,
-                    onUpdate = onUpdate,
+                    onUpdate = viewModel::updateYtDlp,
                 )
             }
-        }
-        item { SettingsSectionHeader(stringResource(R.string.settings_experimental)) }
-        item {
+
+            SettingsSectionHeader(stringResource(R.string.settings_experimental))
+
             SettingsGroup {
                 SettingSwitchRow(
                     icon = Icons.Filled.Search,
@@ -2044,12 +2061,12 @@ private fun SettingsTab(
                     supporting = stringResource(R.string.tiktok_search_summary),
                     checked = state.tiktokSearchEnabled,
                     enabled = !busy,
-                    onCheckedChange = onTikTokSearchEnabled,
+                    onCheckedChange = viewModel::setTikTokSearchEnabled,
                 )
             }
-        }
-        item { SettingsSectionHeader(stringResource(R.string.about_title)) }
-        item {
+
+            SettingsSectionHeader(stringResource(R.string.about_title))
+
             SettingsGroup {
                 ListItem(
                     headlineContent = {
@@ -2153,7 +2170,7 @@ private fun SettingsTab(
                     modifier = Modifier.heightIn(min = 64.dp),
                 )
             }
-        }
+
     }
 
     activeSheet?.let { sheet ->
@@ -2166,7 +2183,7 @@ private fun SettingsTab(
                 ),
                 selected = state.format,
                 onSelect = {
-                    onFormat(it)
+                    viewModel.setFormat(it)
                     activeSheet = null
                 },
                 onDismiss = { activeSheet = null },
@@ -2180,7 +2197,7 @@ private fun SettingsTab(
                 ),
                 selected = state.quality,
                 onSelect = {
-                    onQuality(it)
+                    viewModel.setQuality(it)
                     activeSheet = null
                 },
                 onDismiss = { activeSheet = null },
@@ -2193,7 +2210,7 @@ private fun SettingsTab(
                 ),
                 selected = state.subtitleLanguage,
                 onSelect = {
-                    onSubtitleLanguage(it)
+                    viewModel.setSubtitleLanguage(it)
                     activeSheet = null
                 },
                 onDismiss = { activeSheet = null },
@@ -2208,7 +2225,7 @@ private fun SettingsTab(
                 ),
                 selected = state.theme,
                 onSelect = {
-                    onTheme(it)
+                    viewModel.setTheme(it)
                     activeSheet = null
                 },
                 onDismiss = { activeSheet = null },

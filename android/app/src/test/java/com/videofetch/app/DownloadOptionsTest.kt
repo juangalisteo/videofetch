@@ -46,6 +46,17 @@ class DownloadOptionsTest {
     }
 
     @Test
+    fun cookieFileIsPassedOnlyWhenConfigured() {
+        val withCookies = DownloadOptions.build(
+            VideoFormat.MP4, Quality.BEST, false, SubtitleLanguage.ES,
+            cookies = "/data/user/0/com.videofetch.app/files/cookies.txt",
+        )
+        assertEquals("/data/user/0/com.videofetch.app/files/cookies.txt", withCookies.valueOf("--cookies"))
+        val without = DownloadOptions.build(VideoFormat.MP4, Quality.BEST, false, SubtitleLanguage.ES)
+        assertFalse(without.has("--cookies"))
+    }
+
+    @Test
     fun subtitleOptionsUseSelectedLanguage() {
         val es = DownloadOptions.build(VideoFormat.MP4, Quality.BEST, true, SubtitleLanguage.ES)
         assertEquals("es,es-.*,spa.*", es.valueOf("--sub-langs"))

@@ -2,6 +2,7 @@ package com.videofetch.app
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
@@ -27,6 +28,9 @@ enum class SubtitleLanguage { ES, EN }
 
 private const val PREF_AUTO_UPDATE = "auto_update_ytdlp"
 private const val PREF_ACTIVITY_LOG = "activity_log"
+private const val PREF_COOKIES_ENABLED = "cookies_enabled"
+private const val COOKIES_FILE = "cookies.txt"
+private const val MAX_COOKIES_SIZE = 2L * 1024 * 1024
 
 data class DownloadUiState(
     val linksInput: String = "",
@@ -37,6 +41,8 @@ data class DownloadUiState(
     val playlist: Boolean = false,
     val theme: AppTheme = AppTheme.DARK,
     val autoUpdateYtDlp: Boolean = true,
+    val cookiesAvailable: Boolean = false,
+    val cookiesEnabled: Boolean = true,
     val downloading: Boolean = false,
     val updating: Boolean = false,
     val progress: Float = 0f,
@@ -51,6 +57,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         DownloadUiState(
             theme = AppTheme.fromStorage(prefs.getString("theme", null)),
             autoUpdateYtDlp = prefs.getBoolean(PREF_AUTO_UPDATE, true),
+            cookiesAvailable = cookiesFile().isFile,
+            cookiesEnabled = prefs.getBoolean(PREF_COOKIES_ENABLED, true),
             log = prefs.getString(PREF_ACTIVITY_LOG, "") ?: "",
         )
     )
@@ -130,6 +138,53 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(autoUpdateYtDlp = value) }
     }
 
+    private fun cookiesFile(): File = File(app.filesDir, COOKIES_FILE)
+
+    fun setCookiesEnabled(value: Boolean) {
+        if (!_state.value.cookiesAvailable) return
+        prefs.edit().putBoolean(PREF_COOKIES_ENABLED, value).apply()
+        _state.update { it.copy(cookiesEnabled = value) }
+    }
+
+    fun importCookies(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val temp = File(app.cacheDir, "cookies_import.tmp")
+            try {
+                temp.delete()
+                app.contentResolver.openInputStream(uri)?.use { input ->
+                    temp.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("empty file")
+                if (temp.length() == 0L) error("empty file")
+                if (temp.length() > MAX_COOKIES_SIZE) error("file too large")
+                if (!temp.readText().contains('\t')) error("not a Netscape cookies.txt")
+                val target = cookiesFile()
+                if (target.exists()) target.delete()
+                if (!temp.renameTo(target)) {
+                    temp.copyTo(target, overwrite = true)
+                    temp.delete()
+                }
+                prefs.edit().putBoolean(PREF_COOKIES_ENABLED, true).apply()
+                _state.update { it.copy(cookiesAvailable = true, cookiesEnabled = true) }
+                val text = app.getString(R.string.cookies_imported)
+                appendLog(text)
+                showToast(text)
+            } catch (e: Exception) {
+                temp.delete()
+                val text = app.getString(R.string.cookies_failed, e.message ?: e.javaClass.simpleName)
+                appendLog(text)
+                showToast(text)
+            }
+        }
+    }
+
+    fun removeCookies() {
+        cookiesFile().delete()
+        _state.update { it.copy(cookiesAvailable = false, cookiesEnabled = true) }
+        val text = app.getString(R.string.cookies_removed)
+        appendLog(text)
+        showToast(text)
+    }
+
     fun clearLog() {
         _state.update { it.copy(log = "") }
         prefs.edit().putString(PREF_ACTIVITY_LOG, "").apply()
@@ -169,6 +224,11 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             )
         }
         DownloadService.start(app, app.getString(R.string.downloading_notification))
+        val cookiesPath = if (snapshot.cookiesEnabled && snapshot.cookiesAvailable) {
+            cookiesFile().takeIf { it.isFile }?.absolutePath
+        } else {
+            null
+        }
         downloadJob = viewModelScope.launch(Dispatchers.IO) {
             var completed = 0
             var failures = 0
@@ -191,6 +251,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                         val saved = downloadOne(
                             url, snapshot.format, snapshot.quality,
                             snapshot.subtitles, snapshot.subtitleLanguage, snapshot.playlist,
+                            cookiesPath,
                         )
                         completed++
                         appendLog(app.getString(R.string.saved_in, saved.joinToString(", ")))
@@ -245,11 +306,12 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         subtitles: Boolean,
         subtitleLanguage: SubtitleLanguage,
         playlist: Boolean,
+        cookiesPath: String?,
     ): List<String> {
         val cacheRoot = File(app.cacheDir, "video_fetch_tmp/${UUID.randomUUID()}").apply { mkdirs() }
         val request = YoutubeDLRequest(url)
         request.addOption("-o", File(cacheRoot, "%(title)s.%(ext)s").absolutePath)
-        for ((flag, value) in DownloadOptions.build(format, quality, subtitles, subtitleLanguage, playlist)) {
+        for ((flag, value) in DownloadOptions.build(format, quality, subtitles, subtitleLanguage, playlist, cookiesPath)) {
             if (value == null) request.addOption(flag) else request.addOption(flag, value)
         }
         val processId = UUID.randomUUID().toString()

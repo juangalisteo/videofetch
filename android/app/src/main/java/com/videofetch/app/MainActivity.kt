@@ -5,10 +5,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -37,7 +40,9 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -288,6 +293,9 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             onTheme = viewModel::setTheme,
                             onAutoUpdate = viewModel::setAutoUpdateYtDlp,
                             onUpdate = viewModel::updateYtDlp,
+                            onImportCookies = viewModel::importCookies,
+                            onCookiesEnabled = viewModel::setCookiesEnabled,
+                            onRemoveCookies = viewModel::removeCookies,
                         )
                     }
                 }
@@ -659,8 +667,14 @@ private fun SettingsTab(
     onTheme: (AppTheme) -> Unit,
     onAutoUpdate: (Boolean) -> Unit,
     onUpdate: () -> Unit,
+    onImportCookies: (Uri) -> Unit,
+    onCookiesEnabled: (Boolean) -> Unit,
+    onRemoveCookies: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val cookiePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) onImportCookies(uri)
+    }
     val formatLabel = stringResource(
         if (state.format == VideoFormat.MP4) R.string.format_mp4 else R.string.format_mp3
     )
@@ -735,6 +749,96 @@ private fun SettingsTab(
                         value = languageLabel,
                         enabled = !busy,
                         onClick = { activeSheet = SettingsSheet.SUBTITLE_LANGUAGE },
+                    )
+                }
+            }
+        }
+        item { SettingsSectionHeader(stringResource(R.string.cookies_section)) }
+        item {
+            SettingsGroup {
+                ListItem(
+                    headlineContent = {
+                        Text(
+                            text = stringResource(R.string.cookies_import),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurface,
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            text = if (state.cookiesAvailable) {
+                                stringResource(R.string.cookies_imported_file)
+                            } else {
+                                stringResource(R.string.cookies_import_summary)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    },
+                    leadingContent = {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                        )
+                    },
+                    trailingContent = {
+                        TextButton(
+                            onClick = { cookiePicker.launch(arrayOf("*/*")) },
+                            enabled = !busy,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (state.cookiesAvailable) R.string.cookies_change else R.string.cookies_choose
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.heightIn(min = 64.dp),
+                )
+                if (state.cookiesAvailable) {
+                    GroupDivider()
+                    SettingSwitchRow(
+                        icon = Icons.Filled.Lock,
+                        title = stringResource(R.string.cookies_use),
+                        supporting = stringResource(R.string.cookies_use_summary),
+                        checked = state.cookiesEnabled,
+                        enabled = !busy,
+                        onCheckedChange = onCookiesEnabled,
+                    )
+                    GroupDivider()
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                text = stringResource(R.string.cookies_remove),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.onSurface,
+                            )
+                        },
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = null,
+                                tint = colors.onSurfaceVariant,
+                            )
+                        },
+                        trailingContent = {
+                            TextButton(
+                                onClick = onRemoveCookies,
+                                enabled = !busy,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.cookies_remove_action),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.heightIn(min = 64.dp),
                     )
                 }
             }

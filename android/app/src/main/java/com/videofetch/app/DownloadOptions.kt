@@ -7,6 +7,7 @@ object DownloadOptions {
         subtitles: Boolean,
         subtitleLanguage: SubtitleLanguage,
         playlist: Boolean = false,
+        cookies: String? = null,
     ): List<Pair<String, String?>> {
         val options = mutableListOf<Pair<String, String?>>()
         options.add((if (playlist) "--yes-playlist" else "--no-playlist") to null)
@@ -33,6 +34,9 @@ object DownloadOptions {
             options.add("--sub-langs" to langs)
             options.add("--sub-format" to "srt/vtt/best")
             options.add("--convert-subs" to "srt")
+        }
+        if (!cookies.isNullOrBlank()) {
+            options.add("--cookies" to cookies)
         }
         return options
     }

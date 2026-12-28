@@ -67,4 +67,17 @@
     <string name="subtitle_language_title">Subtitle language</string>
     <string name="language_es">Spanish</string>
     <string name="language_en">English</string>
+    <string name="cookies_section">Cookies</string>
+    <string name="cookies_import">Import cookies</string>
+    <string name="cookies_import_summary">Netscape cookies.txt file for private or restricted videos</string>
+    <string name="cookies_imported_file">cookies.txt imported</string>
+    <string name="cookies_choose">Choose file</string>
+    <string name="cookies_change">Change</string>
+    <string name="cookies_use">Use cookies for downloads</string>
+    <string name="cookies_use_summary">Passed to yt-dlp on every download</string>
+    <string name="cookies_remove">Remove cookies</string>
+    <string name="cookies_remove_action">Remove</string>
+    <string name="cookies_imported">Cookies imported.</string>
+    <string name="cookies_removed">Cookies removed.</string>
+    <string name="cookies_failed">Could not import cookies: %1$s</string>
 </resources>

@@ -18,7 +18,7 @@ Native Android app (Kotlin + Jetpack Compose + Material 3) for VideoFetch.
 - Retries or keeps only failed links after a batch with errors.
 - `Update yt-dlp` button inside the app.
 - Themes: Light / Dark (original) / AMOLED / Dynamic (Material You wallpaper colors on Android 12+), persisted. Material 3 redesign with floating bottom navigation (Download, Playlists, History, Settings), grouped Settings list with bottom-sheet pickers, tonal cards, Material typography/roles, 48 dp targets, live status and system bar appearance.
-- Silent yt-dlp auto-update on launch (on by default), manual update action, and persistent activity history.
+- Silent yt-dlp auto-update on launch (on by default), manual update action, persistent activity history and **Cookies import** (Netscape `cookies.txt`, enable/disable/remove).
 - Spanish and English UI; no accounts, ads or telemetry.
 - Dark graphite + orange `#FF5A1F` theme and the VideoFetch icon.
 
@@ -26,10 +26,10 @@ Native Android app (Kotlin + Jetpack Compose + Material 3) for VideoFetch.
 
 - Local AI subtitles (Whisper via ONNX): `faster-whisper`/`ctranslate2` does not run on Android.
 - “Reduce size” video compression screen (FFmpeg is already bundled).
-- Browser cookies / WebView login.
+- WebView browser login (importing a `cookies.txt` file is supported).
 - Release signing and AAB; current workflow builds a debug APK.
 - Only `arm64-v8a` and `x86_64` ABIs in debug builds.
-- Whisper AI local, Reduce-size screen and browser cookies remain future work.
+- Whisper AI local and Reduce-size screen remain future work.
 
 ## Build
 

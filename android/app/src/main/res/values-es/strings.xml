@@ -67,4 +67,17 @@
     <string name="subtitle_language_title">Idioma de subtítulos</string>
     <string name="language_es">Español</string>
     <string name="language_en">English</string>
+    <string name="cookies_section">Cookies</string>
+    <string name="cookies_import">Importar cookies</string>
+    <string name="cookies_import_summary">Archivo Netscape cookies.txt para vídeos privados o con restricciones</string>
+    <string name="cookies_imported_file">cookies.txt importado</string>
+    <string name="cookies_choose">Elegir archivo</string>
+    <string name="cookies_change">Cambiar</string>
+    <string name="cookies_use">Usar cookies al descargar</string>
+    <string name="cookies_use_summary">Se pasan a yt-dlp en cada descarga</string>
+    <string name="cookies_remove">Eliminar cookies</string>
+    <string name="cookies_remove_action">Eliminar</string>
+    <string name="cookies_imported">Cookies importadas.</string>
+    <string name="cookies_removed">Cookies eliminadas.</string>
+    <string name="cookies_failed">No se pudieron importar las cookies: %1$s</string>
 </resources>

@@ -95,6 +95,15 @@ def saved_theme(value):
     return value if value in THEMES else "dark"
 
 
+def update_outcome(code, before, after):
+    """Classifies an update: failed, already latest or actually updated."""
+    if code != 0:
+        return "failed"
+    if before and after and before == after:
+        return "latest"
+    return "updated"
+
+
 def apply_theme(mode):
     """Changes the module palette and refreshes widget classes using it."""
     globals().update(THEMES.get(mode, THEMES["dark"]))
@@ -2255,24 +2264,39 @@ class App(ReduceScreen):
                 self.events.put(("log", text))
 
         def work():
+            before = core.installed_ytdlp_version()
             try:
                 code = core.update_ytdlp(log=log_line)
             except Exception as exc:
                 self.events.put(("log", str(exc)))
                 code = 1
-            self.events.put(("update_done", code))
+            after = core.installed_ytdlp_version()
+            self.events.put(("update_done", (code, before, after)))
 
         threading.Thread(target=work, daemon=True).start()
 
-    def finish_update(self, code):
+    def finish_update(self, payload):
+        if isinstance(payload, tuple):
+            code, before, after = payload
+        else:
+            code, before, after = payload, None, None
+        outcome = update_outcome(code, before, after)
         self.updating = False
         self.set_inputs(True)
-        if code == 0:
+        if outcome == "updated":
             self.status.set(t("update_tool_done"))
             self.set_dot(SUCCESS)
             self.progress.set(100, SUCCESS)
             self.percent.set("100 %")
             messagebox.showinfo(t("update_tool_title"), t("update_tool_done"))
+        elif outcome == "latest":
+            text = t("update_tool_latest", version=after or "")
+            self.status.set(text)
+            self.set_dot(SUCCESS)
+            self.progress.set(100, SUCCESS)
+            self.percent.set("100 %")
+            self.write_log(text)
+            messagebox.showinfo(t("update_tool_title"), text)
         else:
             self.status.set(t("update_tool_failed"))
             self.set_dot(DANGER)

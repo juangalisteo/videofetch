@@ -20,6 +20,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Android: Material 3 `SegmentedButton`, `FilterChip`, 48 dp touch targets, live-region status,
   center max-width layout for tablets/foldables and light/dark system bar icons.
 - Android playlist support, share-again into the running app and SRT pairing per downloaded video.
+- Toast after **Update yt-dlp** on Android (and Windows dialog) saying whether a new version was installed or it was already up to date.
 
 ### Changed
 - Version 2.0.0 across desktop, Android and documentation.

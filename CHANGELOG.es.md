@@ -20,6 +20,7 @@ y versiones según [Semantic Versioning](https://semver.org/lang/es/).
 - Android: `SegmentedButton` y `FilterChip` Material 3, objetivos táctiles de 48 dp, estado accesible,
   ancho máximo centrado para tablets/plegables e iconos de barras según el tema.
 - Listas en Android, recibir otro enlace compartido con la app abierta y emparejar SRT por vídeo.
+- Aviso **Toast** al pulsar **Actualizar yt-dlp** en Android (y diálogo en Windows) indicando si se ha instalado una versión nueva o si ya estaba al día.
 
 ### Cambiado
 - Versión 2.0.0 en escritorio, Android y documentación.

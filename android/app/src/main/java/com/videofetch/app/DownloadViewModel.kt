@@ -2,6 +2,9 @@ package com.videofetch.app
 
 import android.app.Application
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.yausername.youtubedl_android.YoutubeDL
@@ -298,13 +301,21 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 }
                 _state.update { it.copy(status = text) }
                 appendLog(text)
+                showToast(text)
             } catch (e: Exception) {
                 val text = app.getString(R.string.ytdlp_failed, e.message ?: e.javaClass.simpleName)
                 _state.update { it.copy(status = text) }
                 appendLog(text)
+                showToast(text)
             } finally {
                 _state.update { it.copy(updating = false) }
             }
+        }
+    }
+
+    private fun showToast(text: String) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(app, text, Toast.LENGTH_LONG).show()
         }
     }
 

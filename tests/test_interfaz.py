@@ -119,6 +119,12 @@ class TestInterfazHelpers(unittest.TestCase):
         self.assertEqual(interfaz.saved_theme("amoled"), "amoled")
         self.assertEqual(interfaz.saved_theme("unknown"), "dark")
 
+    def test_update_outcome(self):
+        self.assertEqual(interfaz.update_outcome(1, "1.4.0", "1.4.0"), "failed")
+        self.assertEqual(interfaz.update_outcome(0, "1.4.0", "1.4.0"), "latest")
+        self.assertEqual(interfaz.update_outcome(0, "1.4.0", "1.5.0"), "updated")
+        self.assertEqual(interfaz.update_outcome(0, None, None), "updated")
+
     def test_parse_geometry(self):
         self.assertEqual(interfaz.parse_geometry("900x700+100+50", 1920, 1080),
                          (900, 700, 100, 50))

@@ -342,6 +342,8 @@ TEXTS = {
     "update_tool_status": ("Actualizando yt-dlp…", "Updating yt-dlp…"),
     "update_tool_done": ("yt-dlp actualizado. Cierra y vuelve a abrir VideoFetch para usarlo.",
                          "yt-dlp updated. Close and reopen VideoFetch to use it."),
+    "update_tool_latest": ("yt-dlp ya está actualizado ({version}).",
+                           "yt-dlp is already up to date ({version})."),
     "update_tool_failed": ("No se pudo actualizar yt-dlp. Mira la actividad para ver el detalle.",
                            "Could not update yt-dlp. Check the activity for details."),
     "busy_update_title": ("Actualización en marcha", "Update in progress"),

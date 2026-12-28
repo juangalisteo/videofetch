@@ -1194,6 +1194,20 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
     return False
 
 
+def installed_ytdlp_version():
+    """Returns the installed yt-dlp version from SISTEMA metadata, or None."""
+    try:
+        from importlib.metadata import version
+        return version("yt-dlp")
+    except Exception:
+        pass
+    try:
+        import yt_dlp
+        return getattr(getattr(yt_dlp, "version", None), "__version__", None)
+    except Exception:
+        return None
+
+
 def tool_status():
     """Returns lines with the detected version or path of each external tool."""
     import yt_dlp

@@ -42,6 +42,7 @@ private const val PREF_BLUR_ENABLED = "blur_enabled"
 private const val PREF_TIKTOK_SEARCH = "tiktok_search_enabled"
 private const val COOKIES_FILE = "cookies.txt"
 private const val MAX_COOKIES_SIZE = 2L * 1024 * 1024
+private const val MAX_SHARED_TEXT = 50_000
 
 @Immutable
 data class SearchResult(
@@ -122,7 +123,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun appendLinks(text: String) {
-        val cleaned = text.trim()
+        val cleaned = text.trim().take(MAX_SHARED_TEXT)
         if (cleaned.isEmpty()) return
         _state.update {
             val current = it.linksInput.trimEnd()
@@ -152,8 +153,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     fun addSharedText(text: String) {
         if (text.isBlank()) return
-        val links = UrlUtils.extractLinks(text)
-        appendLinks(if (links.isNotEmpty()) links.joinToString("\n") else text.trim())
+        val input = text.take(MAX_SHARED_TEXT)
+        val links = UrlUtils.extractLinks(input)
+        appendLinks(if (links.isNotEmpty()) links.joinToString("\n") else input.trim())
     }
 
     fun setFormat(value: VideoFormat) {
@@ -313,6 +315,21 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun HttpURLConnection.readTextLimited(limit: Int = 512 * 1024): String {
+        val reader = inputStream.bufferedReader(Charsets.UTF_8)
+        return reader.use { input ->
+            val builder = StringBuilder()
+            val buffer = CharArray(4096)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (builder.length + read > limit) throw RuntimeException("Response too large")
+                builder.append(buffer, 0, read)
+            }
+            builder.toString()
+        }
+    }
+
     private fun fetchTikTokLinkResult(url: String): SearchResult {
         var title = app.getString(R.string.tiktok_link_title)
         var channel = ""
@@ -329,9 +346,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
             )
             if (connection.responseCode in 200..299) {
-                val json = JSONObject(
-                    connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                )
+                val json = JSONObject(connection.readTextLimited(256 * 1024))
                 title = json.optString("title").trim().take(300).ifBlank { title }
                 channel = json.optString("author_name").trim().take(120)
                 thumbnail = json.optString("thumbnail_url").trim()
@@ -364,9 +379,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             connection.readTimeout = 6000
             connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)")
             if (connection.responseCode in 200..299) {
-                val json = JSONObject(
-                    connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                )
+                val json = JSONObject(connection.readTextLimited(256 * 1024))
                 title = json.optString("title").trim().take(300).ifBlank { title }
                 channel = json.optString("author_name").trim().take(120)
                 thumbnail = json.optString("thumbnail_url").trim()
@@ -421,7 +434,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         if (connection.responseCode !in 200..299) {
             throw RuntimeException("HTTP ${connection.responseCode}")
         }
-        val payload = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val payload = connection.readTextLimited(2_000_000)
         return parseInnertubeSearch(JSONObject(payload))
     }
 
@@ -444,11 +457,11 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                     ?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")?.trim()?.take(300)
                     ?: video.optJSONObject("title")?.optString("simpleText")?.trim()?.take(300).orEmpty()
                 if (title.isEmpty()) continue
-                val channel = video.optJSONObject("ownerText")
+                val channel = (video.optJSONObject("ownerText")
                     ?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")?.trim()
                     ?: video.optJSONObject("longBylineText")
-                        ?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")?.trim().orEmpty()
-                val duration = video.optJSONObject("lengthText")?.optString("simpleText")?.trim().orEmpty()
+                        ?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")?.trim().orEmpty()).take(120)
+                val duration = video.optJSONObject("lengthText")?.optString("simpleText")?.trim()?.take(32).orEmpty()
                 results.add(
                     SearchResult(
                         id = id,
@@ -484,9 +497,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 val entry = entries.optJSONObject(index) ?: continue
                 val id = entry.optString("id")
                 if (!UrlUtils.isValidVideoId(id) || id.startsWith("UC")) continue
-                val title = entry.optString("title").trim()
+                val title = entry.optString("title").trim().take(300)
                 if (title.isEmpty()) continue
-                val channel = entry.optString("channel").ifBlank { entry.optString("uploader") }.trim()
+                val channel = entry.optString("channel").ifBlank { entry.optString("uploader") }.trim().take(120)
                 val seconds = entry.optDouble("duration", -1.0)
                 val duration = if (seconds.isFinite() && seconds > 0) formatDuration(seconds.toInt()) else ""
                 add(

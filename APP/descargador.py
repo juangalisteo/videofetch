@@ -26,6 +26,7 @@ from urllib.parse import urlparse
 # When packed with PyInstaller, writable data lives beside VideoFetch.exe and
 # bundled tools (ffmpeg, ffprobe, node) live in the bundle's tools folder.
 FROZEN = bool(getattr(sys, "frozen", False))
+_TOOLS = None
 if FROZEN:
     ROOT = Path(sys.executable).resolve().parent
     APP = ROOT / "APP"
@@ -46,6 +47,16 @@ else:
     DOWNLOADS = ROOT / "DOWNLOADS"
 
 
+def tool_path(name):
+    """Absolute path of a bundled or PATH tool, or None if it is not available."""
+    if _TOOLS is not None:
+        suffix = ".exe" if os.name == "nt" else ""
+        candidate = _TOOLS / f"{name}{suffix}"
+        if candidate.is_file():
+            return str(candidate)
+    return shutil.which(name)
+
+
 def prepare_destination(value=None):
     """Returns a folder for downloads, creating it if needed. Raises OSError if unusable."""
     path = Path(value).expanduser() if value else DOWNLOADS
@@ -58,6 +69,8 @@ def prepare_destination(value=None):
 def normalize_link(text):
     """Returns the link with a lowercase http(s) scheme, or None if it is not a full link."""
     text = str(text).strip()
+    if len(text) > 2048 or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in text):
+        return None
     match = re.match(r"^(https?://)", text, re.IGNORECASE)
     if not match:
         return None
@@ -72,6 +85,8 @@ def load_history(path=None):
     """Returns saved downloads (newest first). Missing or invalid file gives []."""
     path = Path(path) if path else HISTORY_FILE
     try:
+        if path.stat().st_size > 2_000_000:
+            return []
         data = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         return []
@@ -87,13 +102,23 @@ def load_history(path=None):
 
 def save_history(entries, path=None):
     """Saves the download history safely."""
+    import tempfile
     path = Path(path) if path else HISTORY_FILE
+    temp_name = None
     try:
-        temporary = path.with_name(path.name + ".tmp")
-        temporary.write_text(json.dumps(entries[:HISTORY_LIMIT], ensure_ascii=False, indent=2), encoding="utf-8")
-        temporary.replace(path)
+        fd, temp_name = tempfile.mkstemp(prefix=".history-", suffix=".tmp", dir=str(path.parent))
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            json.dump(entries[:HISTORY_LIMIT], file, ensure_ascii=False, indent=2)
+        os.replace(temp_name, path)
+        temp_name = None
     except OSError:
         pass
+    finally:
+        if temp_name:
+            try:
+                os.unlink(temp_name)
+            except OSError:
+                pass
 
 
 def add_history(files, url="", time=None, path=None):
@@ -177,8 +202,26 @@ def collect_urls():
 
 # ── File names ────────────────────────────────────────────────────────────
 def is_social(url):
-    host = (urlparse(url).hostname or "").lower()
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except ValueError:
+        return False
     return any(host == domain or host.endswith("." + domain) for domain in SOCIAL_DOMAINS)
+
+
+_WINDOWS_RESERVED = {
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+
+def safe_stem(name):
+    """Avoids Windows reserved device names and trailing dots or spaces."""
+    name = str(name).rstrip(" .")
+    if name.split(".")[0].strip().upper() in _WINDOWS_RESERVED:
+        name = "_" + name
+    return name or "video"
 
 
 def base_name(info):
@@ -200,7 +243,7 @@ def base_name(info):
         handle = info.get("uploader")
     name = "@" + str(handle).strip().lstrip("@") if handle else (info.get("title") or info.get("id") or "video")
     name = shorten(yt_dlp.utils.sanitize_filename(str(name), restricted=False))
-    return name or "video"
+    return safe_stem(name)
 
 
 def shorten(name, limit=110):
@@ -215,7 +258,7 @@ def clean_name(text):
     """Name typed by the user, without characters Windows does not allow."""
     import yt_dlp
     text = re.sub(r'[\\/:*?"<>|]+', "-", str(text)).strip()
-    return yt_dlp.utils.sanitize_filename(text, restricted=False)[:120].rstrip(" .") or "video"
+    return safe_stem(yt_dlp.utils.sanitize_filename(text, restricted=False)[:120])
 
 
 def choose_name(output, base, audio, reserved):
@@ -345,7 +388,10 @@ def make_options(output, quality, audio=False, names=None, incognito=False, cust
             {"key": "FFmpegMetadata", "add_metadata": True},
             {"key": "EmbedThumbnail", "already_have_thumbnail": False},
         ]
-    if shutil.which("node"):
+    ffmpeg = tool_path("ffmpeg")
+    if ffmpeg:
+        options["ffmpeg_location"] = str(Path(ffmpeg).parent)
+    if tool_path("node"):
         options["js_runtimes"] = {"node": {}}
     if incognito:
         # "Incognito mode": no cache or stored cookies and, if curl_cffi is installed,
@@ -362,7 +408,7 @@ def probe_info(path):
     """Codecs, number of audio tracks and resolution of the file."""
     import json
     result = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height", "-of", "json",
+        [tool_path("ffprobe") or "ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height", "-of", "json",
          str(path)], capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     streams = json.loads(result.stdout or "{}").get("streams", [])
     videos = [s for s in streams if s.get("codec_type") == "video"]
@@ -385,14 +431,14 @@ _available_encoders = None
 def video_encoders():
     global _available_encoders
     if _available_encoders is None:
-        listing = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True,
+        listing = subprocess.run([tool_path("ffmpeg") or "ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True,
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         _available_encoders = [(name, args) for name, args in VIDEO_ENCODERS if f" {name} " in listing]
     return _available_encoders
 
 
 def media_duration(path):
-    result = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+    result = subprocess.run([tool_path("ffprobe") or "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
                             capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
         return float(result.stdout.strip())
@@ -446,7 +492,7 @@ def make_editor_fix(downloader, notify, quality="original", cancelled=None):
     class EditorCompat(PostProcessor):
         def run(self, info):
             path = info.get("filepath")
-            if not path or not shutil.which("ffprobe"):
+            if not path or not tool_path("ffprobe"):
                 return [], info
             if cancelled and cancelled():
                 return [], info
@@ -478,14 +524,14 @@ def make_editor_fix(downloader, notify, quality="original", cancelled=None):
             notify("log", t("converting_log", ext=path.suffix[1:], video=video, sound=sound or t("no_audio")))
             notify("progress", 0)
             target = path.with_suffix(".mp4")
-            temporary = target.with_name(target.stem + ".convert.mp4")
+            temporary = temp_output(target, ".mp4")
             duration = media_duration(path)
             encoders = video_encoders() if fix_video else [("copy", ["-c:v", "copy"])]
             ok, error = False, ""
             for name, video_args in encoders:
                 if cancelled and cancelled():
                     break
-                command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(path),
+                command = [tool_path("ffmpeg") or "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(path),
                            "-map", "0:v:0", "-map", "0:a:0?", *scale, *video_args]
                 command += ["-c:a", "aac", "-b:a", "192k"] if fix_audio else ["-c:a", "copy"]
                 command += ["-movflags", "+faststart", str(temporary)]
@@ -501,6 +547,7 @@ def make_editor_fix(downloader, notify, quality="original", cancelled=None):
                 temporary.unlink(missing_ok=True)
                 return [], info
             if not ok:
+                temporary.unlink(missing_ok=True)
                 notify("log", t("convert_failed") + error.strip()[-300:])
                 return [], info
             temporary.replace(target)
@@ -586,7 +633,7 @@ _available_reduce = {}
 def reduce_encoders(mode):
     """Encoders of that mode that this FFmpeg has, in order (graphics card first)."""
     if mode not in _available_reduce:
-        listing = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True,
+        listing = subprocess.run([tool_path("ffmpeg") or "ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True,
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         _available_reduce[mode] = [(name, args) for name, args in REDUCE_ENCODERS[mode] if f" {name} " in listing]
     return _available_reduce[mode]
@@ -607,7 +654,7 @@ def video_details(path):
     import json
     path = Path(path)
     result = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries",
+        [tool_path("ffprobe") or "ffprobe", "-v", "error", "-show_entries",
          "stream=codec_type,codec_name,width,height,avg_frame_rate,bit_rate:format=duration,bit_rate",
          "-of", "json", str(path)],
         capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -722,7 +769,7 @@ def sample_estimate(path, details, mode, cancelled=lambda: False, resolution="or
         for start in pieces:
             if cancelled():
                 return None
-            command = ["ffmpeg", "-v", "error", "-ss", f"{start:.2f}", "-i", str(path), "-t", f"{length:.2f}",
+            command = [tool_path("ffmpeg") or "ffmpeg", "-v", "error", "-ss", f"{start:.2f}", "-i", str(path), "-t", f"{length:.2f}",
                        "-map", "0:v:0", "-an", *scale, *args, "-f", "matroska", "pipe:1"]
             piece = sample_piece_size(command, cancelled)
             if cancelled():
@@ -747,7 +794,7 @@ def video_thumbnail(path, duration, height=96):
     moment = max(0.0, min(duration * 0.1, 30.0)) if duration else 0.0
     try:
         result = subprocess.run(
-            ["ffmpeg", "-v", "error", "-ss", f"{moment:.2f}", "-i", str(path), "-frames:v", "1",
+            [tool_path("ffmpeg") or "ffmpeg", "-v", "error", "-ss", f"{moment:.2f}", "-i", str(path), "-frames:v", "1",
              "-vf", f"scale=-2:{height}", "-f", "image2pipe", "-vcodec", "png", "pipe:1"],
             capture_output=True, timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.TimeoutExpired):
@@ -755,20 +802,28 @@ def video_thumbnail(path, duration, height=96):
     return result.stdout if result.returncode == 0 and result.stdout else None
 
 
+def temp_output(near, suffix):
+    """Creates a private temporary file next to ``near`` and returns its path."""
+    import tempfile
+    fd, name = tempfile.mkstemp(prefix=".vf-", suffix=suffix, dir=str(Path(near).parent))
+    os.close(fd)
+    return Path(name)
+
+
 def add_cover(source, video, duration):
     """Puts a frame of the video inside the MP4 as its cover, so Windows shows a picture
     even without the paid HEVC extension. If anything fails, the video stays as it is."""
-    cover = video.with_name(video.stem + ".cover.jpg")
-    covered = video.with_name(video.stem + ".cover.mp4")
+    cover = temp_output(video, ".jpg")
+    covered = temp_output(video, ".mp4")
     moment = max(0.0, min(duration * 0.1, 30.0)) if duration else 0.0
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{moment:.2f}", "-i", str(source), "-frames:v", "1",
+        subprocess.run([tool_path("ffmpeg") or "ffmpeg", "-y", "-v", "error", "-ss", f"{moment:.2f}", "-i", str(source), "-frames:v", "1",
                         "-vf", "scale=-2:min(ih\\,720)", "-q:v", "3", str(cover)],
                        capture_output=True, timeout=60, creationflags=flags)
-        if not cover.exists():
+        if not cover.exists() or cover.stat().st_size == 0:
             return
-        done = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(cover),
+        done = subprocess.run([tool_path("ffmpeg") or "ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(cover),
                                "-map", "0", "-map", "1", "-c", "copy", "-disposition:v:1", "attached_pic",
                                "-movflags", "+faststart", str(covered)],
                               capture_output=True, timeout=1800, creationflags=flags)
@@ -805,13 +860,13 @@ def reduce_video(path, mode, notify, cancelled=lambda: False, resolution="origin
     plan = reduce_plan(details, mode, resolution)
     scale = reduce_scale_filter(details, resolution)
     target = reduced_path(path)
-    temporary = target.with_name(target.stem + ".reduce.mp4")
     audio = ["-c:a", "copy"] if plan["copy_audio"] else ["-c:a", "aac", "-b:a", f"{REDUCE_AUDIO_KBPS}k"]
     result = {"ok": False, "target": target, "before": before, "after": 0, "encoder": None, "reason": ""}
     encoders = reduce_encoders(mode)
     if not encoders:
         result["reason"] = t("reduce_no_encoder")
         return result
+    temporary = temp_output(target, ".mp4")
     ok, name = False, None
     for name, video_args in encoders:
         if cancelled():
@@ -819,7 +874,7 @@ def reduce_video(path, mode, notify, cancelled=lambda: False, resolution="origin
         notify("encoder", name)
         notify("progress", 0)
         # Top bitrate: the quality setting decides, but never above it (so the file shrinks).
-        command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(path),
+        command = [tool_path("ffmpeg") or "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(path),
                    "-map", "0:v:0", "-map", "0:a:0?", *scale,
                    *video_encode_args(name, video_args, plan), *audio,
                    "-movflags", "+faststart", str(temporary)]
@@ -985,7 +1040,7 @@ def load_audio(media):
     """Audio as Whisper wants it (16 kHz mono), extracted with FFmpeg.
     (Whisper's own reader breaks with recent versions of PyAV.)"""
     import numpy as np
-    result = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(media), "-vn", "-f", "s16le",
+    result = subprocess.run([tool_path("ffmpeg") or "ffmpeg", "-nostdin", "-v", "error", "-i", str(media), "-vn", "-f", "s16le",
                              "-ac", "1", "-ar", "16000", "-"], capture_output=True,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if result.returncode != 0:
@@ -1236,7 +1291,7 @@ def tool_status():
     import yt_dlp
     lines = [f"{t('c_tool')} {yt_dlp.version.__version__}"]
     for tool in ("ffmpeg", "ffprobe", "node"):
-        lines.append(f"{tool}: {shutil.which(tool) or t('c_not_found')}")
+        lines.append(f"{tool}: {tool_path(tool) or t('c_not_found')}")
     lines.append(f"{t('c_incognito')} {t('c_yes') if impersonation_available() else t('c_no_update')}")
     return lines
 
@@ -1449,7 +1504,7 @@ def main():
             print(line)
         print(t("c_destination"), args.output or DOWNLOADS)
         return 0
-    if not shutil.which("ffmpeg"):
+    if not tool_path("ffmpeg"):
         print(t("c_no_ffmpeg"))
         return 1
     try:

@@ -30,7 +30,7 @@ object MediaStoreExporter {
             )
         } else {
             val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "VideoFetch").apply { mkdirs() }
-            val target = uniqueFile(folder, source.name)
+            val target = uniqueFile(folder, safeDisplayName(source.name))
             source.copyTo(target, overwrite = false)
             MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf("application/x-subrip"), null)
             target.absolutePath
@@ -62,7 +62,7 @@ object MediaStoreExporter {
     ): String {
         val resolver = context.contentResolver
         val relativePath = "$relativeFolder/"
-        val displayName = uniqueMediaStoreName(resolver, collection, relativePath, source.name)
+        val displayName = uniqueMediaStoreName(resolver, collection, relativePath, safeDisplayName(source.name))
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
@@ -123,10 +123,20 @@ object MediaStoreExporter {
             if (audio) Environment.DIRECTORY_MUSIC else Environment.DIRECTORY_MOVIES
         )
         val folder = File(base, "VideoFetch").apply { mkdirs() }
-        val target = uniqueFile(folder, source.name)
+        val target = uniqueFile(folder, safeDisplayName(source.name))
         source.copyTo(target, overwrite = false)
         MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf(mimeType(source)), null)
         return target.absolutePath
+    }
+
+    private fun safeDisplayName(name: String): String {
+        val cleaned = name
+            .replace('/', '_')
+            .replace('\\', '_')
+            .replace('\u0000', '_')
+            .trim()
+            .trimEnd('.', ' ')
+        return if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") "video" else cleaned
     }
 
     private fun uniqueFile(folder: File, baseName: String): File {

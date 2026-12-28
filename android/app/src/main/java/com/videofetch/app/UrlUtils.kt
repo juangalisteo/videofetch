@@ -6,19 +6,23 @@ object UrlUtils {
     private val linkRegex = Regex("""https?://[^\s,;<>"']+""", RegexOption.IGNORE_CASE)
     private val trailing = charArrayOf('.', ',', ';', ':', ')', ']', '}', '>', '"', '\'')
     private val videoId = Regex("""^[A-Za-z0-9_-]{11}$""")
+    private const val MAX_URL_LENGTH = 2048
 
     fun isValidVideoId(value: String): Boolean = videoId.matches(value)
 
     fun normalizeLink(text: String): String? {
         val value = text.trim()
+        if (value.length > MAX_URL_LENGTH) return null
+        if (value.any { it.isWhitespace() || it.code < 0x20 || it.code == 0x7f }) return null
         val match = scheme.find(value) ?: return null
-        return match.groupValues[1].lowercase() + value.substring(match.range.last + 1)
+        return "https://" + value.substring(match.range.last + 1)
     }
 
     fun fixLink(text: String): String? {
         val value = text.trim()
         normalizeLink(value)?.let { return it }
-        return if (bareDomain.matches(value)) "https://$value" else null
+        if (value.length <= MAX_URL_LENGTH && bareDomain.matches(value)) return "https://$value"
+        return null
     }
 
     fun extractLinks(text: String): List<String> =

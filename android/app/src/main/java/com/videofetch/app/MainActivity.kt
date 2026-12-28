@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -230,16 +231,28 @@ private val PauseIcon: ImageVector by lazy {
 class TikTokBridge {
     var onResults: (String) -> Unit = {}
     var onStatus: (String) -> Unit = {}
+    private var lastResults = 0L
+    private var lastStatus = 0L
 
     @JavascriptInterface
     fun postResults(json: String) {
         if (json.length > 200_000) return
+        val now = SystemClock.elapsedRealtime()
+        synchronized(this) {
+            if (now - lastResults < 500L) return
+            lastResults = now
+        }
         Handler(Looper.getMainLooper()).post { onResults(json) }
     }
 
     @JavascriptInterface
     fun postStatus(status: String) {
         if (status != "captcha" && status != "login") return
+        val now = SystemClock.elapsedRealtime()
+        synchronized(this) {
+            if (now - lastStatus < 500L) return
+            lastStatus = now
+        }
         Handler(Looper.getMainLooper()).post { onStatus(status) }
     }
 }
@@ -907,7 +920,7 @@ private fun SearchTab(
                                         tiktokLoading = false
                                         tiktokStatus = null
                                     }
-                                } catch (_: Exception) {
+                                } catch (_: Throwable) {
                                 }
                             },
                         )
@@ -1080,7 +1093,9 @@ private fun TikTokWebView(
 
                     override fun onPageFinished(view: WebView, pageUrl: String) {
                         CookieManager.getInstance().flush()
-                        view.evaluateJavascript(TIKTOK_EXTRACT_JS, null)
+                        if (isAllowedTikTokUrl(Uri.parse(pageUrl))) {
+                            view.evaluateJavascript(TIKTOK_EXTRACT_JS, null)
+                        }
                     }
                 }
             }

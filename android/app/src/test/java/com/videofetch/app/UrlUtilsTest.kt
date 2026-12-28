@@ -8,8 +8,11 @@ class UrlUtilsTest {
     @Test
     fun normalizesSchemesAndBareDomains() {
         assertEquals("https://example.com/v", UrlUtils.fixLink("HTTPS://example.com/v"))
+        assertEquals("https://example.com/v", UrlUtils.fixLink("http://example.com/v"))
         assertEquals("https://youtube.com/watch?v=1", UrlUtils.fixLink("youtube.com/watch?v=1"))
         assertNull(UrlUtils.fixLink("not a link"))
+        assertNull(UrlUtils.fixLink("https://example.com/" + "x".repeat(3000)))
+        assertNull(UrlUtils.fixLink("https://example.com/a b"))
     }
 
     @Test

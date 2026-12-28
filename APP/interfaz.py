@@ -1025,6 +1025,8 @@ def fix_link(text):
     """Returns the link ready to download, or None if it does not look like one.
     Links pasted without https:// (youtube.com/..., youtu.be/...) get it added."""
     text = text.strip()
+    if len(text) > 2048 or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in text):
+        return None
     full = core.normalize_link(text)
     if full:
         return full
@@ -1050,7 +1052,8 @@ def extract_links(text):
     Removes anything around them, such as the date and name that Telegram adds
     ("[27/11/2026 12:53] Juan: https://..."). Returns [] if there is no link."""
     links = re.findall(r"https?://[^\s,;<>\"']+", text, re.IGNORECASE)
-    return [fix_link(link.rstrip(".,;:)]}>\"'")) for link in links]
+    fixed = (fix_link(link.rstrip(".,;:)]}>\"'")) for link in links)
+    return [link for link in fixed if link]
 
 
 def unique_link_lines(lines):
@@ -1068,11 +1071,14 @@ def unique_link_lines(lines):
 
 def links_from_file(path):
     """Reads links from a text file: full URLs or bare domains, one per line."""
+    path = Path(path)
     try:
-        text = Path(path).read_text(encoding="utf-8-sig")
+        if path.stat().st_size > 5_000_000:
+            return []
+        text = path.read_text(encoding="utf-8-sig")
     except UnicodeError:
         try:
-            text = Path(path).read_text(encoding="utf-16")
+            text = path.read_text(encoding="utf-16")
         except (OSError, UnicodeError):
             return []
     except OSError:
@@ -1090,6 +1096,12 @@ def links_from_file(path):
             if url:
                 links.append(url)
     return links
+
+
+OPENABLE_HISTORY_EXT = {
+    ".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi", ".m4a", ".mp3",
+    ".opus", ".ogg", ".wav", ".aac", ".flac", ".srt", ".vtt", ".ass", ".lrc",
+}
 
 
 def short_link(url, size=30):
@@ -1265,19 +1277,35 @@ SETTINGS = APP / "videofetch_ajustes.json"
 def load_settings():
     try:
         import json
-        return json.loads(SETTINGS.read_text(encoding="utf-8"))
+        if SETTINGS.stat().st_size > 1_000_000:
+            return {}
+        data = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
     except Exception:
         return {}
 
 
 def save_settings(**values):
+    import tempfile
+    temp_name = None
     try:
         import json
         data = load_settings()
         data.update(values)
-        SETTINGS.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+        fd, temp_name = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=str(SETTINGS.parent))
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=2)
+        os.replace(temp_name, SETTINGS)
+        temp_name = None
     except Exception:
         pass
+    finally:
+        if temp_name:
+            try:
+                os.unlink(temp_name)
+            except OSError:
+                pass
 
 
 # ── Reduce size: screen to compress a video already on the computer ──────
@@ -1577,7 +1605,7 @@ class ReduceScreen:
         if self.reducing:
             return
         path = Path(path)
-        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        if not core.tool_path("ffmpeg") or not core.tool_path("ffprobe"):
             messagebox.showerror(t("no_ffmpeg_title"), t("no_ffmpeg"))
             return
         details = None
@@ -2576,19 +2604,20 @@ class App(ReduceScreen):
 
     def open_history_file(self, entry):
         media = Path(entry.get("file", ""))
-        if media.is_file():
+        if media.is_file() and media.suffix.lower() in OPENABLE_HISTORY_EXT:
             os.startfile(str(media))
         else:
             messagebox.showinfo(t("history_title"), t("history_missing"), parent=self.root)
 
     def use_history_link(self, entry):
-        if not entry.get("url"):
+        url = fix_link(entry.get("url") or "")
+        if not url:
             messagebox.showinfo(t("history_title"), t("history_no_link"), parent=self.root)
             return
         if self.running or self.reducing or self.updating or self.checking_updates:
             return
         self.urls.delete("1.0", "end")
-        self.urls.insert("1.0", entry["url"])
+        self.urls.insert("1.0", url)
         self.urls.edit_modified(True)
         self.update_count()
         self.show_page("download")
@@ -3119,7 +3148,7 @@ class App(ReduceScreen):
                 return
             typed.setdefault(url, line)
         urls = list(typed)
-        if not shutil.which("ffmpeg"):
+        if not core.tool_path("ffmpeg"):
             messagebox.showerror(t("no_ffmpeg_title"), t("no_ffmpeg"))
             return
         try:

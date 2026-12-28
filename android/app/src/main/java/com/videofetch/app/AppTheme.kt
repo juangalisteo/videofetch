@@ -153,11 +153,11 @@ private fun brandColorScheme(theme: AppTheme): ColorScheme {
     }
 }
 
-val RobotoFamily = FontFamily(
-    Font(R.font.roboto_regular, FontWeight.Normal),
-    Font(R.font.roboto_medium, FontWeight.Medium),
-    Font(R.font.roboto_semibold, FontWeight.SemiBold),
-    Font(R.font.roboto_bold, FontWeight.Bold),
+val OutfitFamily = FontFamily(
+    Font(R.font.outfit_regular, FontWeight.Normal),
+    Font(R.font.outfit_medium, FontWeight.Medium),
+    Font(R.font.outfit_semibold, FontWeight.SemiBold),
+    Font(R.font.outfit_bold, FontWeight.Bold),
 )
 
 val RobotoMonoFamily = FontFamily(
@@ -168,21 +168,21 @@ val RobotoMonoFamily = FontFamily(
 private val baseTypography = Typography()
 
 private val VideoFetchTypography = Typography(
-    displayLarge = baseTypography.displayLarge.copy(fontFamily = RobotoFamily),
-    displayMedium = baseTypography.displayMedium.copy(fontFamily = RobotoFamily),
-    displaySmall = baseTypography.displaySmall.copy(fontFamily = RobotoFamily),
-    headlineLarge = baseTypography.headlineLarge.copy(fontFamily = RobotoFamily),
-    headlineMedium = baseTypography.headlineMedium.copy(fontFamily = RobotoFamily),
-    headlineSmall = baseTypography.headlineSmall.copy(fontFamily = RobotoFamily),
-    titleLarge = baseTypography.titleLarge.copy(fontFamily = RobotoFamily),
-    titleMedium = baseTypography.titleMedium.copy(fontFamily = RobotoFamily),
-    titleSmall = baseTypography.titleSmall.copy(fontFamily = RobotoFamily),
-    bodyLarge = baseTypography.bodyLarge.copy(fontFamily = RobotoFamily),
-    bodyMedium = baseTypography.bodyMedium.copy(fontFamily = RobotoFamily),
-    bodySmall = baseTypography.bodySmall.copy(fontFamily = RobotoFamily),
-    labelLarge = baseTypography.labelLarge.copy(fontFamily = RobotoFamily),
-    labelMedium = baseTypography.labelMedium.copy(fontFamily = RobotoFamily),
-    labelSmall = baseTypography.labelSmall.copy(fontFamily = RobotoFamily),
+    displayLarge = baseTypography.displayLarge.copy(fontFamily = OutfitFamily),
+    displayMedium = baseTypography.displayMedium.copy(fontFamily = OutfitFamily),
+    displaySmall = baseTypography.displaySmall.copy(fontFamily = OutfitFamily),
+    headlineLarge = baseTypography.headlineLarge.copy(fontFamily = OutfitFamily),
+    headlineMedium = baseTypography.headlineMedium.copy(fontFamily = OutfitFamily),
+    headlineSmall = baseTypography.headlineSmall.copy(fontFamily = OutfitFamily),
+    titleLarge = baseTypography.titleLarge.copy(fontFamily = OutfitFamily),
+    titleMedium = baseTypography.titleMedium.copy(fontFamily = OutfitFamily),
+    titleSmall = baseTypography.titleSmall.copy(fontFamily = OutfitFamily),
+    bodyLarge = baseTypography.bodyLarge.copy(fontFamily = OutfitFamily),
+    bodyMedium = baseTypography.bodyMedium.copy(fontFamily = OutfitFamily),
+    bodySmall = baseTypography.bodySmall.copy(fontFamily = OutfitFamily),
+    labelLarge = baseTypography.labelLarge.copy(fontFamily = OutfitFamily),
+    labelMedium = baseTypography.labelMedium.copy(fontFamily = OutfitFamily),
+    labelSmall = baseTypography.labelSmall.copy(fontFamily = OutfitFamily),
 )
 
 @Composable

@@ -94,4 +94,5 @@
     <string name="playback_loading">Cargando vídeo…</string>
     <string name="playback_failed">No se pudo reproducir: %1$s</string>
     <string name="close">Cerrar</string>
+    <string name="player_add_download">Añadir a descarga</string>
 </resources>

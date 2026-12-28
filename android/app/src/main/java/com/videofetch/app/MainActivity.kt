@@ -1,15 +1,21 @@
 package com.videofetch.app
 
 import android.Manifest
+import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
+import android.view.GestureDetector
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
@@ -33,6 +39,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -98,6 +105,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
@@ -116,8 +124,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
@@ -134,6 +140,7 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.delay
 
 private enum class HomeTab { DOWNLOAD, SEARCH, PLAYLISTS, HISTORY, SETTINGS }
 
@@ -200,6 +207,12 @@ private val HistoryIcon: ImageVector by lazy {
     }.build()
 }
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 class MainActivity : ComponentActivity() {
     private lateinit var viewModel: DownloadViewModel
 
@@ -246,6 +259,8 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
         val typography = MaterialTheme.typography
         val busy = state.downloading || state.updating
         val hazeState = remember { HazeState() }
+        BackHandler(enabled = state.playingResult != null) { viewModel.closePlayer() }
+        BackHandler(enabled = state.playingResult == null && tab != HomeTab.DOWNLOAD) { tab = HomeTab.DOWNLOAD }
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
@@ -363,15 +378,16 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                 hazeState = hazeState,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
-        }
-        state.playingResult?.let { result ->
-            VideoPlayerDialog(
-                result = result,
-                loading = state.playbackLoading,
-                urls = state.playbackUrls,
-                error = state.playbackError,
-                onDismiss = viewModel::closePlayer,
-            )
+            state.playingResult?.let { result ->
+                VideoPlayerOverlay(
+                    result = result,
+                    loading = state.playbackLoading,
+                    urls = state.playbackUrls,
+                    error = state.playbackError,
+                    onDismiss = viewModel::closePlayer,
+                    onAdd = { viewModel.addSearchResultToLinks(result) },
+                )
+            }
         }
     }
 }
@@ -743,72 +759,96 @@ private fun SearchResultCard(
 }
 
 @Composable
-private fun VideoPlayerDialog(
+private fun VideoPlayerOverlay(
     result: SearchResult,
     loading: Boolean,
     urls: List<String>,
     error: String?,
     onDismiss: () -> Unit,
+    onAdd: () -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    val window = LocalContext.current.findActivity()?.window
+    DisposableEffect(window) {
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black),
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.close),
-                            tint = Color.White,
-                        )
-                    }
+        when {
+            loading -> Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = Color(0xFFFF7A3D))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = result.title,
+                        text = stringResource(R.string.playback_loading),
                         color = Color.White,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    when {
-                        loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = Color(0xFFFF7A3D))
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = stringResource(R.string.playback_loading),
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        error != null -> Text(
-                            text = error,
-                            color = Color(0xFFFFB4AB),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(24.dp),
-                        )
-                        urls.isNotEmpty() -> PlayerSurface(urls)
-                    }
-                }
+            }
+            error != null -> Box(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = error,
+                    color = Color(0xFFFFB4AB),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            urls.isNotEmpty() -> PlayerSurface(urls)
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.78f), Color.Transparent),
+                    )
+                )
+                .statusBarsPadding()
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.close),
+                    tint = Color.White,
+                )
+            }
+            Text(
+                text = result.title,
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 4.dp),
+            )
+            TextButton(
+                onClick = onAdd,
+                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFFF8A55)),
+            ) {
+                Icon(
+                    imageVector = DownloadIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.player_add_download),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -819,6 +859,7 @@ private fun PlayerSurface(urls: List<String>) {
     val context = LocalContext.current
     val exoPlayer = remember { ExoPlayer.Builder(context).build() }
     var playbackError by remember { mutableStateOf<String?>(null) }
+    var seekHint by remember { mutableStateOf<String?>(null) }
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -846,28 +887,79 @@ private fun PlayerSurface(urls: List<String>) {
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
     }
-    if (playbackError != null) {
-        Text(
-            text = playbackError ?: "",
-            color = Color(0xFFFFB4AB),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(24.dp),
-        )
-    } else {
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    player = exoPlayer
-                    useController = true
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    setShowNextButton(false)
-                    setShowPreviousButton(false)
+    LaunchedEffect(seekHint) {
+        if (seekHint != null) {
+            delay(700)
+            seekHint = null
+        }
+    }
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (playbackError != null) {
+            Text(
+                text = playbackError ?: "",
+                color = Color(0xFFFFB4AB),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(24.dp),
+            )
+        } else {
+            AndroidView(
+                factory = { ctx ->
+                    val view = PlayerView(ctx).apply {
+                        player = exoPlayer
+                        useController = true
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        setShowNextButton(false)
+                        setShowPreviousButton(false)
+                    }
+                    val gestures = GestureDetector(
+                        ctx,
+                        object : GestureDetector.SimpleOnGestureListener() {
+                            override fun onDoubleTap(event: MotionEvent): Boolean {
+                                val width = view.width.coerceAtLeast(1)
+                                when {
+                                    event.x < width / 3f -> {
+                                        exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                                        seekHint = "−10 s"
+                                    }
+                                    event.x > width * 2f / 3f -> {
+                                        val target = exoPlayer.currentPosition + 10_000L
+                                        val duration = exoPlayer.duration
+                                        exoPlayer.seekTo(if (duration > 0) target.coerceAtMost(duration) else target)
+                                        seekHint = "+10 s"
+                                    }
+                                    else -> exoPlayer.playWhenReady = !exoPlayer.playWhenReady
+                                }
+                                return true
+                            }
+                        },
+                    )
+                    view.setOnTouchListener { _, event ->
+                        gestures.onTouchEvent(event)
+                        false
+                    }
+                    view
+                },
+                update = { view -> view.player = exoPlayer },
+                modifier = Modifier.fillMaxSize(),
+            )
+            seekHint?.let { hint ->
+                Surface(
+                    color = Color.Black.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(
+                        text = hint,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    )
                 }
-            },
-            update = { view -> view.player = exoPlayer },
-            modifier = Modifier.fillMaxSize(),
-        )
+            }
+        }
     }
 }
 

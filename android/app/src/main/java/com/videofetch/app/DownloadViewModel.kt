@@ -389,7 +389,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 request.addOption("--no-playlist")
                 request.addOption(
                     "-f",
-                    "b[ext=mp4][vcodec!=none][acodec!=none]/b[ext=mp4][vcodec!=none][acodec!=none]/bv*[height<=720][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=720][ext=mp4]/b",
+                    "b[height<=480][ext=mp4][vcodec!=none][acodec!=none]/b[height<=480][ext=mp4]/b[height<=480]/b[ext=mp4][vcodec!=none][acodec!=none]/b",
                 )
                 request.addOption("-g")
                 val response = YoutubeDL.getInstance().execute(request)

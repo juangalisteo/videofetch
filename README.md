@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.4.0-FF5A1F?style=flat-square&labelColor=121214" alt="Version 1.4.0">
+  <img src="https://img.shields.io/badge/version-2.0.0-FF5A1F?style=flat-square&labelColor=121214" alt="Version 2.0.0">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-FF5A1F?style=flat-square&labelColor=121214" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Python-3.13-FF5A1F?style=flat-square&labelColor=121214" alt="Python 3.13">
   <img src="https://img.shields.io/badge/license-GPL--3.0-FF5A1F?style=flat-square&labelColor=121214" alt="GPL-3.0 license">
@@ -59,6 +59,7 @@
 | **Reduce size** | The *Reduce size* button compresses a video you already have, so it takes up less space and looks the same. Drag it in or choose it, pick **Compatible (H.264)** or **Maximum saving (H.265)**, the resolution (**Original**, **1080p** or **720p**) and see the estimated size before starting. It saves `name_reduced.mp4` next to it and **never deletes the original**. |
 | **A single audio track** | If the video has several audio tracks, only the main one is kept. |
 | **Language** | The window comes in **English** or **Spanish**: **ES / EN** buttons at the top, next to the version. On first launch it follows the Windows language, then remembers your choice. |
+| **Themes** | **Light**, **Dark** (the original) and **AMOLED** (true black). Pick it at the bottom of the card; it is remembered. |
 | **Activity** | The *Show activity* button displays progress, speed, remaining time, the resolution obtained and any warnings. **Tools** writes the versions of yt-dlp, FFmpeg, ffprobe and Node. You can stop at any time. |
 | **Updates** | **Check for updates** and **Update yt-dlp** buttons in the header. The check is manual and only asks GitHub for the latest published version; no computer data is sent. |
 | **Destination folder** | `DOWNLOADS\` by default; use **Change folder** to pick another one, remembered for next time. The **Open when done** toggle opens the folder when it finishes. |
@@ -106,7 +107,7 @@ GitHub Actions runs them on Windows and Linux for every change.
 4. **04 · File name** *(optional)*: one box per link. Empty = automatic name.
 5. **05 · Destination**: `DOWNLOADS\` by default; press **Change folder** to choose another one. It is remembered.
 6. Press **Download** (or `Ctrl + Enter`). When it finishes, **Open folder** takes you to the files.
-7. **ES / EN** (top right) switches the language instantly, without losing what you typed. The window remembers its size and position.
+7. **ES / EN** (top right) switches the language instantly, without losing what you typed. The window remembers its size and position. At the bottom of the card you pick the **Light / Dark / AMOLED** theme.
 8. **History** (bottom) shows the last downloads saved on your computer.
 
 It also works from the console:
@@ -171,9 +172,9 @@ VIDEOFETCH
 └── LICENSE
 ```
 
-## Android (in progress)
+## Android
 
-Native Kotlin + Jetpack Compose app using `youtubedl-android` and bundled FFmpeg. Current MVP: share/paste links, editor-ready MP4 (H.264 + AAC), MP3, 720p/1080p/Best, SRT subtitles ES/EN, background download, failed-link retry and in-app yt-dlp update. Local Whisper AI is not available yet.
+Native Kotlin + Jetpack Compose + Material 3 app using `youtubedl-android` and bundled FFmpeg (v2.0.0). Includes sharing/pasting links, editor-ready MP4 (H.264 + AAC), MP3, 720p/1080p/Best, playlists, SRT subtitles ES/EN, foreground downloads, unique names, failed-link retry, in-app yt-dlp update and Light/Dark/AMOLED/Dynamic (Material You) themes with a full Material 3 redesign, floating bottom navigation, grouped Settings, silent yt-dlp auto-update on launch and history. Every release includes a debuggable debug APK and a signed non-debuggable release APK. Local Whisper AI is not available yet.
 
 Code, status and build: [`android/README.md`](android/README.md).
 
@@ -191,7 +192,7 @@ Code, status and build: [`android/README.md`](android/README.md).
 
 ## Design
 
-A monochrome graphite background and a single signal colour: orange.
+Three themes: **Dark** (original graphite), **Light** and **AMOLED** (true black), with a single signal colour, orange `#FF5A1F` (accessible dark variant for light-theme text). AA contrast for text and visible focus rings.
 
 | Colour | Use |
 |---|---|
@@ -208,6 +209,7 @@ A monochrome graphite background and a single signal colour: orange.
 - [x] SRT subtitles, with AI (Whisper) when the site has none (v1.2.0)
 - [x] *Reduce size*: compress videos you already have (v1.3.0)
 - [x] Updates, history, playlists, configurable subtitles and console options (v1.4.0)
+- [x] Native Android app, Light/Dark/AMOLED themes and Material 3 / Fluent improvements (v2.0.0)
 - [ ] GIF of the app in action
 - [ ] `.exe` version that does not need Python installed
 - [x] Automated tests (file names, duplicates, quality selection)
@@ -237,4 +239,4 @@ it must also be released under the GPL with its source code.
 Copyright © 2026 Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero.
 Versions 1.0.0 and 1.1.0 were released under the MIT license.
 
-<p align="center"><sub>VideoFetch v1.4.0 · Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero</sub></p>
+<p align="center"><sub>VideoFetch v2.0.0 · Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero</sub></p>

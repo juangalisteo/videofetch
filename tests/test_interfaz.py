@@ -95,6 +95,36 @@ class TestInterfazHelpers(unittest.TestCase):
         self.assertEqual(interfaz.saved_whisper_model("fr"), "small")
         self.assertEqual(interfaz.saved_whisper_model(None), "small")
 
+    def test_themes_have_readable_contrast(self):
+        def luminance(hex_color):
+            rgb = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            rgb = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
+            return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+        def contrast(a, b):
+            high, low = sorted((luminance(a), luminance(b)), reverse=True)
+            return (high + 0.05) / (low + 0.05)
+
+        for name, palette in interfaz.THEMES.items():
+            for foreground, background in (
+                ("TEXT", "BG"), ("TEXT", "SURFACE"), ("MUTED", "SURFACE"),
+                ("FAINT", "SURFACE"), ("FAINT", "BG"), ("ACCENT_TEXT", "SURFACE"),
+                ("ON_ACCENT", "ACCENT"),
+            ):
+                self.assertGreaterEqual(
+                    contrast(palette[foreground], palette[background]), 4.5,
+                    f"{name}: {foreground}/{background}",
+                )
+        self.assertEqual(interfaz.saved_theme("light"), "light")
+        self.assertEqual(interfaz.saved_theme("amoled"), "amoled")
+        self.assertEqual(interfaz.saved_theme("unknown"), "dark")
+
+    def test_update_outcome(self):
+        self.assertEqual(interfaz.update_outcome(1, "1.4.0", "1.4.0"), "failed")
+        self.assertEqual(interfaz.update_outcome(0, "1.4.0", "1.4.0"), "latest")
+        self.assertEqual(interfaz.update_outcome(0, "1.4.0", "1.5.0"), "updated")
+        self.assertEqual(interfaz.update_outcome(0, None, None), "updated")
+
     def test_parse_geometry(self):
         self.assertEqual(interfaz.parse_geometry("900x700+100+50", 1920, 1080),
                          (900, 700, 100, 50))

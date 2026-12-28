@@ -465,6 +465,13 @@ class TestWhisperModels(unittest.TestCase):
         self.assertEqual(d.valid_whisper_model(None), "small")
 
 
+class TestInstalledYtDlp(unittest.TestCase):
+    def test_installed_version_is_readable(self):
+        version = d.installed_ytdlp_version()
+        if HAVE_YTDLP:
+            self.assertTrue(version)
+
+
 class TestTools(unittest.TestCase):
     def test_tool_status_reports_missing_and_found_tools(self):
         def fake_which(name):

@@ -2,7 +2,7 @@
 
 Portable launcher: paths come from this file, never from the folder it is started from.
 
-Project:   VideoFetch v1.4.0
+Project:   VideoFetch v2.0.0
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -1192,6 +1192,20 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
     if unsupported:
         notify("log", t("unsupported"))
     return False
+
+
+def installed_ytdlp_version():
+    """Returns the installed yt-dlp version from SISTEMA metadata, or None."""
+    try:
+        from importlib.metadata import version
+        return version("yt-dlp")
+    except Exception:
+        pass
+    try:
+        import yt_dlp
+        return getattr(getattr(yt_dlp, "version", None), "__version__", None)
+    except Exception:
+        return None
 
 
 def tool_status():

@@ -3,7 +3,7 @@
 Every text the user sees lives here. To change a sentence, change it only in
 this file. t("key") returns the text in the chosen language.
 
-Project:   VideoFetch v1.4.0
+Project:   VideoFetch v2.0.0
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -72,9 +72,13 @@ TEXTS = {
                            "Cannot use the destination folder:\n\n{path}\n\n"
                            "Choose another folder with \"Change folder\"."),
 
-    # ── Small line: cookies ──
+    # ── Small line: cookies and theme ──
     "cookies_firefox": ("Cookies de Firefox", "Firefox cookies"),
     "cookies_chrome": ("Cookies de Chrome", "Chrome cookies"),
+    "theme": ("Tema", "Theme"),
+    "theme_light": ("Claro", "Light"),
+    "theme_dark": ("Oscuro", "Dark"),
+    "theme_amoled": ("AMOLED", "AMOLED"),
 
     # ── Status, buttons and activity ──
     "ready": ("Todo listo · Añade tus enlaces para comenzar", "All set · Add your links to get started"),
@@ -338,6 +342,8 @@ TEXTS = {
     "update_tool_status": ("Actualizando yt-dlp…", "Updating yt-dlp…"),
     "update_tool_done": ("yt-dlp actualizado. Cierra y vuelve a abrir VideoFetch para usarlo.",
                          "yt-dlp updated. Close and reopen VideoFetch to use it."),
+    "update_tool_latest": ("yt-dlp ya está actualizado ({version}).",
+                           "yt-dlp is already up to date ({version})."),
     "update_tool_failed": ("No se pudo actualizar yt-dlp. Mira la actividad para ver el detalle.",
                            "Could not update yt-dlp. Check the activity for details."),
     "busy_update_title": ("Actualización en marcha", "Update in progress"),

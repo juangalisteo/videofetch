@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-1.4.0-FF5A1F?style=flat-square&labelColor=121214" alt="Versión 1.4.0">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-2.0.0-FF5A1F?style=flat-square&labelColor=121214" alt="Versión 2.0.0">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-FF5A1F?style=flat-square&labelColor=121214" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/Python-3.13-FF5A1F?style=flat-square&labelColor=121214" alt="Python 3.13">
   <img src="https://img.shields.io/badge/licencia-GPL--3.0-FF5A1F?style=flat-square&labelColor=121214" alt="Licencia GPL-3.0">
@@ -59,6 +59,7 @@
 | **Reducir peso** | El botón *Reducir peso* comprime un vídeo que ya tienes para que ocupe menos y se vea igual. Lo arrastras o lo eliges, escoges **Compatible (H.264)** o **Máximo ahorro (H.265)**, la resolución (**Original**, **1080p** o **720p**) y ves el peso estimado antes de empezar. Guarda `nombre_reducido.mp4` a su lado y **nunca borra el original**. |
 | **Una sola pista de audio** | Si el vídeo trae varias pistas, se queda solo la principal. |
 | **Idioma** | Ventana en **español** o **inglés**: botones **ES / EN** arriba, junto a la versión. La primera vez usa el idioma de Windows y después recuerda tu elección. |
+| **Temas** | **Claro**, **Oscuro** (el original) y **AMOLED** (negro puro). Se elige al final de la tarjeta y se recuerda. |
 | **Actividad** | El botón *Ver actividad* muestra el progreso, la velocidad, el tiempo restante, la resolución conseguida y los avisos. **Herramientas** escribe las versiones de yt-dlp, FFmpeg, ffprobe y Node. Se puede detener en cualquier momento. |
 | **Actualizaciones** | Botones **Buscar actualizaciones** y **Actualizar yt-dlp** en la cabecera. La comprobación es manual y solo consulta la última versión publicada en GitHub; no envía datos del equipo. |
 | **Carpeta de destino** | Por defecto `DOWNLOADS\`; con **Cambiar carpeta** eliges otra y se recuerda para la próxima vez. El interruptor **Abrir al terminar** abre la carpeta al acabar. |
@@ -103,7 +104,7 @@ GitHub Actions las ejecuta en Windows y Linux con cada cambio.
 4. **04 · Nombre del archivo** *(opcional)*: una casilla por enlace. Vacía = nombre automático.
 5. **05 · Destino**: `DOWNLOADS\` por defecto; pulsa **Cambiar carpeta** para elegir otra. Se recuerda.
 6. Pulsa **Descargar** (o `Ctrl + Enter`). Al terminar, **Abrir carpeta** te lleva a los archivos.
-7. **ES / EN** (arriba a la derecha) cambia el idioma al momento, sin perder lo que hayas escrito. La ventana recuerda su tamaño y posición.
+7. **ES / EN** (arriba a la derecha) cambia el idioma al momento, sin perder lo que hayas escrito. La ventana recuerda su tamaño y posición. Al final de la tarjeta eliges el tema **Claro / Oscuro / AMOLED**.
 8. **Historial** (abajo) muestra las últimas descargas guardadas en tu equipo.
 
 También funciona desde la consola:
@@ -169,9 +170,9 @@ VIDEOFETCH
 └── LICENSE
 ```
 
-## Android (en desarrollo)
+## Android
 
-App nativa en Kotlin + Jetpack Compose con `youtubedl-android` y FFmpeg incluidos. MVP actual: compartir/pegar enlaces, MP4 listo para editar (H.264 + AAC), MP3, 720p/1080p/Máxima, subtítulos SRT ES/EN, descarga en segundo plano, historial de fallidos y actualizar yt-dlp. Sin Whisper IA local todavía.
+App nativa en Kotlin + Jetpack Compose + Material 3 con `youtubedl-android` y FFmpeg incluidos (v2.0.0). Incluye compartir/pegar enlaces, MP4 listo para editar (H.264 + AAC), MP3, 720p/1080p/Máxima, listas, subtítulos SRT ES/EN, descarga en segundo plano, nombres sin sobrescribir, reintentar fallidos, actualizar yt-dlp y temas Claro/Oscuro/AMOLED/Dinámico (Material You) con rediseño Material 3 completo, navegación inferior flotante, Ajustes agrupados, actualización automática de yt-dlp al abrir e historial. En cada release hay APK debug (debuggable) y APK release firmada no debuggable. Sin Whisper IA local todavía.
 
 Código, estado y compilación: [`android/README.md`](android/README.md).
 
@@ -189,7 +190,7 @@ Código, estado y compilación: [`android/README.md`](android/README.md).
 
 ## Diseño
 
-Fondo grafito monocromo y un solo color de señal, el naranja.
+Tres temas: **Oscuro** (grafito original), **Claro** y **AMOLED** (negro puro), con un solo color de señal, el naranja `#FF5A1F` (variante oscura accesible en textos del tema claro). Contraste AA en textos y foco visible.
 
 | Color | Uso |
 |---|---|
@@ -206,6 +207,7 @@ Fondo grafito monocromo y un solo color de señal, el naranja.
 - [x] Subtítulos SRT, con IA (Whisper) si la web no los da (v1.2.0)
 - [x] *Reducir peso*: comprimir vídeos que ya tienes (v1.3.0)
 - [x] Actualizaciones, historial, listas, subtítulos configurables y opciones de consola (v1.4.0)
+- [x] App nativa Android, temas Claro/Oscuro/AMOLED y mejoras Material 3 / Fluent (v2.0.0)
 - [ ] GIF de la aplicación en marcha
 - [ ] Versión `.exe` que no necesite Python instalado
 - [x] Pruebas automáticas (nombres de archivo, repetidos, elección de calidad)
@@ -235,4 +237,4 @@ también tiene que publicarse bajo la GPL y con su código fuente.
 Copyright © 2026 Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero.
 Las versiones 1.0.0 y 1.1.0 se publicaron con licencia MIT.
 
-<p align="center"><sub>VideoFetch v1.4.0 · Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero</sub></p>
+<p align="center"><sub>VideoFetch v2.0.0 · Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero</sub></p>

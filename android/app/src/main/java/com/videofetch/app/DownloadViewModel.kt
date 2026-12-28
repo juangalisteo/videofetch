@@ -1,7 +1,10 @@
 package com.videofetch.app
 
 import android.app.Application
-import android.os.Environment
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.yausername.youtubedl_android.YoutubeDL
@@ -22,6 +25,9 @@ enum class VideoFormat { MP4, MP3 }
 enum class Quality { P720, P1080, BEST }
 enum class SubtitleLanguage { ES, EN }
 
+private const val PREF_AUTO_UPDATE = "auto_update_ytdlp"
+private const val PREF_ACTIVITY_LOG = "activity_log"
+
 data class DownloadUiState(
     val linksInput: String = "",
     val format: VideoFormat = VideoFormat.MP4,
@@ -29,6 +35,8 @@ data class DownloadUiState(
     val subtitles: Boolean = false,
     val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.ES,
     val playlist: Boolean = false,
+    val theme: AppTheme = AppTheme.DARK,
+    val autoUpdateYtDlp: Boolean = true,
     val downloading: Boolean = false,
     val updating: Boolean = false,
     val progress: Float = 0f,
@@ -38,13 +46,25 @@ data class DownloadUiState(
 
 class DownloadViewModel(application: Application) : AndroidViewModel(application) {
     private val app: Application get() = getApplication()
-    private val _state = MutableStateFlow(DownloadUiState())
+    private val prefs by lazy { app.getSharedPreferences("videofetch", Context.MODE_PRIVATE) }
+    private val _state = MutableStateFlow(
+        DownloadUiState(
+            theme = AppTheme.fromStorage(prefs.getString("theme", null)),
+            autoUpdateYtDlp = prefs.getBoolean(PREF_AUTO_UPDATE, true),
+            log = prefs.getString(PREF_ACTIVITY_LOG, "") ?: "",
+        )
+    )
     val state: StateFlow<DownloadUiState> = _state.asStateFlow()
 
     private var downloadJob: Job? = null
+    private var updateJob: Job? = null
     private var currentProcessId: String? = null
     @Volatile private var cancelRequested = false
     private var handledInitialShare = false
+
+    init {
+        if (_state.value.autoUpdateYtDlp) autoUpdateYtDlp()
+    }
 
     fun updateLinks(value: String) {
         _state.update { it.copy(linksInput = value) }
@@ -100,8 +120,19 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(playlist = value) }
     }
 
+    fun setTheme(value: AppTheme) {
+        prefs.edit().putString("theme", AppTheme.storageKey(value)).apply()
+        _state.update { it.copy(theme = value) }
+    }
+
+    fun setAutoUpdateYtDlp(value: Boolean) {
+        prefs.edit().putBoolean(PREF_AUTO_UPDATE, value).apply()
+        _state.update { it.copy(autoUpdateYtDlp = value) }
+    }
+
     fun clearLog() {
         _state.update { it.copy(log = "") }
+        prefs.edit().putString(PREF_ACTIVITY_LOG, "").apply()
     }
 
     fun startDownload() {
@@ -135,7 +166,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 downloading = true,
                 progress = 0f,
                 status = app.getString(R.string.downloading, 1, links.size),
-                log = "",
             )
         }
         DownloadService.start(app, app.getString(R.string.downloading_notification))
@@ -145,6 +175,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             val failedUrls = mutableListOf<String>()
             var wasCancelled = false
             try {
+                updateJob?.join()
                 for ((index, url) in links.withIndex()) {
                     if (cancelRequested || !isActive) {
                         wasCancelled = true
@@ -278,24 +309,52 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             return
         }
         _state.update { it.copy(status = app.getString(R.string.updating_ytdlp), updating = true) }
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val result = YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE)
-                val version = YoutubeDL.getInstance().versionName(app) ?: ""
-                val text = if (result == YoutubeDL.UpdateStatus.DONE) {
-                    app.getString(R.string.ytdlp_updated, version)
-                } else {
-                    app.getString(R.string.ytdlp_latest, version)
-                }
+        val previous = updateJob
+        updateJob = viewModelScope.launch(Dispatchers.IO) {
+            previous?.join()
+            performUpdate(silent = false)
+        }
+    }
+
+    private fun autoUpdateYtDlp() {
+        if (VideoFetchApp.initError != null) return
+        if (updateJob?.isActive == true) return
+        updateJob = viewModelScope.launch(Dispatchers.IO) {
+            performUpdate(silent = true)
+        }
+    }
+
+    private suspend fun performUpdate(silent: Boolean) {
+        try {
+            val result = YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE)
+            val version = YoutubeDL.getInstance().versionName(app) ?: ""
+            val text = if (result == YoutubeDL.UpdateStatus.DONE) {
+                app.getString(R.string.ytdlp_updated, version)
+            } else {
+                app.getString(R.string.ytdlp_latest, version)
+            }
+            if (!silent) {
                 _state.update { it.copy(status = text) }
                 appendLog(text)
-            } catch (e: Exception) {
+                showToast(text)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!silent) {
                 val text = app.getString(R.string.ytdlp_failed, e.message ?: e.javaClass.simpleName)
                 _state.update { it.copy(status = text) }
                 appendLog(text)
-            } finally {
-                _state.update { it.copy(updating = false) }
+                showToast(text)
             }
+        } finally {
+            if (!silent) _state.update { it.copy(updating = false) }
+        }
+    }
+
+    private fun showToast(text: String) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(app, text, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -304,5 +363,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             val next = if (state.log.isBlank()) line else "${state.log}\n$line"
             state.copy(log = next.takeLast(4000))
         }
+        prefs.edit().putString(PREF_ACTIVITY_LOG, _state.value.log).apply()
     }
 }

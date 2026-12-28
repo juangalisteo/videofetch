@@ -6,6 +6,35 @@ All notable changes to VideoFetch are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] · 2026-12-28
+
+### Added
+- **Native Android app** in `android/`: Kotlin, Jetpack Compose and Material 3 with `youtubedl-android`
+  and bundled FFmpeg. Share/paste links, editor-ready MP4 (H.264 + AAC), MP3, 720p/1080p/Best,
+  playlists, SRT subtitles ES/EN, foreground downloads with notification, MediaStore output with
+  unique names, failed-link retry and in-app yt-dlp update.
+- Android releases include both **debuggable debug APK** and **signed non-debuggable release APK**.
+- **Theme selector: Light / Dark (original) / AMOLED** on Windows and Android, remembered in settings; Android adds **Dynamic** (Material You wallpaper colors on Android 12+).
+- Android UI reimagined with Material 3: floating bottom navigation with Download, Playlists, History and Settings; focused home screen with only links, summary and download action; tonal cards and Material typography/roles.
+- Android Settings rebuilt as a grouped Material list with bottom-sheet pickers for format, quality, subtitle language and theme; engine section holds silent auto-update on launch (default on) and manual yt-dlp update; persistent activity history.
+- Windows: Fluent-inspired keyboard focus and visible focus rings on buttons, segmented selectors
+  and toggles; improved contrast for secondary text.
+- Android: Material 3 `SegmentedButton`, `FilterChip`, 48 dp touch targets, live-region status,
+  center max-width layout for tablets/foldables and light/dark system bar icons.
+- Android playlist support, share-again into the running app and SRT pairing per downloaded video.
+- Toast after **Update yt-dlp** on Android (and Windows dialog) saying whether a new version was installed or it was already up to date; Android also auto-updates yt-dlp silently on launch by default.
+
+### Changed
+- Version 2.0.0 across desktop, Android and documentation.
+- Light theme uses an accessible darker orange for text/focus; brand orange remains for fills.
+- Android layout replaces custom stretched pills with Material `FilterChip`, fixing the oversized
+  **Lista** button on small screens.
+
+### Fixed
+- Android **Lista** button no longer stretches across the screen inside the scroll container.
+- Reduced clutter and improved touch accessibility on Android.
+- Android version code bumped to 2 for the new release line.
+
 ## [1.4.0] · 2026-12-28
 
 ### Added

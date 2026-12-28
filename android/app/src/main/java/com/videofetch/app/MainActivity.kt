@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,6 +92,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -219,17 +221,27 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                     TopAppBar(
                         title = {
                             if (tab == HomeTab.DOWNLOAD) {
-                                Column {
-                                    Text(
-                                        text = "VideoFetch",
-                                        style = typography.titleLarge,
-                                        fontWeight = FontWeight.SemiBold,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Image(
+                                        painter = painterResource(R.drawable.ic_videofetch_mark),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(40.dp),
                                     )
-                                    Text(
-                                        text = stringResource(R.string.tagline),
-                                        style = typography.bodySmall,
-                                        color = colors.onSurfaceVariant,
-                                    )
+                                    Column {
+                                        Text(
+                                            text = "VideoFetch",
+                                            style = typography.titleLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.tagline),
+                                            style = typography.bodySmall,
+                                            color = colors.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             } else {
                                 Text(
@@ -906,10 +918,10 @@ private fun SettingsTab(
                         }
                     },
                     leadingContent = {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
+                        Image(
+                            painter = painterResource(R.drawable.ic_videofetch_mark),
                             contentDescription = null,
-                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(28.dp),
                         )
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),

@@ -3,7 +3,7 @@
     <string name="app_name">VideoFetch</string>
     <string name="tagline">Tus vídeos, en tu dispositivo</string>
     <string name="links_title">Enlaces</string>
-    <string name="links_hint">Un enlace por línea · Los repetidos se descargan una vez</string>
+    <string name="links_hint">Un enlace por línea. Los repetidos se descargan una sola vez.</string>
     <string name="paste">Pegar</string>
     <string name="clear">Limpiar</string>
     <string name="format_title">Formato</string>
@@ -16,7 +16,7 @@
     <string name="download">Descargar</string>
     <string name="cancel">Cancelar</string>
     <string name="update_ytdlp">Actualizar yt-dlp</string>
-    <string name="ready_status">Todo listo · Añade tus enlaces para empezar</string>
+    <string name="ready_status">Todo listo. Añade tus enlaces para empezar.</string>
     <string name="no_links">Pega al menos el enlace de un vídeo.</string>
     <string name="invalid_links">Alguna línea no es un enlace válido. Revísala e inténtalo de nuevo.</string>
     <string name="downloading">Descargando %1$d de %2$d…</string>
@@ -32,9 +32,9 @@
     <string name="saved_in">Guardado en %1$s</string>
     <string name="version_label">v2.0.0 · Android</string>
     <string name="subtitles_title">Subtítulos</string>
-    <string name="subtitles_note">SRT de la web en español o inglés · Whisper IA más adelante</string>
+    <string name="subtitles_note">SRT de la web en español o inglés. Whisper IA más adelante.</string>
     <string name="no_subtitles">La web no ofrece subtítulos.</string>
-    <string name="editor_ready_note">MP4 H.264 + AAC si existe · 720p/1080p/Máxima · Vídeos verticales</string>
+    <string name="editor_ready_note">MP4 H.264 + AAC si existe, 720p/1080p/Máxima, vídeos verticales</string>
     <string name="privacy_note">Sin cuentas · Sin anuncios · Sin telemetría</string>
     <string name="downloading_notification">Descargando en segundo plano</string>
     <string name="playlist_toggle">Lista completa</string>
@@ -80,4 +80,5 @@
     <string name="cookies_imported">Cookies importadas.</string>
     <string name="cookies_removed">Cookies eliminadas.</string>
     <string name="cookies_failed">No se pudieron importar las cookies: %1$s</string>
+    <string name="links_placeholder">https://www.youtube.com/watch?v=…\nhttps://www.tiktok.com/@usuario/video/…</string>
 </resources>

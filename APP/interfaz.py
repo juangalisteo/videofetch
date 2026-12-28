@@ -1115,21 +1115,19 @@ class Progress(tk.Canvas):
 
 
 def make_logo(parent, kind="download"):
+    """VideoFetch mark: orange squircle with the rounded download arrow and tray."""
     size = px(38)
     c = tk.Canvas(parent, width=size, height=size, bg=parent["bg"], highlightthickness=0, bd=0)
-    rounded_rect(c, 0, 0, size, size, px(10), fill=ACCENT, outline=ACCENT)
-    mid, w = size / 2, max(2, px(2.8))
-    if kind == "reduce":
-        # Two arrows pointing inwards: "smaller".
-        shape = (px(6), px(6), px(4))
-        c.create_line(size * 0.78, size * 0.22, size * 0.55, size * 0.45, fill=ON_ACCENT, width=w,
-                      arrow="last", arrowshape=shape, capstyle="round")
-        c.create_line(size * 0.22, size * 0.78, size * 0.45, size * 0.55, fill=ON_ACCENT, width=w,
-                      arrow="last", arrowshape=shape, capstyle="round")
-        return c
-    c.create_line(mid, size * 0.24, mid, size * 0.62, fill=ON_ACCENT, width=w,
-                  arrow="last", arrowshape=(px(7), px(7), px(5)), capstyle="round")
-    c.create_line(size * 0.30, size * 0.76, size * 0.70, size * 0.76, fill=ON_ACCENT, width=w, capstyle="round")
+    rounded_rect(c, 0, 0, size, size, px(9), fill=ACCENT, outline=ACCENT)
+    w = max(2, px(3))
+    # Shaft and play-shaped arrowhead
+    c.create_line(size * .5, size * .25, size * .5, size * .50, fill=ON_ACCENT, width=w,
+                  capstyle="round")
+    pts = (size * .31, size * .45, size * .69, size * .45, size * .5, size * .69)
+    c.create_polygon(pts, fill=ON_ACCENT, outline=ON_ACCENT, width=w, joinstyle="round")
+    # Tray
+    c.create_line(size * .29, size * .78, size * .71, size * .78, fill=ON_ACCENT, width=max(2, px(3.3)),
+                  capstyle="round")
     return c
 
 

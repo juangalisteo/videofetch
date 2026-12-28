@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="VideoFetch">
+  <defs>
+    <linearGradient id="vfLogoGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF7A3D"/>
+      <stop offset="1" stop-color="#E84A12"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="240" fill="url(#vfLogoGrad)"/>
+  <rect x="18" y="18" width="988" height="988" rx="222" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="6"/>
+  <rect x="468" y="270" width="88" height="270" rx="44" fill="#0B0B0C"/>
+  <path d="M350 488 L512 694 L674 488 Z" fill="#0B0B0C" stroke="#0B0B0C" stroke-width="44" stroke-linejoin="round"/>
+  <rect x="322" y="760" width="380" height="58" rx="29" fill="#0B0B0C"/>
+</svg>

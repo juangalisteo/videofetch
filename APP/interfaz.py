@@ -15,6 +15,7 @@ import re
 import shutil
 import sys
 import threading
+import time
 import tkinter as tk
 import tkinter.font as tkfont
 import urllib.request
@@ -3204,15 +3205,21 @@ class App(ReduceScreen):
             def error(self, message):
                 app.events.put(("log", message))
 
+        last_progress_at = [0.0]
+
         def hook(data):
             if app.cancel.is_set():
                 raise yt_dlp.utils.DownloadError(t("stopped_by_user"))
             total = data.get("total_bytes") or data.get("total_bytes_estimate")
             if data["status"] == "downloading":
-                if total:
-                    app.events.put(("progress", min(100, data.get("downloaded_bytes", 0) / total * 100)))
-                app.events.put(("stats", (data.get("speed"), data.get("eta"))))
+                now = time.monotonic()
+                if now - last_progress_at[0] >= 0.1:
+                    last_progress_at[0] = now
+                    if total:
+                        app.events.put(("progress", min(100, data.get("downloaded_bytes", 0) / total * 100)))
+                    app.events.put(("stats", (data.get("speed"), data.get("eta"))))
             elif data["status"] == "finished":
+                last_progress_at[0] = 0.0
                 app.events.put(("stats", (None, None)))
                 app.events.put(("status", t("to_mp3") if audio else t("merging")))
 

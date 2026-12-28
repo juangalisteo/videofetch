@@ -209,6 +209,28 @@ def is_social(url):
     return any(host == domain or host.endswith("." + domain) for domain in SOCIAL_DOMAINS)
 
 
+YOUTUBE_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
+YOUTUBE_DOWNLOAD_CLIENTS = ("default", "ios_producer")
+YOUTUBE_FALLBACK_CLIENTS = ("web_embedded", "ios_producer", "tv", "mweb")
+
+
+def is_youtube(url):
+    try:
+        host = (urlparse(url).hostname or "").lower().removeprefix("www.").removeprefix("m.")
+    except ValueError:
+        return False
+    return any(host == domain or host.endswith("." + domain) for domain in YOUTUBE_HOSTS)
+
+
+def is_retryable_youtube_error(message):
+    text = str(message).lower()
+    return any(part in text for part in (
+        "http error 429", "too many requests", "rate limit", "rate-limit",
+        "sign in to confirm", "not a bot", "use --cookies", "cookies-from-browser",
+        "cookies for the authentication", "cookie",
+    ))
+
+
 _WINDOWS_RESERVED = {
     "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$",
     *(f"COM{i}" for i in range(1, 10)),
@@ -335,7 +357,7 @@ SUB_CODES = {"es": ["es", "es-.*", "spa.*"], "en": ["en", "en-.*", "eng.*"]}
 
 
 def make_options(output, quality, audio=False, names=None, incognito=False, custom_name=None,
-                 playlist=False):
+                 playlist=False, youtube_clients=None):
     names = names or NameBook()
 
     def assign_name(info, *, incomplete=False):
@@ -388,6 +410,8 @@ def make_options(output, quality, audio=False, names=None, incognito=False, cust
             {"key": "FFmpegMetadata", "add_metadata": True},
             {"key": "EmbedThumbnail", "already_have_thumbnail": False},
         ]
+    if youtube_clients:
+        options["extractor_args"] = {"youtube": {"player_client": list(youtube_clients)}}
     ffmpeg = tool_path("ffmpeg")
     if ffmpeg:
         options["ffmpeg_location"] = str(Path(ffmpeg).parent)
@@ -1205,27 +1229,38 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
 
     notify = notify or (lambda kind, text="": None)
     names = NameBook()
+    youtube = is_youtube(url)
     attempts = ["normal"]
     if is_social(url):
         attempts.append("incognito")
     if browser in BROWSERS:
         attempts.append("cookies")
+    if youtube:
+        attempts.append("youtube_fallback")
     unsupported = False
+    last_error = ""
     for mode in attempts:
         if cancelled():
             return False
+        if mode == "youtube_fallback" and last_error and not is_retryable_youtube_error(last_error):
+            continue
         if mode == "incognito":
             notify("incognito", t("retry_incognito"))
             if not impersonation_available():
                 notify("log", t("tip_update"))
+        if mode == "youtube_fallback":
+            notify("incognito", t("retry_youtube_clients"))
         if mode == "cookies":
             if unsupported:
                 break
             notify("incognito", t("retry_cookies", browser=BROWSERS[browser]))
         if mode != "normal":
             remove_leftovers(output, names)
+        youtube_clients = None
+        if youtube:
+            youtube_clients = YOUTUBE_FALLBACK_CLIENTS if mode == "youtube_fallback" else YOUTUBE_DOWNLOAD_CLIENTS
         options = make_options(output, quality, audio, names, mode == "incognito", custom_name,
-                               playlist=playlist)
+                               playlist=playlist, youtube_clients=youtube_clients)
         if mode == "cookies":
             options["cookiesfrombrowser"] = (browser,)
         options.update(extra or {})
@@ -1252,11 +1287,14 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
                                            fetch=lambda page=page, media=media, options=options, logger=logger:
                                            fetch_site_subtitles(page or url, media, subtitles, options, logger),
                                            model_name=subtitle_model)
+                    if mode == "youtube_fallback":
+                        notify("log", t("youtube_fallback_used"))
                     return True
         except Exception as exc:
             if cancelled():
                 return False
             message = str(exc)
+            last_error = message
             if "Unsupported URL" in message:
                 unsupported = True
             if "DRM" in message:

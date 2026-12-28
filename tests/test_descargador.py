@@ -129,6 +129,19 @@ class TestFileNames(TempDirMixin, unittest.TestCase):
         self.assertFalse(d.is_social("https://www.youtube.com/watch?v=1"))
         self.assertFalse(d.is_social("https://notx.com/video"))
 
+    def test_is_youtube(self):
+        self.assertTrue(d.is_youtube("https://www.youtube.com/watch?v=abc"))
+        self.assertTrue(d.is_youtube("https://youtu.be/abc"))
+        self.assertTrue(d.is_youtube("https://music.youtube.com/watch?v=abc"))
+        self.assertTrue(d.is_youtube("https://m.youtube.com/watch?v=abc"))
+        self.assertFalse(d.is_youtube("https://youtube.com.example/watch?v=abc"))
+        self.assertFalse(d.is_youtube("https://www.tiktok.com/@a/video/1"))
+
+    def test_retryable_youtube_errors(self):
+        self.assertTrue(d.is_retryable_youtube_error("ERROR: [youtube] x: Sign in to confirm you're not a bot"))
+        self.assertTrue(d.is_retryable_youtube_error("ERROR: HTTP Error 429: Too Many Requests"))
+        self.assertFalse(d.is_retryable_youtube_error("ERROR: Video unavailable"))
+
     def test_size_text_and_duration_text(self):
         idiomas.set_language("es")
         self.assertEqual(d.size_text(1024 ** 3), "1,00 GB")
@@ -312,6 +325,15 @@ class TestOptions(unittest.TestCase):
         output = self.make_dir()
         self.assertTrue(d.make_options(output, "720")["noplaylist"])
         self.assertFalse(d.make_options(output, "720", playlist=True)["noplaylist"])
+
+    def test_youtube_client_options(self):
+        output = self.make_dir()
+        default = d.make_options(output, "720", youtube_clients=d.YOUTUBE_DOWNLOAD_CLIENTS)
+        self.assertEqual(default["extractor_args"], {"youtube": {"player_client": ["default", "ios_producer"]}})
+        fallback = d.make_options(output, "720", youtube_clients=d.YOUTUBE_FALLBACK_CLIENTS)
+        self.assertEqual(fallback["extractor_args"],
+                         {"youtube": {"player_client": ["web_embedded", "ios_producer", "tv", "mweb"]}})
+        self.assertNotIn("extractor_args", d.make_options(output, "720"))
 
     def test_recorder_keeps_path_and_url(self):
         output = self.make_dir()

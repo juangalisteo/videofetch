@@ -182,6 +182,10 @@ TEXTS = {
                    "por un navegador real.",
                    "Tip: run 02_ACTUALIZAR.cmd once so incognito mode can act like a real browser."),
     "retry_cookies": ("Reintentando con tu sesión de {browser}…", "Retrying with your {browser} session…"),
+    "retry_youtube_clients": ("Reintentando con clientes alternativos de YouTube…",
+                              "Retrying with alternate YouTube clients…"),
+    "youtube_fallback_used": ("YouTube limitó la conexión; usando clientes alternativos, puede bajar la calidad.",
+                              "YouTube limited the connection; using alternate clients, quality may drop."),
     "drm": ("Esta web protege sus vídeos (DRM) · Busca el mismo vídeo en YouTube o redes sociales",
             "This site protects its videos (DRM) · Look for the same video on YouTube or social media"),
     "chrome_locked": ("{browser} no deja leer sus cookies mientras está abierto o las protege. "

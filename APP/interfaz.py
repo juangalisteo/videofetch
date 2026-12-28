@@ -167,6 +167,7 @@ def setup_fonts(root):
     F["small"] = tkfont.Font(root, family=ui, size=9)
     F["brand"] = strong(12)
     F["big"] = strong(14)
+    F["page"] = strong(19)
     F["button"] = strong(10)
     F["chip"] = strong(9)
     F["tiny"] = tkfont.Font(root, family=ui, size=8)
@@ -254,10 +255,10 @@ class Button(tk.Canvas):
             bg, fg = k["bg"], k["fg"]
         bg = bg or self.parent_bg
         outline = k["border"] if k["border"] and self.state != "disabled" and not self.hover else bg
-        rounded_rect(self, 1, 1, w - 1, self.h - 1, px(9), fill=bg, outline=outline)
+        rounded_rect(self, 1, 1, w - 1, self.h - 1, px(4), fill=bg, outline=outline)
         if self.focused and self.state == "normal":
-            rounded_rect(self, 2, 2, w - 3, self.h - 3, px(8), fill="", outline=ACCENT_TEXT,
-                         width=max(1, px(1.5)))
+            rounded_rect(self, 1, 1, w - 1, self.h - 1, px(4), fill="", outline=ACCENT_TEXT,
+                         width=max(1, px(2)))
         self.create_text(w / 2, self.h / 2, text=self.text, fill=fg, font=F["button"])
 
     def configure(self, **kw):
@@ -277,10 +278,245 @@ class Button(tk.Canvas):
     config = configure
 
 
+class NavButton(tk.Canvas):
+    """Fluent 2 NavigationView item: icon, label, hover/selected/focus states."""
+
+    def __init__(self, parent, text, kind, command, width=196, selected=False):
+        self.parent_bg = parent["bg"]
+        super().__init__(parent, bg=self.parent_bg, highlightthickness=0, bd=0, cursor="hand2",
+                         takefocus=1)
+        self.text, self.kind, self.command = text, kind, command
+        self.w, self.h = px(width), px(40)
+        self.selected, self.hover, self.pressed, self.focused = selected, False, False, False
+        tk.Canvas.configure(self, width=self.w, height=self.h)
+        self.bind("<Enter>", lambda e: self._set(hover=True))
+        self.bind("<Leave>", lambda e: self._set(hover=False, pressed=False))
+        self.bind("<ButtonPress-1>", self._press)
+        self.bind("<ButtonRelease-1>", self._release)
+        self.bind("<FocusIn>", lambda e: self._set(focused=True))
+        self.bind("<FocusOut>", lambda e: self._set(focused=False))
+        self.bind("<Return>", self._activate)
+        self.bind("<space>", self._activate)
+        self._draw()
+
+    def _set(self, **values):
+        for key, value in values.items():
+            setattr(self, key, value)
+        self._draw()
+
+    def _press(self, event):
+        try:
+            self.focus_set()
+        except tk.TclError:
+            pass
+        self._set(pressed=True)
+
+    def _activate(self, event=None):
+        if self.command:
+            self.command()
+        return "break"
+
+    def _release(self, event):
+        fire = self.pressed and self.hover
+        self._set(pressed=False)
+        if fire and self.command:
+            self.command()
+
+    def set_selected(self, value):
+        if self.selected != value:
+            self.selected = value
+            self._draw()
+
+    def _draw_icon(self, cx, cy, color):
+        w = max(1.5, px(1.8))
+        if self.kind == "download":
+            self.create_line(cx, cy - px(7), cx, cy + px(3), fill=color, width=w, arrow="last",
+                             arrowshape=(px(5), px(5), px(3)), capstyle="round")
+            self.create_line(cx - px(6), cy + px(6), cx + px(6), cy + px(6), fill=color, width=w,
+                             capstyle="round")
+        elif self.kind == "reduce":
+            self.create_line(cx - px(7), cy - px(7), cx - px(2), cy - px(2), fill=color, width=w,
+                             arrow="last", arrowshape=(px(4), px(4), px(2)))
+            self.create_line(cx + px(7), cy + px(7), cx + px(2), cy + px(2), fill=color, width=w,
+                             arrow="last", arrowshape=(px(4), px(4), px(2)))
+            self.create_rectangle(cx - px(5), cy + px(3), cx + px(5), cy + px(8), outline=color, width=w)
+        elif self.kind == "history":
+            self.create_oval(cx - px(7), cy - px(7), cx + px(7), cy + px(7), outline=color, width=w)
+            self.create_line(cx, cy - px(4), cx, cy, cx + px(4), cy + px(2), fill=color, width=w,
+                             capstyle="round")
+        elif self.kind == "tools":
+            self.create_line(cx - px(6), cy + px(6), cx + px(1), cy - px(1), fill=color, width=px(3),
+                             capstyle="round")
+            self.create_oval(cx, cy - px(7), cx + px(7), cy, outline=color, width=w)
+        else:  # settings: Fluent gear
+            self.create_oval(cx - px(4), cy - px(4), cx + px(4), cy + px(4), outline=color, width=w)
+            self.create_oval(cx - px(1.3), cy - px(1.3), cx + px(1.3), cy + px(1.3), fill=color, outline="")
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (.72, .72), (-.72, .72), (.72, -.72), (-.72, -.72)):
+                self.create_line(cx + dx * px(5), cy + dy * px(5), cx + dx * px(8), cy + dy * px(8),
+                                 fill=color, width=w, capstyle="round")
+
+    def _draw(self):
+        self.delete("all")
+        if self.pressed:
+            fill = PRESS_BG
+        elif self.selected:
+            fill = RAISED
+        elif self.hover:
+            fill = FIELD
+        else:
+            fill = self.parent_bg
+        rounded_rect(self, 0, 2, self.w - 1, self.h - 3, px(5), fill=fill, outline=fill)
+        if self.selected:
+            rounded_rect(self, px(2), self.h * .28, px(5), self.h * .72, px(2),
+                         fill=ACCENT_TEXT, outline=ACCENT_TEXT)
+        color = ACCENT_TEXT if self.selected else (TEXT if self.hover else MUTED)
+        self._draw_icon(px(22), self.h / 2, color)
+        self.create_text(px(42), self.h / 2, text=self.text, anchor="w",
+                         fill=TEXT if self.selected else MUTED, font=F["button"])
+        if self.focused:
+            rounded_rect(self, 1, 2, self.w - 2, self.h - 3, px(5), fill="", outline=ACCENT_TEXT,
+                         width=max(1, px(2)))
+
+
+class SettingsRow(tk.Canvas):
+    """Fluent 2 settings picker row: title, current value and chevron; click/Enter opens a dialog."""
+
+    def __init__(self, parent, title, value_var, command, enabled=True):
+        super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0,
+                         cursor="hand2" if enabled else "arrow", takefocus=1 if enabled else 0)
+        self.title, self.value_var, self.command = title, value_var, command
+        self.enabled, self.hover, self.focused = enabled, False, False
+        self.w = px(300)
+        tk.Canvas.configure(self, height=px(58))
+        self.bind("<Configure>", self._on_configure)
+        self.bind("<Enter>", lambda e: self._hover(True))
+        self.bind("<Leave>", lambda e: self._hover(False))
+        self.bind("<Button-1>", self._click)
+        self.bind("<FocusIn>", lambda e: self._set_focus(True))
+        self.bind("<FocusOut>", lambda e: self._set_focus(False))
+        self.bind("<Return>", self._activate)
+        self.bind("<space>", self._activate)
+        self._draw()
+
+    def _on_configure(self, event):
+        if event.width > 1 and event.width != self.w:
+            self.w = event.width
+            self._draw()
+
+    def _set_focus(self, value):
+        self.focused = value
+        self._draw()
+
+    def _hover(self, value):
+        if value != self.hover:
+            self.hover = value
+            self._draw()
+
+    def _click(self, event):
+        if not self.enabled:
+            return
+        try:
+            self.focus_set()
+        except tk.TclError:
+            pass
+        if self.command:
+            self.command()
+
+    def _activate(self, event=None):
+        if self.enabled and self.command:
+            self.command()
+        return "break"
+
+    def set_enabled(self, value):
+        self.enabled = bool(value)
+        tk.Canvas.configure(self, cursor="hand2" if self.enabled else "arrow", takefocus=1 if self.enabled else 0)
+        self._draw()
+
+    def _draw(self):
+        self.delete("all")
+        w, h = self.w, px(58)
+        bg = RAISED if (self.enabled and self.hover) else SURFACE
+        rounded_rect(self, 0, 1, w - 1, h - 2, px(5), fill=bg, outline=bg)
+        if self.focused and self.enabled:
+            rounded_rect(self, 0, 1, w - 1, h - 2, px(5), fill="", outline=ACCENT_TEXT, width=max(1, px(2)))
+        title_color = TEXT if self.enabled else FAINT
+        value_color = MUTED if self.enabled else FAINT
+        value = self.value_var.get()
+        self.create_text(px(4), px(19) if value else h / 2, text=self.title, anchor="w",
+                         fill=title_color, font=F["body"])
+        if value:
+            self.create_text(px(4), px(40), text=value, anchor="w", fill=value_color, font=F["small"])
+        cx, cy = w - px(14), h / 2
+        chevron = MUTED if self.enabled else FAINT
+        self.create_line(cx - px(3), cy - px(5), cx + px(3), cy, cx - px(3), cy + px(5),
+                         fill=chevron, width=max(1, px(1.6)), capstyle="round", joinstyle="round")
+
+
+class ChoiceDialog(tk.Toplevel):
+    """Fluent 2 ContentDialog-like choice list used by the settings page."""
+
+    def __init__(self, parent, title, options, selected, on_select):
+        super().__init__(parent)
+        self.options, self.on_select = options, on_select
+        self.title(title)
+        self.configure(bg=SURFACE)
+        self.resizable(False, False)
+        try:
+            self.transient(parent)
+            self.grab_set()
+        except tk.TclError:
+            pass
+        body = tk.Frame(self, bg=SURFACE)
+        body.pack(fill="both", expand=True, padx=px(22), pady=px(18))
+        label(body, title, "big", TEXT).pack(anchor="w", pady=(0, px(10)))
+        self.choice_widgets = []
+        for index, text in enumerate(options):
+            row = tk.Canvas(body, width=px(330), height=px(44), bg=SURFACE,
+                            highlightthickness=0, bd=0, cursor="hand2", takefocus=1)
+            row.pack(fill="x", pady=px(2))
+            self._draw_option(row, text, index == selected, False)
+            row.bind("<Enter>", lambda e, w=row, t=text, i=index: self._draw_option(w, t, i == selected, True))
+            row.bind("<Leave>", lambda e, w=row, t=text, i=index: self._draw_option(w, t, i == selected, False))
+            row.bind("<Button-1>", lambda e, i=index: self._choose(i))
+            row.bind("<Return>", lambda e, i=index: self._choose(i))
+            row.bind("<space>", lambda e, i=index: self._choose(i))
+            self.choice_widgets.append((row, text, index == selected))
+        btn_row = tk.Frame(body, bg=SURFACE)
+        btn_row.pack(fill="x", pady=(px(12), 0))
+        Button(btn_row, t("close"), self.destroy, kind="secondary", height=32, padx=14).pack(side="right")
+        self.bind("<Escape>", lambda e: self.destroy())
+        self.update_idletasks()
+        w, h = self.winfo_reqwidth(), self.winfo_reqheight()
+        x = parent.winfo_rootx() + max(0, (parent.winfo_width() - w) // 2)
+        y = parent.winfo_rooty() + max(0, (parent.winfo_height() - h) // 2)
+        self.geometry(f"{w}x{h}+{x}+{y}")
+        try:
+            self.focus_force()
+        except tk.TclError:
+            pass
+
+    def _draw_option(self, row, text, selected, hover):
+        row.delete("all")
+        w, h = px(330), px(44)
+        bg = RAISED if hover else SURFACE
+        rounded_rect(row, 0, 1, w - 1, h - 2, px(4), fill=bg, outline=bg)
+        cx, cy = px(16), h / 2
+        row.create_oval(cx - px(7), cy - px(7), cx + px(7), cy + px(7),
+                        outline=ACCENT_TEXT if selected else BORDER_STRONG, width=max(1, px(1.7)))
+        if selected:
+            row.create_oval(cx - px(3.5), cy - px(3.5), cx + px(3.5), cy + px(3.5),
+                            fill=ACCENT_TEXT, outline=ACCENT_TEXT)
+        row.create_text(px(36), cy, text=text, anchor="w", fill=TEXT, font=F["body"])
+
+    def _choose(self, index):
+        self.destroy()
+        self.on_select(index)
+
+
 class Panel(tk.Canvas):
     """Container with a rounded background and thin border. Children go in .inner."""
 
-    def __init__(self, parent, bg=None, border=None, radius=16, pad=24):
+    def __init__(self, parent, bg=None, border=None, radius=8, pad=20):
         bg = bg or SURFACE
         border = border or BORDER
         super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0, width=1, height=1)
@@ -322,9 +558,9 @@ class Chip(tk.Canvas):
     def set_text(self, text, fg=None):
         self.fg = fg or self.fg
         self.delete("all")
-        w, h = self.font.measure(text) + px(22), px(26)
+        w, h = self.font.measure(text) + px(16), px(24)
         tk.Canvas.configure(self, width=w, height=h)
-        rounded_rect(self, 1, 1, w - 1, h - 1, h / 2, fill=self.fill, outline=self.border)
+        rounded_rect(self, 1, 1, w - 1, h - 1, px(4), fill=self.fill, outline=self.border)
         self.create_text(w / 2, h / 2, text=text, fill=self.fg, font=self.font)
 
 
@@ -337,8 +573,8 @@ class Segmented(tk.Canvas):
         self.options, self.index, self.command = options, index, command
         self.state, self.hovered, self.focused = "normal", None, False
         self.font = F["tiny"] if compact else F["button"]
-        self.inset, self.h = (px(2), px(22)) if compact else (px(4), px(40))
-        self.radius = px(8) if compact else px(11)
+        self.inset, self.h = (px(2), px(26)) if compact else (px(3), px(36))
+        self.radius = px(6) if compact else px(6)
         # Every option gets the same width, so the spacing between them is even.
         widest = max(self.font.measure(o) for o in options) + (px(20) if compact else px(34))
         widths = [widest] * len(options)
@@ -405,7 +641,7 @@ class Segmented(tk.Canvas):
         left = self.inset
         for i, (text, width) in enumerate(zip(self.options, self.widths, strict=True)):
             if i == self.index:
-                rounded_rect(self, left, self.inset, left + width, self.h - self.inset, self.radius - px(3),
+                rounded_rect(self, left, self.inset, left + width, self.h - self.inset, px(4),
                              fill=RAISED if off else ACCENT, outline=RAISED if off else ACCENT)
                 color = FAINT if off else ON_ACCENT
             else:
@@ -432,12 +668,10 @@ class Segmented(tk.Canvas):
 
 
 class Toggle(tk.Canvas):
-    """Small on/off button: translucent red when off, green when on."""
+    """Fluent 2 switch: optional label on the left and an animated-style pill switch."""
 
-    OFF = dict(fill=TOGGLE_OFF_FILL, outline=TOGGLE_OFF_OUTLINE,
-               text=TOGGLE_OFF_TEXT, hover=TOGGLE_OFF_HOVER)
-    ON = dict(fill=TOGGLE_ON_FILL, outline=TOGGLE_ON_OUTLINE,
-              text=TOGGLE_ON_TEXT, hover=TOGGLE_ON_HOVER)
+    OFF = dict(fill=FIELD, outline=BORDER_STRONG, text=TEXT, hover=ACCENT_TEXT)
+    ON = dict(fill=ACCENT, outline=ACCENT, text=TEXT, hover=ACCENT_HOVER)
 
     def __init__(self, parent, text, value=False, command=None):
         super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0, cursor="hand2",
@@ -445,7 +679,11 @@ class Toggle(tk.Canvas):
         self.text, self.value, self.command = text, value, command
         self.state, self.hover, self.focused = "normal", False, False
         self.font = F["chip"]
-        self.w, self.h = self.font.measure(text) + px(26), px(28)  # smaller than the 720p / 1080p buttons
+        self.sw = px(36)
+        self.sh = px(18)
+        self.gap = px(10) if text else 0
+        self.w = self.font.measure(text) + self.gap + self.sw + px(4)
+        self.h = px(30)
         tk.Canvas.configure(self, width=self.w, height=self.h)
         self.bind("<Enter>", lambda e: self._set_hover(True))
         self.bind("<Leave>", lambda e: self._set_hover(False))
@@ -482,17 +720,35 @@ class Toggle(tk.Canvas):
 
     def _draw(self):
         self.delete("all")
-        if self.state == "disabled":
-            fill, outline, color = FIELD, BORDER, FAINT
+        disabled = self.state == "disabled"
+        if disabled:
+            track_fill, track_outline, text_color = FIELD, BORDER, FAINT
+            knob = FAINT
+        elif self.value:
+            track_fill, track_outline = ACCENT, ACCENT
+            text_color, knob = TEXT, ON_ACCENT
         else:
-            look = self.ON if self.value else self.OFF
-            fill, outline = look["fill"], look["outline"]
-            color = look["hover"] if self.hover else look["text"]
-        rounded_rect(self, 1, 1, self.w - 1, self.h - 1, px(8), fill=fill, outline=outline)
+            track_fill, track_outline = FIELD, BORDER_STRONG
+            text_color, knob = (ACCENT_TEXT if self.hover else MUTED), MUTED
+        if self.text:
+            self.create_text(px(2), self.h / 2, text=self.text, anchor="w", fill=text_color, font=self.font)
+        x2 = self.w - px(2)
+        x1 = x2 - self.sw
+        y1 = (self.h - self.sh) / 2
+        y2 = y1 + self.sh
+        rounded_rect(self, x1, y1, x2, y2, self.sh / 2, fill=track_fill, outline=track_outline,
+                     width=max(1, px(1)))
+        diameter = self.sh - px(4)
+        cy = self.h / 2
+        if self.value:
+            cx = x2 - px(2) - diameter / 2
+        else:
+            cx = x1 + px(2) + diameter / 2
+        self.create_oval(cx - diameter / 2, cy - diameter / 2, cx + diameter / 2, cy + diameter / 2,
+                         fill=knob, outline="")
         if self.focused and self.state == "normal":
-            rounded_rect(self, 2, 2, self.w - 3, self.h - 3, px(7), fill="", outline=ACCENT_TEXT,
-                         width=max(1, px(1.5)))
-        self.create_text(self.w / 2, self.h / 2, text=self.text, fill=color, font=self.font)
+            rounded_rect(self, x1 - px(2), y1 - px(2), x2 + px(2), y2 + px(2), self.sh / 2 + px(2),
+                         fill="", outline=ACCENT_TEXT, width=max(1, px(2)))
 
     def configure(self, **kw):
         if "state" in kw:
@@ -646,7 +902,7 @@ class NameField(tk.Frame):
     def __init__(self, parent, variable, on_return):
         super().__init__(parent, bg=parent["bg"])
         self.variable = variable
-        self.panel = Panel(self, bg=FIELD, border=BORDER, radius=10, pad=3)
+        self.panel = Panel(self, bg=FIELD, border=BORDER, radius=4, pad=3)
         self.panel.pack(fill="x")
         row = tk.Frame(self.panel.inner, bg=FIELD)
         row.pack(fill="x")
@@ -832,7 +1088,7 @@ class Progress(tk.Canvas):
     """Thin progress bar."""
 
     def __init__(self, parent):
-        super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0, height=px(4), width=1)
+        super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0, height=px(3), width=1)
         self.value, self.color = 0, ACCENT_TEXT
         self.bind("<Configure>", lambda e: self._draw())
 
@@ -843,8 +1099,8 @@ class Progress(tk.Canvas):
 
     def _draw(self):
         self.delete("all")
-        w, h = self.winfo_width(), px(4)
-        rounded_rect(self, 0, 0, w, h, h / 2, fill=FIELD, outline=FIELD)
+        w, h = self.winfo_width(), px(3)
+        rounded_rect(self, 0, 0, w, h, h / 2, fill=RAISED, outline=RAISED)
         filled = w * self.value / 100
         if filled >= h:
             rounded_rect(self, 0, 0, filled, h, h / 2, fill=self.color, outline=self.color)
@@ -1090,23 +1346,21 @@ class ReduceScreen:
 
     # ── Switching screens ──
     def open_reduce(self):
-        if self.running or self.updating:
+        if self.running or self.updating or self.reducing:
             return
         if self.r_area is None:
             self.build_reduce_ui()
             self.r_set_empty()
-        self.area.pack_forget()
+        self.show_page("reduce")
         self.r_area.pack(fill="both", expand=True)
         self.relayout_reduce()
 
     def close_reduce(self):
         if self.reducing:
             return
-        self.r_area.pack_forget()
-        self.area.pack(fill="both", expand=True)
-        # Back to the height the download screen needs (the reduce screen may have made it taller).
-        usable = self.root.winfo_screenheight() - px(90)
-        self.root.geometry(f"{self.root.winfo_width()}x{min(usable, self.required_height())}")
+        if getattr(self, "r_area", None) is not None:
+            self.r_area.pack_forget()
+        self.show_page("download")
         self.area._resize()
 
     def forget_reduce(self):
@@ -1117,23 +1371,13 @@ class ReduceScreen:
 
     # ── Drawing ──
     def build_reduce_ui(self):
-        self.r_area = ScrollArea(self.root)
+        self.r_area = ScrollArea(self.pages)
         frame = tk.Frame(self.r_area.content, bg=BG)
-        frame.pack(fill="both", expand=True, padx=px(36), pady=(px(28), px(30)))
+        frame.pack(fill="both", expand=True, padx=px(28), pady=(px(20), px(28)))
 
-        header = tk.Frame(frame, bg=BG)
-        header.pack(fill="x")
-        make_logo(header, "reduce").pack(side="left")
-        brand = tk.Frame(header, bg=BG)
-        brand.pack(side="left", padx=(px(12), 0))
-        label(brand, "VideoFetch", "brand").pack(anchor="w")
-        label(brand, t("reduce_title"), "small", MUTED).pack(anchor="w")
-        Chip(header, f"v{APP_VERSION}", fg=MUTED, font=F["mono"]).pack(side="right")
+        label(frame, t("reduce_lead"), "body", MUTED).pack(anchor="w", pady=(0, px(16)))
 
-        label(frame, t("reduce_title"), "title").pack(anchor="w", pady=(px(34), px(6)))
-        label(frame, t("reduce_lead"), "lead", MUTED).pack(anchor="w", pady=(0, px(28)))
-
-        card = Panel(frame)
+        card = Panel(frame, bg=SURFACE, border=BORDER, radius=8, pad=20)
         card.pack(fill="x")
         body = card.inner
         eyebrow(body, "01", t("reduce_video")).pack(anchor="w", pady=(0, px(12)))
@@ -1656,56 +1900,127 @@ class App(ReduceScreen):
         self.root.after(100, self.poll)
 
     def build_ui(self):
-        """Draws the whole window in the chosen language (repeated on language change)."""
+        """Builds the Fluent 2 shell: NavigationView sidebar, page header and pages."""
         root = self.root
-        self.card = None  # while drawing, do not recalculate heights of the previous window
-        self.area = ScrollArea(root)
-        self.area.pack(fill="both", expand=True)
-        frame = tk.Frame(self.area.content, bg=BG)
-        frame.pack(fill="both", expand=True, padx=px(36), pady=(px(28), px(30)))
+        self.card = None
+        self.shell = tk.Frame(root, bg=BG)
+        self.shell.pack(fill="both", expand=True)
 
-        # Header
-        header = tk.Frame(frame, bg=BG)
-        header.pack(fill="x")
-        make_logo(header).pack(side="left")
-        brand = tk.Frame(header, bg=BG)
-        brand.pack(side="left", padx=(px(12), 0))
-        label(brand, "VideoFetch", "brand").pack(anchor="w")
-        label(brand, t("subtitle"), "small", MUTED).pack(anchor="w")
-        Chip(header, f"v{APP_VERSION}", fg=MUTED, font=F["mono"]).pack(side="right")
-        # Language: ES / EN, left of the version
-        self.language = Segmented(header, ["ES", "EN"], index=LANGUAGES.index(get_language()),
-                                  command=self.on_language, compact=True)
-        self.language.pack(side="right", padx=(0, px(10)))
-        # Maintenance: update yt-dlp and check for new releases (left of the language selector).
-        self.check_button = Button(header, t("check_updates"), self.check_updates, kind="ghost",
-                                   height=32, padx=10)
-        self.check_button.pack(side="right", padx=(0, px(6)))
-        self.update_button = Button(header, t("update_ytdlp"), self.update_tool, kind="ghost",
-                                    height=32, padx=10)
-        self.update_button.pack(side="right", padx=(0, px(4)))
+        side = tk.Frame(self.shell, bg=SURFACE, width=px(216))
+        side.pack(side="left", fill="y")
+        side.pack_propagate(False)
+        tk.Frame(self.shell, bg=BORDER, width=1).pack(side="left", fill="y")
+        main = tk.Frame(self.shell, bg=BG)
+        main.pack(side="left", fill="both", expand=True)
 
-        # Intro
-        label(frame, t("title"), "title").pack(anchor="w", pady=(px(34), px(6)))
-        label(frame, t("lead"), "lead", MUTED).pack(anchor="w", pady=(0, px(28)))
+        # Brand block
+        brand = tk.Frame(side, bg=SURFACE)
+        brand.pack(fill="x", padx=px(16), pady=(px(18), px(18)))
+        make_logo(brand).pack(side="left")
+        brand_text = tk.Frame(brand, bg=SURFACE)
+        brand_text.pack(side="left", padx=(px(10), 0))
+        label(brand_text, "VideoFetch", "brand", TEXT).pack(anchor="w")
+        label(brand_text, f"v{APP_VERSION}", "tiny", MUTED).pack(anchor="w")
 
-        # Main card
-        card = Panel(frame)
-        card.pack(fill="x")  # the card keeps its size; the links box does not stretch
+        # NavigationView items
+        self.nav_buttons = {}
+        nav_defs = (
+            ("download", "download", "download"),
+            ("reduce", "reduce_title", "reduce"),
+            ("history", "history", "history"),
+            ("settings", "settings", "settings"),
+        )
+        for key, text_key, icon_kind in nav_defs:
+            btn = NavButton(side, t(text_key), icon_kind, lambda k=key: self.on_nav(k), width=196)
+            btn.pack(fill="x", padx=px(10), pady=px(2))
+            self.nav_buttons[key] = btn
+
+        footer = tk.Frame(side, bg=SURFACE)
+        footer.pack(side="bottom", fill="x", padx=px(18), pady=px(16))
+        label(footer, t("privacy_sidebar"), "tiny", FAINT).pack(anchor="w")
+
+        # Page header (Fluent 2 title + caption)
+        topbar = tk.Frame(main, bg=BG)
+        topbar.pack(fill="x", padx=px(28), pady=(px(18), 0))
+        self.page_title = tk.StringVar(value="")
+        self.page_subtitle = tk.StringVar(value="")
+        label(topbar, textvariable=self.page_title, font="page", fg=TEXT).pack(anchor="w")
+        label(topbar, textvariable=self.page_subtitle, font="small", fg=MUTED).pack(anchor="w", pady=(px(2), 0))
+        tk.Frame(main, bg=BORDER, height=1).pack(fill="x", padx=px(28), pady=(px(12), 0))
+
+        self.pages = tk.Frame(main, bg=BG)
+        self.pages.pack(fill="both", expand=True)
+        self.area = ScrollArea(self.pages)
+        self.settings_area = ScrollArea(self.pages)
+        self.history_area = ScrollArea(self.pages)
+        self.build_download_page()
+        self.build_settings_page()
+        self.build_history_page()
+        self.update_quality_hint()
+        self.update_tools_state()
+        self.show_page("download")
+
+    def on_nav(self, key):
+        if key == "reduce":
+            self.open_reduce()
+            return
+        if (self.running or self.updating or self.reducing) and key != getattr(self, "active_page", None):
+            return
+        if key == "history":
+            self.refresh_history()
+        self.show_page(key)
+
+    def show_page(self, key):
+        if key not in ("download", "reduce", "history", "settings"):
+            key = "download"
+        if getattr(self, "r_area", None) is not None and self.r_area.winfo_exists():
+            if self.r_area.winfo_manager():
+                if self.reducing and key != "reduce":
+                    return
+                self.r_area.pack_forget()
+        for name in ("area", "settings_area", "history_area"):
+            area = getattr(self, name, None)
+            if area is not None and area.winfo_exists() and area.winfo_manager():
+                area.pack_forget()
+        areas = {"download": self.area, "settings": self.settings_area, "history": self.history_area}
+        title_keys = {
+            "download": ("download", "subtitle"),
+            "settings": ("settings", "settings_subtitle"),
+            "history": ("history", "history_subtitle"),
+            "reduce": ("reduce_title", "reduce_lead"),
+        }
+        area = areas.get(key)
+        if area is not None:
+            area.pack(fill="both", expand=True)
+        title, subtitle = title_keys.get(key, title_keys["download"])
+        self.page_title.set(t(title))
+        self.page_subtitle.set(t(subtitle))
+        self.active_page = key
+        for nav_key, btn in getattr(self, "nav_buttons", {}).items():
+            if btn.winfo_exists():
+                btn.set_selected(nav_key == key)
+
+    def build_download_page(self):
+        area = self.area
+        frame = tk.Frame(area.content, bg=BG)
+        frame.pack(fill="both", expand=True, padx=px(28), pady=(px(20), px(28)))
+
+        # Card 1 · Links
+        card = Panel(frame, bg=SURFACE, border=BORDER, radius=8, pad=20)
+        card.pack(fill="x")
         body = card.inner
-
         heading = tk.Frame(body, bg=SURFACE)
         heading.pack(fill="x")
-        eyebrow(heading, "01", t("links")).pack(side="left")
-        self.counter = Chip(heading, t("videos", n=0), fg=MUTED)
-        self.counter.pack(side="right")
+        label(heading, t("links"), "big", TEXT).pack(side="left")
         self.load_file_button = Button(heading, t("load_file"), self.load_links_file,
-                                       kind="ghost", height=30, padx=10)
-        self.load_file_button.pack(side="right", padx=(0, px(6)))
-        label(body, t("links_hint"), "body", MUTED).pack(anchor="w", pady=(px(2), px(14)))
+                                       kind="ghost", height=32, padx=12)
+        self.load_file_button.pack(side="right")
+        self.counter = Chip(heading, t("videos", n=0), fg=MUTED)
+        self.counter.pack(side="right", padx=(0, px(8)))
+        label(body, t("links_hint"), "small", MUTED).pack(anchor="w", pady=(px(4), px(12)))
 
-        self.field = Panel(body, bg=FIELD, border=BORDER, radius=12, pad=6)
-        self.field.pack(fill="x")  # fixed height (5 lines); more lines scroll inside
+        self.field = Panel(body, bg=FIELD, border=BORDER, radius=6, pad=4)
+        self.field.pack(fill="x")
         self.urls = tk.Text(self.field.inner, height=5, wrap="word", font=F["input"], undo=True,
                             bg=FIELD, fg=TEXT, insertbackground=ACCENT, insertwidth=px(2),
                             selectbackground=ACCENT_SOFT, selectforeground=TEXT, relief="flat", bd=0,
@@ -1727,76 +2042,34 @@ class App(ReduceScreen):
         self.urls.bind("<FocusOut>", lambda e: self.field.set_border(BORDER))
         self.urls.bind("<Control-Return>", self.shortcut)
         self.urls.bind("<Control-a>", self.select_all_links)
-        self.urls.bind("<<Paste>>", self.paste_typed)  # Ctrl+V also keeps only the links
-        root.bind("<Control-Return>", self.shortcut)
-        root.bind("<Control-o>", self.shortcut_load_file)
+        self.urls.bind("<<Paste>>", self.paste_typed)
+        self.root.bind("<Control-Return>", self.shortcut)
+        self.root.bind("<Control-o>", self.shortcut_load_file)
 
-
-        def divider():
-            tk.Frame(body, bg=BORDER, height=1).pack(fill="x", pady=px(20))
-
-        def option_row(number, title, hint_var):
-            row = tk.Frame(body, bg=SURFACE)
-            row.pack(fill="x")
-            text = tk.Frame(row, bg=SURFACE)
-            text.pack(side="left", fill="x", expand=True)
-            eyebrow(text, number, title).pack(anchor="w")
-            label(text, textvariable=hint_var, font="body", fg=MUTED).pack(anchor="w", pady=(px(4), 0))
-            return row
-
-        divider()
-        saved_format = load_settings().get("format")
-        format_index = FORMAT_KEYS.index(saved_format) if saved_format in FORMAT_KEYS else 0
-        self.format_hint = tk.StringVar(value=format_hints()[format_index])
-        row = option_row("02", t("format"), self.format_hint)
-        self.media = Segmented(row, [t("format_mp4"), t("format_mp3")], index=format_index,
-                               command=self.on_format, min_width=250)
-        self.media.pack(side="right")
-
-        divider()
-        # The last quality chosen is remembered (first time: Best).
-        saved_quality = load_settings().get("quality")
-        quality_index = QUALITY_KEYS.index(saved_quality) if saved_quality in QUALITY_KEYS else 2
-        self.quality_hint = tk.StringVar(value=quality_hints()[quality_index])
-        row = option_row("03", t("quality"), self.quality_hint)
-        self.quality = Segmented(row, ["720p", "1080p", t("quality_max")], index=quality_index,
-                                 command=self.on_quality, min_width=250)
-        self.quality.pack(side="right")
-        # SRT: also save subtitles (from the site, or created with AI) in the chosen language.
-        self.srt = Toggle(row, "SRT", value=bool(load_settings().get("subtitles")), command=self.on_srt)
-        self.srt.pack(side="right", padx=(0, px(10)))
-        saved_model = saved_whisper_model(load_settings().get("whisper_model"))
-        self.whisper_model = Segmented(row, [t(key) for key in WHISPER_LABEL_KEYS],
-                                       index=WHISPER_KEYS.index(saved_model),
-                                       command=self.on_whisper_model, compact=True)
-        self.whisper_model.pack(side="right", padx=(0, px(6)))
-        self.whisper_model.configure(state="normal" if self.srt.value else "disabled")
-        saved_subtitle = load_settings().get("subtitle_lang")
-        subtitle_index = SUBTITLE_KEYS.index(subtitle_language(saved_subtitle, get_language()))
-        self.subtitle_lang = Segmented(row, ["ES", "EN"], index=subtitle_index,
-                                       command=self.on_subtitle_lang, compact=True)
-        self.subtitle_lang.pack(side="right", padx=(0, px(6)))
-        self.subtitle_lang.configure(state="normal" if self.srt.value else "disabled")
-        self.playlists = Toggle(row, t("playlists"), value=bool(load_settings().get("playlists")),
-                                command=self.on_playlists)
-        self.playlists.pack(side="right", padx=(0, px(6)))
-        self.on_format(format_index, save=False)
-
-        divider()
-        eyebrow(body, "04", t("file_name")).pack(anchor="w", pady=(0, px(10)))
-        # One box per link (with 0 or 1 link, just one). Empty = automatic name.
-        self.names_holder = tk.Frame(body, bg=SURFACE)
+        # Card 2 · File names
+        names_card = Panel(frame, bg=SURFACE, border=BORDER, radius=8, pad=18)
+        names_card.pack(fill="x", pady=(px(12), 0))
+        names_body = names_card.inner
+        label(names_body, t("file_name"), "brand", TEXT).pack(anchor="w", pady=(0, px(10)))
+        self.names_holder = tk.Frame(names_body, bg=SURFACE)
         self.names_holder.pack(fill="x")
         self.name_fields = []
         self.shown_links = None
         self.build_names([])
 
-        divider()
-        row = tk.Frame(body, bg=SURFACE)
-        row.pack(fill="x")
-        text = tk.Frame(row, bg=SURFACE)
-        text.pack(side="left", fill="x", expand=True)
-        eyebrow(text, "05", t("destination")).pack(anchor="w")
+        # Card 3 · Destination
+        dest_card = Panel(frame, bg=SURFACE, border=BORDER, radius=8, pad=18)
+        dest_card.pack(fill="x", pady=(px(12), 0))
+        dest_body = dest_card.inner
+        dest_head = tk.Frame(dest_body, bg=SURFACE)
+        dest_head.pack(fill="x")
+        label(dest_head, t("destination"), "brand", TEXT).pack(side="left")
+        self.open_toggle = Toggle(dest_head, t("open_when_done"),
+                                  value=bool(load_settings().get("open_when_done")),
+                                  command=self.on_open_when_done)
+        self.open_toggle.pack(side="right")
+        dest_row = tk.Frame(dest_body, bg=SURFACE)
+        dest_row.pack(fill="x", pady=(px(10), 0))
         saved_destination = load_settings().get("destination")
         self.destination = DOWNLOADS
         if isinstance(saved_destination, str) and saved_destination.strip():
@@ -1804,39 +2077,18 @@ class App(ReduceScreen):
             if saved_path.is_absolute():
                 self.destination = saved_path
         self.destination_var = tk.StringVar(value=self.destination_text())
-        label(text, font="mono", fg=TEXT, textvariable=self.destination_var).pack(anchor="w", pady=(px(5), 0))
-        Button(row, t("open_folder"), self.open_folder, height=36, padx=16).pack(side="right")
-        self.choose_folder_button = Button(row, t("choose_folder"), self.choose_folder, height=36, padx=16)
+        label(dest_row, textvariable=self.destination_var, font="mono", fg=TEXT).pack(side="left", fill="x", expand=True)
+        Button(dest_row, t("open_folder"), self.open_folder, height=32, padx=12).pack(side="right")
+        self.choose_folder_button = Button(dest_row, t("choose_folder"), self.choose_folder, height=32, padx=12)
         self.choose_folder_button.pack(side="right", padx=(0, px(6)))
-        self.open_toggle = Toggle(row, t("open_when_done"),
-                                  value=bool(load_settings().get("open_when_done")),
-                                  command=self.on_open_when_done)
-        self.open_toggle.pack(side="right", padx=(0, px(6)))
 
-        # Cookies: small line at the bottom of the card
-        tk.Frame(body, bg=BORDER, height=1).pack(fill="x", pady=(px(20), px(12)))
-        saved = load_settings().get("browser")
-        browser_index = BROWSER_KEYS.index(saved) if saved in BROWSER_KEYS else 0
-        self.browser_hint = tk.StringVar(value=browser_hints()[browser_index])
-        row = tk.Frame(body, bg=SURFACE)
-        row.pack(fill="x")
-        label(row, textvariable=self.browser_hint, font="tiny", fg=FAINT).pack(side="left")
-        self.browser = Segmented(row, ["Firefox", "Chrome"], index=browser_index,
-                                 command=self.on_browser, compact=True)
-        self.browser.pack(side="right")
-        # Theme: light, original dark or true-black AMOLED.
-        row = tk.Frame(body, bg=SURFACE)
-        row.pack(fill="x", pady=(px(10), 0))
-        label(row, t("theme"), "tiny", FAINT).pack(side="left")
-        theme_index = THEME_KEYS.index(saved_theme(load_settings().get("theme")))
-        self.theme = Segmented(row, [t("theme_light"), t("theme_dark"), t("theme_amoled")],
-                               index=theme_index, command=self.on_theme, compact=True)
-        self.theme.pack(side="right")
-
-        # Status and progress
-        status_row = tk.Frame(frame, bg=BG)
-        status_row.pack(fill="x", pady=(px(26), px(10)))
-        self.dot = tk.Canvas(status_row, width=px(8), height=px(8), bg=BG, highlightthickness=0, bd=0)
+        # Card 4 · Status and primary action
+        status_card = Panel(frame, bg=SURFACE, border=BORDER, radius=8, pad=18)
+        status_card.pack(fill="x", pady=(px(12), 0))
+        status_body = status_card.inner
+        status_row = tk.Frame(status_body, bg=SURFACE)
+        status_row.pack(fill="x")
+        self.dot = tk.Canvas(status_row, width=px(8), height=px(8), bg=SURFACE, highlightthickness=0, bd=0)
         self.dot.create_oval(0, 0, px(8), px(8), fill=FAINT, outline="", tags="dot")
         self.dot.pack(side="left", padx=(0, px(10)))
         self.status = tk.StringVar(value=t("ready"))
@@ -1846,28 +2098,26 @@ class App(ReduceScreen):
         label(status_row, textvariable=self.percent, font="mono", fg=MUTED).pack(side="right")
         self.stats = tk.StringVar(value="")
         label(status_row, textvariable=self.stats, font="mono", fg=MUTED).pack(side="right", padx=(0, px(10)))
-        self.progress = Progress(frame)
-        self.progress.pack(fill="x")
-
-        # Actions
-        actions = tk.Frame(frame, bg=BG)
-        actions.pack(fill="x", pady=(px(22), 0))
-        self.details_button = Button(actions, t("show_activity"), self.toggle_details, kind="ghost", height=40, padx=14)
+        self.progress = Progress(status_body)
+        self.progress.pack(fill="x", pady=(px(10), 0))
+        self.summary = tk.StringVar(value="")
+        label(status_body, textvariable=self.summary, font="small", fg=MUTED).pack(anchor="w", pady=(px(10), 0))
+        actions = tk.Frame(status_body, bg=SURFACE)
+        actions.pack(fill="x", pady=(px(14), 0))
+        self.details_button = Button(actions, t("show_activity"), self.toggle_details, kind="ghost",
+                                     height=36, padx=12)
         self.details_button.pack(side="left")
-        # Reduce size: opens the second screen (compress a video already on the computer).
-        self.reduce_button = Button(actions, t("reduce_button"), self.open_reduce, height=40, padx=16)
+        self.reduce_button = Button(actions, t("reduce_button"), self.open_reduce, kind="secondary",
+                                    height=36, padx=14)
         self.reduce_button.pack(side="left", padx=(px(6), 0))
-        self.history_button = Button(actions, t("history"), self.show_history, kind="ghost", height=40, padx=14)
-        self.history_button.pack(side="left", padx=(px(6), 0))
-        self.tools_button = Button(actions, t("tools"), self.show_tools, kind="ghost", height=40, padx=12)
-        self.tools_button.pack(side="left", padx=(px(6), 0))
-        self.start_button = Button(actions, t("download"), self.start, kind="primary", height=44, padx=26)
+        self.start_button = Button(actions, t("download"), self.start, kind="primary", height=40, padx=24)
         self.start_button.pack(side="right")
-        self.stop_button = Button(actions, t("stop"), self.stop, height=44, padx=20)
+        self.stop_button = Button(actions, t("stop"), self.stop, height=40, padx=18)
         self.stop_button.configure(state="disabled")
-        self.stop_button.pack(side="right", padx=px(10))
+        self.stop_button.pack(side="right", padx=(0, px(8)))
 
-        self.details = Panel(frame, bg=FIELD, radius=12, pad=12)
+        # Activity log (collapsible)
+        self.details = Panel(frame, bg=FIELD, border=BORDER, radius=6, pad=10)
         self.log = tk.Text(self.details.inner, height=7, wrap="word", state="disabled", font=F["mono"],
                            bg=FIELD, fg=MUTED, relief="flat", bd=0, highlightthickness=0,
                            selectbackground=ACCENT_SOFT, padx=px(4), pady=px(2))
@@ -1875,9 +2125,281 @@ class App(ReduceScreen):
         SlimScrollbar(self.details.inner, self.log)
         self.copy_icon = IconButton(self.details.inner, "copy", self.copy_log)
         self.copy_icon.place(relx=1.0, x=-px(18), y=px(2), anchor="ne")
-
         self.card, self.frame = card, frame
-        self.update_tools_state()
+
+    def build_settings_page(self):
+        area = self.settings_area
+        frame = tk.Frame(area.content, bg=BG)
+        frame.pack(fill="both", expand=True, padx=px(28), pady=(px(20), px(28)))
+
+        def section(title):
+            label(frame, title, "brand", MUTED).pack(anchor="w", pady=(px(12), px(6)))
+
+        def card():
+            panel = Panel(frame, bg=SURFACE, border=BORDER, radius=8, pad=14)
+            panel.pack(fill="x")
+            return panel.inner
+
+        def sep(parent):
+            tk.Frame(parent, bg=BORDER, height=1).pack(fill="x", pady=(0, px(0)))
+
+        def toggle_row(parent, title, hint, value, command):
+            line = tk.Frame(parent, bg=SURFACE)
+            line.pack(fill="x", pady=px(10))
+            text = tk.Frame(line, bg=SURFACE)
+            text.pack(side="left", fill="x", expand=True)
+            title_lbl = label(text, title, "body", TEXT)
+            title_lbl.pack(anchor="w")
+            hint_lbl = label(text, hint, "small", MUTED)
+            hint_lbl.pack(anchor="w", pady=(px(2), 0))
+            toggle = Toggle(line, "", value=value, command=command)
+            toggle.pack(side="right", padx=(px(16), px(4)))
+            for widget in (line, text, title_lbl, hint_lbl):
+                widget.configure(cursor="hand2")
+                widget.bind("<Button-1>", lambda e: toggle._activate())
+            return toggle
+
+        def action_row(parent, title, command, button_text, kind="secondary"):
+            line = tk.Frame(parent, bg=SURFACE)
+            line.pack(fill="x", pady=px(8))
+            label(line, title, "body", TEXT).pack(side="left", fill="x", expand=True)
+            button = Button(line, button_text, command, height=32, padx=12, kind=kind)
+            button.pack(side="right")
+            return button
+
+        fmt_options = [
+            t("format_mp4").replace("  ", " · "),
+            t("format_mp3").replace("  ", " · "),
+        ]
+        quality_options = ["720p", "1080p", t("quality_max")]
+        subtitle_lang_options = [t("lang_es"), t("lang_en")]
+        model_options = [t(key) for key in WHISPER_LABEL_KEYS]
+        theme_options = [t("theme_light"), t("theme_dark"), t("theme_amoled")]
+        language_options = [t("lang_es"), t("lang_en")]
+        browser_options = ["Firefox", "Chrome"]
+
+        saved_format = load_settings().get("format")
+        format_index = FORMAT_KEYS.index(saved_format) if saved_format in FORMAT_KEYS else 0
+        self.format_hint = tk.StringVar(value=format_hints()[format_index])
+        self.format_value_var = tk.StringVar(value=fmt_options[format_index])
+        saved_quality = load_settings().get("quality")
+        quality_index = QUALITY_KEYS.index(saved_quality) if saved_quality in QUALITY_KEYS else 2
+        self.quality_hint = tk.StringVar(value=quality_hints()[quality_index])
+        self.quality_value_var = tk.StringVar(value=quality_options[quality_index])
+        saved_subtitle = load_settings().get("subtitle_lang")
+        subtitle_index = SUBTITLE_KEYS.index(subtitle_language(saved_subtitle, get_language()))
+        self.subtitle_lang_value_var = tk.StringVar(value=subtitle_lang_options[subtitle_index])
+        saved_model = saved_whisper_model(load_settings().get("whisper_model"))
+        model_index = WHISPER_KEYS.index(saved_model)
+        self.whisper_value_var = tk.StringVar(value=model_options[model_index])
+        theme_index = THEME_KEYS.index(saved_theme(load_settings().get("theme")))
+        self.theme_value_var = tk.StringVar(value=theme_options[theme_index])
+        self.language_value_var = tk.StringVar(value=language_options[LANGUAGES.index(get_language())])
+        saved_browser = load_settings().get("browser")
+        browser_index = BROWSER_KEYS.index(saved_browser) if saved_browser in BROWSER_KEYS else 0
+        self.browser_hint = tk.StringVar(value=browser_hints()[browser_index])
+        self.browser_value_var = tk.StringVar(value=browser_hints()[browser_index])
+
+        # Hidden controls hold state and keep existing callbacks/tests working.
+        self.media = Segmented(frame, fmt_options, index=format_index, command=self.on_format, min_width=230)
+        self.quality = Segmented(frame, quality_options, index=quality_index, command=self.on_quality,
+                                 min_width=230)
+        self.subtitle_lang = Segmented(frame, ["ES", "EN"], index=subtitle_index,
+                                       command=self.on_subtitle_lang, compact=True)
+        self.whisper_model = Segmented(frame, model_options, index=model_index,
+                                       command=self.on_whisper_model, compact=True)
+        self.theme = Segmented(frame, theme_options, index=theme_index, command=self.on_theme,
+                               compact=True)
+        self.language = Segmented(frame, ["ES", "EN"], index=LANGUAGES.index(get_language()),
+                                  command=self.on_language, compact=True)
+        self.browser = Segmented(frame, ["Firefox", "Chrome"], index=browser_index,
+                                 command=self.on_browser, compact=True)
+
+        # Descarga
+        section(t("settings_download"))
+        body = card()
+        self.format_row = SettingsRow(body, t("format"), self.format_value_var, lambda: self.open_choice("format"))
+        self.format_row.pack(fill="x")
+        sep(body)
+        self.quality_row = SettingsRow(body, t("quality"), self.quality_value_var,
+                                       lambda: self.open_choice("quality"), enabled=format_index != 1)
+        self.quality_row.pack(fill="x")
+        sep(body)
+        self.srt = toggle_row(body, t("subtitles_title"), t("hint_srt"),
+                              bool(load_settings().get("subtitles")), self.on_srt)
+        sep(body)
+        self.subtitle_lang_row = SettingsRow(body, t("subtitle_lang_label"), self.subtitle_lang_value_var,
+                                             lambda: self.open_choice("subtitle_lang"), enabled=self.srt.value)
+        self.subtitle_lang_row.pack(fill="x")
+        sep(body)
+        self.whisper_row = SettingsRow(body, t("whisper_model_label"), self.whisper_value_var,
+                                       lambda: self.open_choice("whisper"), enabled=self.srt.value)
+        self.whisper_row.pack(fill="x")
+        sep(body)
+        self.playlists = toggle_row(body, t("playlists"), t("hint_playlist"),
+                                    bool(load_settings().get("playlists")), self.on_playlists)
+        self.whisper_model.configure(state="normal" if self.srt.value else "disabled")
+        self.subtitle_lang.configure(state="normal" if self.srt.value else "disabled")
+
+        # Apariencia
+        section(t("settings_appearance"))
+        body = card()
+        self.theme_row = SettingsRow(body, t("theme"), self.theme_value_var,
+                                     lambda: self.open_choice("theme"))
+        self.theme_row.pack(fill="x")
+        sep(body)
+        self.language_row = SettingsRow(body, t("language_label"), self.language_value_var,
+                                        lambda: self.open_choice("language"))
+        self.language_row.pack(fill="x")
+
+        # Sesión
+        section(t("settings_session"))
+        body = card()
+        self.browser_row = SettingsRow(body, t("cookies_title"), self.browser_value_var,
+                                       lambda: self.open_choice("browser"))
+        self.browser_row.pack(fill="x")
+
+        # Mantenimiento
+        section(t("settings_maintenance"))
+        body = card()
+        self.update_button = action_row(body, t("update_ytdlp"), self.update_tool, t("update_ytdlp"))
+        sep(body)
+        self.check_button = action_row(body, t("check_updates"), self.check_updates, t("check_updates"))
+        sep(body)
+        self.tools_button = action_row(body, t("tools"), self.show_tools, t("tools"), kind="ghost")
+        self.on_format(format_index, save=False)
+
+    def open_choice(self, kind):
+        if self.running or self.updating or self.reducing:
+            return
+        specs = {
+            "format": (t("format"), [t("format_mp4").replace("  ", " · "), t("format_mp3").replace("  ", " · ")], self.media.current()),
+            "quality": (t("quality"), ["720p", "1080p", t("quality_max")], self.quality.current()),
+            "subtitle_lang": (t("subtitle_lang_label"), [t("lang_es"), t("lang_en")], self.subtitle_lang.current()),
+            "whisper": (t("whisper_model_label"), [t(key) for key in WHISPER_LABEL_KEYS], self.whisper_model.current()),
+            "theme": (t("theme"), [t("theme_light"), t("theme_dark"), t("theme_amoled")], self.theme.current()),
+            "language": (t("language_label"), [t("lang_es"), t("lang_en")], self.language.current()),
+            "browser": (t("cookies_title"), ["Firefox", "Chrome"], self.browser.current()),
+        }
+        title, labels, selected = specs[kind]
+        ChoiceDialog(self.root, title, labels, selected,
+                     lambda index: self.apply_choice(kind, index))
+
+    def apply_choice(self, kind, index):
+        if self.running or self.updating or self.reducing:
+            return
+        if kind == "format":
+            self.media.index = index
+            self.media._draw()
+            self.on_format(index)
+        elif kind == "quality":
+            self.quality.index = index
+            self.quality._draw()
+            self.on_quality(index)
+        elif kind == "subtitle_lang":
+            self.subtitle_lang.index = index
+            self.subtitle_lang._draw()
+            self.on_subtitle_lang(index)
+        elif kind == "whisper":
+            self.whisper_model.index = index
+            self.whisper_model._draw()
+            self.on_whisper_model(index)
+        elif kind == "theme":
+            self.theme.index = index
+            self.theme._draw()
+            self.on_theme(index)
+        elif kind == "language":
+            self.language.index = index
+            self.language._draw()
+            self.on_language(index)
+        elif kind == "browser":
+            self.browser.index = index
+            self.browser._draw()
+            self.on_browser(index)
+
+    def build_history_page(self):
+        area = self.history_area
+        frame = tk.Frame(area.content, bg=BG)
+        frame.pack(fill="both", expand=True, padx=px(28), pady=(px(20), px(28)))
+        head = tk.Frame(frame, bg=BG)
+        head.pack(fill="x", pady=(0, px(12)))
+        Button(head, t("history_clear"), self.clear_history, height=32, padx=12).pack(side="right")
+        Button(head, t("history_refresh"), lambda: self.refresh_history(), height=32, padx=12,
+               kind="ghost").pack(side="right", padx=(0, px(6)))
+        self.history_list = tk.Frame(frame, bg=BG)
+        self.history_list.pack(fill="both", expand=True)
+        self.refresh_history()
+
+    def refresh_history(self):
+        if not hasattr(self, "history_list") or not self.history_list.winfo_exists():
+            return
+        for child in self.history_list.winfo_children():
+            child.destroy()
+        entries = core.load_history()
+        if not entries:
+            card = Panel(self.history_list, bg=SURFACE, border=BORDER, radius=8, pad=20)
+            card.pack(fill="x")
+            label(card.inner, t("history_empty"), "body", MUTED).pack(anchor="w")
+            return
+        for entry in entries:
+            card = Panel(self.history_list, bg=SURFACE, border=BORDER, radius=8, pad=12)
+            card.pack(fill="x", pady=(0, px(8)))
+            body = card.inner
+            row = tk.Frame(body, bg=SURFACE)
+            row.pack(fill="x")
+            text = tk.Frame(row, bg=SURFACE)
+            text.pack(side="left", fill="x", expand=True)
+            when = entry.get("time", "").replace("T", " ")[:16]
+            name = Path(entry.get("file", "")).name
+            label(text, name or "—", "body", TEXT).pack(anchor="w")
+            label(text, when, "small", MUTED).pack(anchor="w", pady=(px(2), 0))
+            actions = tk.Frame(row, bg=SURFACE)
+            actions.pack(side="right")
+            Button(actions, t("history_remove"), lambda e=entry: self.remove_history_entry(e),
+                   height=30, padx=10, kind="ghost").pack(side="right", padx=(px(4), 0))
+            Button(actions, t("history_use_link"), lambda e=entry: self.use_history_link(e),
+                   height=30, padx=10, kind="ghost").pack(side="right", padx=(px(4), 0))
+            Button(actions, t("open_file"), lambda e=entry: self.open_history_file(e),
+                   height=30, padx=10).pack(side="right", padx=(px(4), 0))
+            Button(actions, t("open_folder"), lambda e=entry: self.open_history_folder(e),
+                   height=30, padx=10).pack(side="right")
+
+    def remove_history_entry(self, entry):
+        core.remove_history(entry["file"])
+        self.refresh_history()
+
+    def clear_history(self):
+        if not messagebox.askyesno(t("history_title"), t("history_clear_confirm"), parent=self.root):
+            return
+        core.clear_history()
+        self.refresh_history()
+
+    def open_history_folder(self, entry):
+        folder = Path(entry.get("file", "")).parent
+        if folder.is_dir():
+            os.startfile(str(folder))
+        else:
+            messagebox.showinfo(t("history_title"), t("history_missing"), parent=self.root)
+
+    def open_history_file(self, entry):
+        media = Path(entry.get("file", ""))
+        if media.is_file():
+            os.startfile(str(media))
+        else:
+            messagebox.showinfo(t("history_title"), t("history_missing"), parent=self.root)
+
+    def use_history_link(self, entry):
+        if not entry.get("url"):
+            messagebox.showinfo(t("history_title"), t("history_no_link"), parent=self.root)
+            return
+        if self.running or self.reducing or self.updating or self.checking_updates:
+            return
+        self.urls.delete("1.0", "end")
+        self.urls.insert("1.0", entry["url"])
+        self.urls.edit_modified(True)
+        self.update_count()
+        self.show_page("download")
+        self.urls.focus_set()
 
     def required_height(self):
         """Real height the window needs (rounded cards are measured separately)."""
@@ -1901,21 +2423,23 @@ class App(ReduceScreen):
             needed = self.required_height()
             if needed <= usable:
                 break
-        width = max(px(880), self.area.content.winfo_reqwidth())
-        height = min(needed, usable)
+        width = max(px(1040), self.area.content.winfo_reqwidth() + px(260))
+        height = min(max(px(680), needed + px(120)), usable)
         x = max(0, (self.root.winfo_screenwidth() - width) // 2)
         y = max(0, (usable - height) // 2)
         saved = parse_geometry(load_settings().get("window_geometry"),
                                self.root.winfo_screenwidth(), self.root.winfo_screenheight(),
-                               px(780), px(420))
+                               px(900), px(600))
         if saved:
             width, height, x, y = saved
         self.root.geometry(f"{width}x{height}+{x}+{y}")
-        self.root.minsize(px(780), px(420))
+        self.root.minsize(px(900), px(600))
 
     # ── Interface helpers ──
     def on_browser(self, index):
         self.browser_hint.set(browser_hints()[index])
+        if hasattr(self, "browser_value_var"):
+            self.browser_value_var.set(browser_hints()[index])
         save_settings(browser=BROWSER_KEYS[index])
 
     def on_open_when_done(self, value):
@@ -1923,6 +2447,8 @@ class App(ReduceScreen):
 
     def on_quality(self, index):
         save_settings(quality=QUALITY_KEYS[index])
+        if hasattr(self, "quality_value_var"):
+            self.quality_value_var.set(["720p", "1080p", t("quality_max")][index])
         self.update_quality_hint()
 
     def on_srt(self, value):
@@ -1930,14 +2456,22 @@ class App(ReduceScreen):
         state = "normal" if value else "disabled"
         self.subtitle_lang.configure(state=state)
         self.whisper_model.configure(state=state)
+        for name in ("subtitle_lang_row", "whisper_row"):
+            row = getattr(self, name, None)
+            if row is not None and row.winfo_exists():
+                row.set_enabled(bool(value))
         self.update_quality_hint()
 
     def on_subtitle_lang(self, index):
         save_settings(subtitle_lang=SUBTITLE_KEYS[index])
+        if hasattr(self, "subtitle_lang_value_var"):
+            self.subtitle_lang_value_var.set([t("lang_es"), t("lang_en")][index])
         self.update_quality_hint()
 
     def on_whisper_model(self, index):
         save_settings(whisper_model=WHISPER_KEYS[index])
+        if hasattr(self, "whisper_value_var"):
+            self.whisper_value_var.set(t(WHISPER_LABEL_KEYS[index]))
         self.update_quality_hint()
 
     def on_playlists(self, value):
@@ -1954,6 +2488,15 @@ class App(ReduceScreen):
         if self.playlists.value:
             text += " · " + t("hint_playlist")
         self.quality_hint.set(text)
+        if hasattr(self, "summary"):
+            parts = [t("format_mp3") if self.audio() else t("format_mp4")]
+            if not self.audio():
+                parts.append(["720p", "1080p", t("quality_max")][self.quality.current()])
+            if self.srt.value:
+                parts.append("SRT " + SUBTITLE_KEYS[self.subtitle_lang.current()].upper())
+            if self.playlists.value:
+                parts.append(t("playlists"))
+            self.summary.set(" · ".join(parts))
 
     def _capture_view(self):
         return dict(
@@ -1963,14 +2506,18 @@ class App(ReduceScreen):
             quality=self.quality.current(),
             details=bool(self.details.winfo_manager()),
             log=self.log.get("1.0", "end-1c"),
+            page=getattr(self, "active_page", "download"),
         )
 
     def _rebuild_view(self, keep):
-        self.area.destroy()
         self.forget_reduce()
+        if hasattr(self, "shell") and self.shell.winfo_exists():
+            self.shell.destroy()
         self.build_ui()
         self.root.configure(bg=BG)
         dark_title_bar(self.root)
+        page = keep.get("page", "download")
+        self.show_page(page if page in ("download", "settings", "history") else "download")
         self.urls.configure(height=keep["lines"])
         if keep["links"]:
             self.urls.insert("1.0", keep["links"])
@@ -1988,8 +2535,10 @@ class App(ReduceScreen):
             self.log.insert("end", keep["log"])
             self.log.see("end")
             self.log.configure(state="disabled")
-        if keep["details"]:
+        if keep["details"] and not self.details.winfo_manager():
             self.toggle_details()
+        self.update_quality_hint()
+        self.update_tools_state()
         self.relayout()
 
     def on_language(self, index):
@@ -2019,6 +2568,12 @@ class App(ReduceScreen):
             save_settings(format=FORMAT_KEYS[index])
         self.format_hint.set(format_hints()[index])
         self.quality.configure(state="disabled" if self.audio() else "normal")
+        if hasattr(self, "format_value_var"):
+            self.format_value_var.set(
+                t("format_mp4").replace("  ", " · ") if index == 0 else t("format_mp3").replace("  ", " · ")
+            )
+        if hasattr(self, "quality_row") and self.quality_row.winfo_exists():
+            self.quality_row.set_enabled(not self.audio())
         self.update_quality_hint()
 
     def set_dot(self, color):
@@ -2563,6 +3118,7 @@ class App(ReduceScreen):
             self.open_folder()
 
     def show_tools(self):
+        self.show_page("download")
         if not self.details.winfo_manager():
             self.toggle_details()
         self.write_log("— " + t("tools"))
@@ -2570,104 +3126,8 @@ class App(ReduceScreen):
             self.write_log(line)
 
     def show_history(self):
-        entries = core.load_history()
-        win = tk.Toplevel(self.root)
-        win.title(t("history_title"))
-        win.configure(bg=BG)
-        win.geometry(f"{px(680)}x{px(440)}")
-        win.minsize(px(520), px(320))
-        try:
-            win.transient(self.root)
-        except tk.TclError:
-            pass
-        body = tk.Frame(win, bg=BG)
-        body.pack(fill="both", expand=True, padx=px(18), pady=px(16))
-        label(body, t("history_title"), "big", TEXT).pack(anchor="w", pady=(0, px(10)))
-        if not entries:
-            label(body, t("history_empty"), "body", MUTED).pack(anchor="w", pady=(0, px(14)))
-            Button(body, t("close"), win.destroy, height=38, padx=16).pack(side="right")
-            return
-        list_frame = tk.Frame(body, bg=FIELD)
-        list_frame.pack(fill="both", expand=True)
-        listbox = tk.Listbox(list_frame, bg=FIELD, fg=TEXT, selectbackground=ACCENT_SOFT,
-                             selectforeground=TEXT, font=F["mono"], relief="flat", bd=0,
-                             highlightthickness=0, activestyle="none", exportselection=False)
-        scroll = tk.Scrollbar(list_frame, orient="vertical", command=listbox.yview)
-        listbox.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right", fill="y")
-        listbox.pack(side="left", fill="both", expand=True, padx=px(8), pady=px(8))
-        for entry in entries:
-            when = entry["time"].replace("T", " ")[:16]
-            name = Path(entry["file"]).name
-            listbox.insert("end", f"{when} · {name}" if when else name)
-        listbox.bind("<Double-Button-1>", lambda event: open_selected())
-
-        def selected():
-            choice = listbox.curselection()
-            return entries[choice[0]] if choice else None
-
-        def open_selected():
-            entry = selected()
-            if not entry:
-                return
-            folder = Path(entry["file"]).parent
-            if folder.is_dir():
-                os.startfile(str(folder))
-            else:
-                messagebox.showinfo(t("history_title"), t("history_missing"), parent=win)
-
-        def open_selected_file():
-            entry = selected()
-            if not entry:
-                return
-            media = Path(entry["file"])
-            if media.is_file():
-                os.startfile(str(media))
-            else:
-                messagebox.showinfo(t("history_title"), t("history_missing"), parent=win)
-
-        def use_link():
-            entry = selected()
-            if not entry:
-                return
-            if not entry["url"]:
-                messagebox.showinfo(t("history_title"), t("history_no_link"), parent=win)
-                return
-            if self.running or self.reducing or self.updating or self.checking_updates:
-                return
-            self.urls.delete("1.0", "end")
-            self.urls.insert("1.0", entry["url"])
-            self.urls.edit_modified(True)
-            self.update_count()
-            self.urls.focus_set()
-            win.destroy()
-
-        def remove_selected():
-            entry = selected()
-            if not entry:
-                return
-            core.remove_history(entry["file"])
-            win.destroy()
-            self.show_history()
-
-        def clear_all():
-            if not messagebox.askyesno(t("history_title"), t("history_clear_confirm"), parent=win):
-                return
-            core.clear_history()
-            win.destroy()
-            self.show_history()
-
-        actions = tk.Frame(body, bg=BG)
-        actions.pack(fill="x", pady=(px(12), 0))
-        Button(actions, t("close"), win.destroy, height=38, padx=16).pack(side="right")
-        use_button = Button(actions, t("history_use_link"), use_link, height=38, padx=16)
-        use_button.pack(side="right", padx=(0, px(6)))
-        if self.running or self.reducing or self.updating:
-            use_button.configure(state="disabled")
-        Button(actions, t("open_folder"), open_selected, height=38, padx=12).pack(side="right", padx=(0, px(6)))
-        Button(actions, t("open_file"), open_selected_file, height=38, padx=12).pack(side="right", padx=(0, px(6)))
-        Button(actions, t("history_remove"), remove_selected, height=38, padx=12).pack(side="right", padx=(0, px(6)))
-        Button(actions, t("history_clear"), clear_all, height=38, padx=12).pack(side="right", padx=(0, px(6)))
+        self.refresh_history()
+        self.show_page("history")
 
     def close(self):
         if self.reducing:

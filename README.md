@@ -59,7 +59,7 @@
 | **Reduce size** | The *Reduce size* button compresses a video you already have, so it takes up less space and looks the same. Drag it in or choose it, pick **Compatible (H.264)** or **Maximum saving (H.265)**, the resolution (**Original**, **1080p** or **720p**) and see the estimated size before starting. It saves `name_reduced.mp4` next to it and **never deletes the original**. |
 | **A single audio track** | If the video has several audio tracks, only the main one is kept. |
 | **Language** | The window comes in **English** or **Spanish**: **ES / EN** buttons at the top, next to the version. On first launch it follows the Windows language, then remembers your choice. |
-| **Themes** | **Light**, **Dark** (the original) and **AMOLED** (true black). Pick it at the bottom of the card; it is remembered. |
+| **Themes** | **Light**, **Dark** (the original) and **AMOLED** (true black). Pick it in **Settings**; it is remembered. |
 | **Activity** | The *Show activity* button displays progress, speed, remaining time, the resolution obtained and any warnings. **Tools** writes the versions of yt-dlp, FFmpeg, ffprobe and Node. You can stop at any time. |
 | **Updates** | **Check for updates** and **Update yt-dlp** buttons in the header. The check is manual and only asks GitHub for the latest published version; no computer data is sent. |
 | **Destination folder** | `DOWNLOADS\` by default; use **Change folder** to pick another one, remembered for next time. The **Open when done** toggle opens the folder when it finishes. |
@@ -191,6 +191,8 @@ Code, status and build: [`android/README.md`](android/README.md).
 | **deep-translator** | Translation of the subtitles |
 
 ## Design
+
+Windows follows **Microsoft Fluent 2** guidelines inside Tkinter: left NavigationView sidebar, page headers with Segoe UI Variable, 8 px cards, Fluent switches, choice dialogs and visible keyboard focus rings. Android uses Material 3 with Outfit.
 
 Three themes: **Dark** (original graphite), **Light** and **AMOLED** (true black), with a single signal colour, orange `#FF5A1F` (accessible dark variant for light-theme text). AA contrast for text and visible focus rings.
 

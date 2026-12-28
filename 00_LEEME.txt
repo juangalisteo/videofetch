@@ -37,7 +37,7 @@ IDIOMA
 Arriba a la derecha, junto a la version, estan los botones ES / EN.
 Cambian toda la ventana a espanol o ingles al momento, sin perder lo escrito.
 La primera vez usa el idioma de Windows y despues recuerda tu eleccion.
-Al final de la tarjeta eliges el tema: Claro, Oscuro (el original) o AMOLED.
+En Ajustes eliges el tema: Claro, Oscuro (el original) o AMOLED.
 En la consola: APP\descargador.py --lang en
 
 ACCESO DIRECTO EN EL ESCRITORIO

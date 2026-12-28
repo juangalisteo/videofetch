@@ -59,7 +59,7 @@
 | **Reducir peso** | El botón *Reducir peso* comprime un vídeo que ya tienes para que ocupe menos y se vea igual. Lo arrastras o lo eliges, escoges **Compatible (H.264)** o **Máximo ahorro (H.265)**, la resolución (**Original**, **1080p** o **720p**) y ves el peso estimado antes de empezar. Guarda `nombre_reducido.mp4` a su lado y **nunca borra el original**. |
 | **Una sola pista de audio** | Si el vídeo trae varias pistas, se queda solo la principal. |
 | **Idioma** | Ventana en **español** o **inglés**: botones **ES / EN** arriba, junto a la versión. La primera vez usa el idioma de Windows y después recuerda tu elección. |
-| **Temas** | **Claro**, **Oscuro** (el original) y **AMOLED** (negro puro). Se elige al final de la tarjeta y se recuerda. |
+| **Temas** | **Claro**, **Oscuro** (el original) y **AMOLED** (negro puro). Se elige en **Ajustes** y se recuerda. |
 | **Actividad** | El botón *Ver actividad* muestra el progreso, la velocidad, el tiempo restante, la resolución conseguida y los avisos. **Herramientas** escribe las versiones de yt-dlp, FFmpeg, ffprobe y Node. Se puede detener en cualquier momento. |
 | **Actualizaciones** | Botones **Buscar actualizaciones** y **Actualizar yt-dlp** en la cabecera. La comprobación es manual y solo consulta la última versión publicada en GitHub; no envía datos del equipo. |
 | **Carpeta de destino** | Por defecto `DOWNLOADS\`; con **Cambiar carpeta** eliges otra y se recuerda para la próxima vez. El interruptor **Abrir al terminar** abre la carpeta al acabar. |
@@ -189,6 +189,8 @@ Código, estado y compilación: [`android/README.md`](android/README.md).
 | **deep-translator** | Traducción de los subtítulos |
 
 ## Diseño
+
+Windows sigue las directrices de **Microsoft Fluent 2** dentro de Tkinter: barra lateral NavigationView, cabeceras con Segoe UI Variable, tarjetas de 8 px, interruptores Fluent, diálogos de elección y anillo de foco visible. Android usa Material 3 con Outfit.
 
 Tres temas: **Oscuro** (grafito original), **Claro** y **AMOLED** (negro puro), con un solo color de señal, el naranja `#FF5A1F` (variante oscura accesible en textos del tema claro). Contraste AA en textos y foco visible.
 

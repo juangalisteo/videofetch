@@ -19,6 +19,9 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Android **Cookies import**: pick a Netscape `cookies.txt` file, enable/disable it and remove it from Settings; yt-dlp uses it for private or restricted videos.
 - Android bundles **Outfit** (modern geometric Google Font, Google Sans-like) for all Material typography and **Roboto Mono** for log text, working offline; license files in `android/licenses/`.
 - Android Settings rebuilt as a grouped Material list with bottom-sheet pickers for format, quality, subtitle language and theme; engine section holds silent auto-update on launch (default on) and manual yt-dlp update; persistent activity history.
+- Windows: **full Fluent 2 redesign in Tkinter** with a NavigationView sidebar (Download, Reduce size, History, Settings), page headers, 8 px cards, Segoe UI Variable typography, Fluent switches and focus rings.
+- Windows Settings rebuilt from scratch: grouped settings cards with clickable picker rows and Fluent choice dialogs for format, quality, subtitle language, AI model, theme, language and browser cookies; maintenance actions in their own card.
+- Windows: **History** is now a page inside the app; main Download page focuses on links, file names, destination and the primary action.
 - Windows: Fluent-inspired keyboard focus and visible focus rings on buttons, segmented selectors
   and toggles; improved contrast for secondary text.
 - Android: Material 3 `SegmentedButton`, `FilterChip`, 48 dp touch targets, live-region status,

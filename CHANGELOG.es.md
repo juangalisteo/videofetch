@@ -17,7 +17,7 @@ y versiones según [Semantic Versioning](https://semver.org/lang/es/).
 - **Selector de tema: Claro / Oscuro (el original) / AMOLED** en Windows y Android, guardado en ajustes; Android añade **Dinámico** (colores del fondo de pantalla de Material You en Android 12+).
 - Interfaz Android reimaginada con Material 3: navegación inferior flotante con Descargar, Listas, Historial y Ajustes; pantalla principal centrada en enlaces, resumen y botón de descarga; tarjetas tonales y tipografía/roles Material.
 - **Importar cookies en Android**: elige un archivo Netscape `cookies.txt`, actívalo o desactívalo y elimínalo desde Ajustes; yt-dlp lo usa para vídeos privados o con restricciones.
-- Android incluye **Roboto** y **Roboto Mono** (Google Fonts) para toda la tipografía Material y el registro, funcionando sin conexión; licencias en `android/licenses/`.
+- Android incluye **Outfit** (fuente geométrica moderna de Google Fonts, estilo Google Sans) para toda la tipografía Material y **Roboto Mono** para el registro, funcionando sin conexión; licencias en `android/licenses/`.
 - Ajustes Android rehecho como lista Material agrupada con selectores en hoja inferior para formato, calidad, idioma de subtítulos y tema; sección Motor con actualización automática silenciosa al abrir (activada por defecto) y actualización manual de yt-dlp; historial de actividad persistente.
 - Windows: foco de teclado al estilo Fluent y anillo de foco visible en botones, selectores y toggles;
   mejor contraste del texto secundario.

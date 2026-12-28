@@ -45,11 +45,8 @@ private const val COOKIES_FILE = "cookies.txt"
 private const val MAX_COOKIES_SIZE = 2L * 1024 * 1024
 private const val MAX_SHARED_TEXT = 50_000
 private const val YOUTUBE_DOWNLOAD_CLIENTS = "default,ios_producer"
-private const val YOUTUBE_RATE_LIMIT_FALLBACK_CLIENTS = "web_embedded,ios_producer"
-private val YOUTUBE_PLAYBACK_FALLBACK_CLIENTS = listOf(
-    YOUTUBE_RATE_LIMIT_FALLBACK_CLIENTS,
-    "tv,mweb",
-)
+private const val YOUTUBE_RATE_LIMIT_FALLBACK_CLIENTS = "web_embedded,ios_producer,tv,mweb"
+private val YOUTUBE_PLAYBACK_FALLBACK_CLIENTS = listOf(YOUTUBE_RATE_LIMIT_FALLBACK_CLIENTS)
 private data class StreamSelection(val urls: List<String>, val fallback: Boolean)
 
 @Immutable
@@ -569,7 +566,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         return "http error 429" in text || "too many requests" in text ||
             "rate limit" in text || "rate-limit" in text ||
             "sign in to confirm" in text || "not a bot" in text ||
-            "use --cookies" in text || "cookies-from-browser" in text
+            "use --cookies" in text || "cookies-from-browser" in text ||
+            "cookies for the authentication" in text || "cookie" in text
     }
 
     private fun resolveStreamUrls(result: SearchResult, quality: String): StreamSelection {
@@ -597,16 +595,27 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             }
             request.addOption("-f", previewFormat(quality))
             request.addOption("-g")
-            val response = YoutubeDL.getInstance().execute(request)
-            val urls = response.out.lines().map { it.trim() }.filter { it.startsWith("https://") }
-            if (response.exitCode == 0 && urls.isNotEmpty()) {
-                return StreamSelection(urls, fallback = index > 0)
+            var fullError = ""
+            var urls = emptyList<String>()
+            try {
+                val response = YoutubeDL.getInstance().execute(request)
+                urls = response.out.lines().map { it.trim() }.filter { it.startsWith("https://") }
+                if (response.exitCode == 0 && urls.isNotEmpty()) {
+                    return StreamSelection(urls, fallback = index > 0)
+                }
+                fullError = response.err.ifBlank { response.out }
+                    .ifBlank { "yt-dlp exit code ${response.exitCode}" }
+            } catch (e: YoutubeDL.CanceledException) {
+                throw e
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fullError = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
             }
-            val error = response.err.ifBlank { response.out }.takeLast(300)
-                .ifBlank { "yt-dlp exit code ${response.exitCode}" }
+            val error = fullError.takeLast(300)
             if (index == 0) {
                 firstError = error
-                if (!isRetryableYouTubeError(error)) break
+                if (!isRetryableYouTubeError(fullError)) break
             } else {
                 lastError = error
             }
@@ -923,7 +932,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             listOf<String?>(
                 YOUTUBE_DOWNLOAD_CLIENTS,
                 YOUTUBE_RATE_LIMIT_FALLBACK_CLIENTS,
-                "tv,mweb",
             )
         } else {
             listOf<String?>(null)
@@ -950,25 +958,38 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 val processId = UUID.randomUUID().toString()
                 currentProcessId = processId
                 lastProgressStateAt = 0L
-                val response = YoutubeDL.getInstance().execute(request, processId) { progress, _, _ ->
-                    val fraction = (progress / 100f).coerceIn(0f, 1f)
-                    val percent = (fraction * 100f).roundToInt().coerceIn(0, 100)
-                    val now = SystemClock.elapsedRealtime()
-                    if (fraction >= 1f || now - lastProgressStateAt >= 100L) {
-                        lastProgressStateAt = now
-                        _state.update { it.copy(progress = fraction) }
+                var fullError = ""
+                val response = try {
+                    YoutubeDL.getInstance().execute(request, processId) { progress, _, _ ->
+                        val fraction = (progress / 100f).coerceIn(0f, 1f)
+                        val percent = (fraction * 100f).roundToInt().coerceIn(0, 100)
+                        val now = SystemClock.elapsedRealtime()
+                        if (fraction >= 1f || now - lastProgressStateAt >= 100L) {
+                            lastProgressStateAt = now
+                            _state.update { it.copy(progress = fraction) }
+                        }
+                        if (percent != lastNotifiedProgress) {
+                            lastNotifiedProgress = percent
+                            DownloadService.update(app, percent)
+                        }
                     }
-                    if (percent != lastNotifiedProgress) {
-                        lastNotifiedProgress = percent
-                        DownloadService.update(app, percent)
-                    }
+                } catch (e: YoutubeDL.CanceledException) {
+                    throw e
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    fullError = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+                    null
                 }
-                if (response.exitCode != 0) {
-                    val detail = response.err.ifBlank { response.out }.takeLast(400)
-                        .ifBlank { "yt-dlp exit code ${response.exitCode}" }
+                if (response == null || response.exitCode != 0) {
+                    if (fullError.isBlank()) {
+                        fullError = response?.err?.ifBlank { response.out }
+                            ?: "yt-dlp exit code ${response?.exitCode}"
+                    }
+                    val detail = fullError.takeLast(400)
                     if (index == 0) {
                         firstError = detail
-                        if (!isRetryableYouTubeError(detail)) throw RuntimeException(detail)
+                        if (!isRetryableYouTubeError(fullError)) throw RuntimeException(detail)
                     } else {
                         lastError = detail
                     }

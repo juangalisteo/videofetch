@@ -1263,6 +1263,7 @@ def _frozen_wheel_update(package, log=None):
             print(text, end="", flush=True)
 
     try:
+        import hashlib
         with urllib.request.urlopen(f"https://pypi.org/pypi/{package}/json", timeout=20) as response:
             data = json.load(response)
         wheels = [item for item in data.get("urls", [])
@@ -1273,8 +1274,18 @@ def _frozen_wheel_update(package, log=None):
         emit(f"Downloading {wheel['filename']}...\n")
         with urllib.request.urlopen(wheel["url"], timeout=60) as response:
             payload = response.read()
+        expected = str((wheel.get("digests") or {}).get("sha256") or "").lower()
+        if expected and hashlib.sha256(payload).hexdigest().lower() != expected:
+            raise RuntimeError("Checksum mismatch")
         LIB.mkdir(parents=True, exist_ok=True)
+        lib_root = LIB.resolve()
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            for info in archive.infolist():
+                target = (LIB / info.filename).resolve()
+                if target != lib_root and lib_root not in target.parents:
+                    raise RuntimeError("Unsafe path in wheel")
+                if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                    raise RuntimeError("Symlink in wheel")
             roots = {name.split("/")[0] for name in archive.namelist()
                      if "/" in name and not name.startswith(".")}
             for root in roots:

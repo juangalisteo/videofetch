@@ -75,6 +75,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -1733,6 +1734,7 @@ private fun SettingsTab(
     onRemoveCookies: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
     val cookiePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportCookies(uri)
     }
@@ -1971,14 +1973,15 @@ private fun SettingsTab(
                     headlineContent = {
                         Text(
                             text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = colors.onSurface,
                         )
                     },
                     supportingContent = {
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = stringResource(R.string.privacy_note),
+                                text = stringResource(R.string.about_license),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant,
                             )
@@ -1993,7 +1996,75 @@ private fun SettingsTab(
                         Image(
                             painter = painterResource(R.drawable.ic_videofetch_mark),
                             contentDescription = null,
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(44.dp),
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.heightIn(min = 76.dp),
+                )
+                GroupDivider()
+                ListItem(
+                    headlineContent = {
+                        Text(
+                            text = stringResource(R.string.about_source),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurface,
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            text = stringResource(R.string.about_source_url),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    },
+                    leadingContent = {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                        )
+                    },
+                    trailingContent = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier
+                        .heightIn(min = 64.dp)
+                        .clickable {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/juangalisteo/videofetch"),
+                                )
+                            )
+                        },
+                )
+                GroupDivider()
+                ListItem(
+                    headlineContent = {
+                        Text(
+                            text = stringResource(R.string.about_authors),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurface,
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            text = stringResource(R.string.about_authors_names),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    },
+                    leadingContent = {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
                         )
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),

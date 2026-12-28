@@ -35,7 +35,6 @@
     <string name="subtitles_note">SRT from the site in Spanish or English. AI Whisper coming later.</string>
     <string name="no_subtitles">No subtitles found on the site.</string>
     <string name="editor_ready_note">MP4 H.264 + AAC when available, 720p/1080p/Best, vertical videos</string>
-    <string name="privacy_note">No accounts · No ads · No telemetry</string>
     <string name="downloading_notification">Downloading in background</string>
     <string name="playlist_toggle">Full playlist</string>
     <string name="playlist_hint">Download every video in a playlist</string>
@@ -112,4 +111,9 @@
     <string name="tiktok_web_waiting">Waiting for TikTok results… If nothing appears, solve the captcha above.</string>
     <string name="search_source_youtube">YouTube</string>
     <string name="search_source_tiktok">TikTok</string>
+    <string name="about_license">GPL-3.0-or-later · Open source</string>
+    <string name="about_source">Source code</string>
+    <string name="about_source_url">github.com/juangalisteo/videofetch</string>
+    <string name="about_authors">Authors</string>
+    <string name="about_authors_names">Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero</string>
 </resources>

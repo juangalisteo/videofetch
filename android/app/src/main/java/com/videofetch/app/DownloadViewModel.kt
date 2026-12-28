@@ -205,10 +205,19 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             try {
                 temp.delete()
                 app.contentResolver.openInputStream(uri)?.use { input ->
-                    temp.outputStream().use { output -> input.copyTo(output) }
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        var total = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            if (total > MAX_COOKIES_SIZE) error("file too large")
+                            output.write(buffer, 0, read)
+                        }
+                    }
                 } ?: error("empty file")
                 if (temp.length() == 0L) error("empty file")
-                if (temp.length() > MAX_COOKIES_SIZE) error("file too large")
                 if (!temp.readText().contains('\t')) error("not a Netscape cookies.txt")
                 val target = cookiesFile()
                 if (target.exists()) target.delete()
@@ -323,9 +332,10 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 val json = JSONObject(
                     connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 )
-                title = json.optString("title").trim().ifBlank { title }
-                channel = json.optString("author_name").trim()
+                title = json.optString("title").trim().take(300).ifBlank { title }
+                channel = json.optString("author_name").trim().take(120)
                 thumbnail = json.optString("thumbnail_url").trim()
+                    .takeIf { it.startsWith("https://") && it.length <= 2048 }.orEmpty()
             }
         } catch (_: Exception) {
         }
@@ -357,9 +367,11 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 val json = JSONObject(
                     connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 )
-                title = json.optString("title").trim().ifBlank { title }
-                channel = json.optString("author_name").trim()
-                thumbnail = json.optString("thumbnail_url").trim().ifBlank { thumbnail }
+                title = json.optString("title").trim().take(300).ifBlank { title }
+                channel = json.optString("author_name").trim().take(120)
+                thumbnail = json.optString("thumbnail_url").trim()
+                    .takeIf { it.startsWith("https://") && it.length <= 2048 }
+                    ?: thumbnail
             }
         } catch (_: Exception) {
         }
@@ -427,10 +439,10 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             for (j in 0 until items.length()) {
                 val video = items.optJSONObject(j)?.optJSONObject("videoRenderer") ?: continue
                 val id = video.optString("videoId")
-                if (id.length != 11) continue
+                if (!UrlUtils.isValidVideoId(id)) continue
                 val title = video.optJSONObject("title")
-                    ?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")?.trim()
-                    ?: video.optJSONObject("title")?.optString("simpleText")?.trim().orEmpty()
+                    ?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")?.trim()?.take(300)
+                    ?: video.optJSONObject("title")?.optString("simpleText")?.trim()?.take(300).orEmpty()
                 if (title.isEmpty()) continue
                 val channel = video.optJSONObject("ownerText")
                     ?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")?.trim()
@@ -471,7 +483,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             for (index in 0 until entries.length()) {
                 val entry = entries.optJSONObject(index) ?: continue
                 val id = entry.optString("id")
-                if (id.length != 11 || id.startsWith("UC")) continue
+                if (!UrlUtils.isValidVideoId(id) || id.startsWith("UC")) continue
                 val title = entry.optString("title").trim()
                 if (title.isEmpty()) continue
                 val channel = entry.optString("channel").ifBlank { entry.optString("uploader") }.trim()
@@ -541,7 +553,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         request.addOption("-g")
         val response = YoutubeDL.getInstance().execute(request)
         val urls = response.out.lines().map { it.trim() }.filter {
-            it.startsWith("https://") || it.startsWith("http://")
+            it.startsWith("https://")
         }
         if (response.exitCode != 0 || urls.isEmpty()) {
             throw RuntimeException(response.err.ifBlank { response.out }.takeLast(300))

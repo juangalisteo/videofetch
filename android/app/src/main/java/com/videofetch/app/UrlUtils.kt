@@ -5,6 +5,9 @@ object UrlUtils {
     private val bareDomain = Regex("""^[\w-]+(\.[\w-]+)+(/\S*)?$""")
     private val linkRegex = Regex("""https?://[^\s,;<>"']+""", RegexOption.IGNORE_CASE)
     private val trailing = charArrayOf('.', ',', ';', ':', ')', ']', '}', '>', '"', '\'')
+    private val videoId = Regex("""^[A-Za-z0-9_-]{11}$""")
+
+    fun isValidVideoId(value: String): Boolean = videoId.matches(value)
 
     fun normalizeLink(text: String): String? {
         val value = text.trim()

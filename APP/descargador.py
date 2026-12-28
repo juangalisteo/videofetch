@@ -1265,22 +1265,42 @@ def _frozen_wheel_update(package, log=None):
     try:
         import hashlib
         with urllib.request.urlopen(f"https://pypi.org/pypi/{package}/json", timeout=20) as response:
-            data = json.load(response)
+            raw = response.read(1_000_001)
+        if len(raw) > 1_000_000:
+            raise RuntimeError("PyPI response too large")
+        data = json.loads(raw)
         wheels = [item for item in data.get("urls", [])
                   if str(item.get("filename", "")).endswith(".whl")]
         if not wheels:
             raise RuntimeError("No wheel found on PyPI")
         wheel = wheels[0]
-        emit(f"Downloading {wheel['filename']}...\n")
-        with urllib.request.urlopen(wheel["url"], timeout=60) as response:
-            payload = response.read()
+        wheel_url = str(wheel.get("url") or "")
+        parsed = urlparse(wheel_url)
+        if parsed.scheme != "https" or parsed.hostname not in ("files.pythonhosted.org", "pypi.org"):
+            raise RuntimeError("Unexpected wheel URL")
         expected = str((wheel.get("digests") or {}).get("sha256") or "").lower()
-        if expected and hashlib.sha256(payload).hexdigest().lower() != expected:
+        if len(expected) != 64 or any(ch not in "0123456789abcdef" for ch in expected):
+            raise RuntimeError("Missing wheel checksum")
+        emit(f"Downloading {wheel['filename']}...\n")
+        with urllib.request.urlopen(wheel_url, timeout=120) as response:
+            payload = response.read(200_000_001)
+        if len(payload) > 200_000_000:
+            raise RuntimeError("Wheel too large")
+        if hashlib.sha256(payload).hexdigest().lower() != expected:
             raise RuntimeError("Checksum mismatch")
         LIB.mkdir(parents=True, exist_ok=True)
         lib_root = LIB.resolve()
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-            for info in archive.infolist():
+            infos = archive.infolist()
+            if len(infos) > 10_000:
+                raise RuntimeError("Too many files in wheel")
+            total_size = 0
+            for info in infos:
+                if info.flag_bits & 0x1:
+                    raise RuntimeError("Encrypted wheel")
+                total_size += info.file_size
+                if total_size > 200_000_000:
+                    raise RuntimeError("Wheel expands too much")
                 target = (LIB / info.filename).resolve()
                 if target != lib_root and lib_root not in target.parents:
                     raise RuntimeError("Unsafe path in wheel")
@@ -1374,12 +1394,18 @@ def latest_release(timeout=10):
     })
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            data = json.load(response)
+            raw = response.read(1_000_001)
+        if len(raw) > 1_000_000:
+            return None
+        data = json.loads(raw)
         tag = str(data.get("tag_name") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", tag):
+            return None
         url = str(data.get("html_url") or RELEASE_PAGE)
-        if not url.startswith(("https://", "http://")):
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or parsed.hostname != "github.com":
             url = RELEASE_PAGE
-        return (tag, url) if tag else None
+        return (tag, url)
     except Exception:
         return None
 

@@ -15,7 +15,10 @@ import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebResourceRequest
@@ -792,7 +795,7 @@ private fun SearchTab(
     }
     val busy = state.searching
     val triggerSearch = {
-        val text = query.trim()
+        val text = query.trim().take(200)
         if (text.isNotEmpty() && !busy) {
             if (tikTokMode) {
                 tiktokResults = emptyList()
@@ -815,7 +818,7 @@ private fun SearchTab(
             SectionCard {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = it.take(200) },
                     enabled = !busy,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -884,8 +887,9 @@ private fun SearchTab(
                                             val item = array.optJSONObject(i) ?: continue
                                             val link = item.optString("url").trim()
                                             if (link.length > 2048 || !link.contains("/video/") || !UrlUtils.isTikTokUrl(link)) continue
-                                            val title = item.optString("title").trim().ifBlank { tiktokFallbackTitle }
+                                            val title = item.optString("title").trim().take(300).ifBlank { tiktokFallbackTitle }
                                             val thumb = item.optString("thumbnail").trim()
+                                                .takeIf { it.startsWith("https://") && it.length <= 2048 }.orEmpty()
                                             add(
                                                 SearchResult(
                                                     id = link,
@@ -1017,6 +1021,11 @@ private fun SearchTab(
     }
 }
 
+private fun isAllowedTikTokUrl(uri: Uri): Boolean {
+    val host = uri.host?.lowercase().orEmpty()
+    return uri.scheme == "https" && (host == "tiktok.com" || host.endsWith(".tiktok.com"))
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun TikTokWebView(
@@ -1030,6 +1039,7 @@ private fun TikTokWebView(
     bridge.onStatus = onStatus
     AndroidView(
         factory = { ctx ->
+            if (!BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(false)
             WebView(ctx).apply webView@ {
                 settings.javaScriptEnabled = true
                 settings.javaScriptCanOpenWindowsAutomatically = false
@@ -1038,6 +1048,9 @@ private fun TikTokWebView(
                 settings.cacheMode = WebSettings.LOAD_DEFAULT
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
+                settings.allowFileAccessFromFileURLs = false
+                settings.allowUniversalAccessFromFileURLs = false
+                settings.setGeolocationEnabled(false)
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     settings.safeBrowsingEnabled = true
@@ -1047,17 +1060,23 @@ private fun TikTokWebView(
                     setAcceptThirdPartyCookies(this@webView, true)
                 }
                 addJavascriptInterface(bridge, "vfBridge")
+                webChromeClient = object : WebChromeClient() {
+                    override fun onPermissionRequest(request: PermissionRequest) {
+                        request.deny()
+                    }
+
+                    override fun onGeolocationPermissionsShowPrompt(
+                        origin: String,
+                        callback: GeolocationPermissions.Callback,
+                    ) {
+                        callback.invoke(origin, false, false)
+                    }
+                }
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(
                         view: WebView,
                         request: WebResourceRequest,
-                    ): Boolean {
-                        val uri = request.url
-                        val host = uri.host?.lowercase().orEmpty()
-                        val allowed = uri.scheme == "https" &&
-                            (host == "tiktok.com" || host.endsWith(".tiktok.com"))
-                        return !allowed
-                    }
+                    ): Boolean = !isAllowedTikTokUrl(request.url)
 
                     override fun onPageFinished(view: WebView, pageUrl: String) {
                         CookieManager.getInstance().flush()
@@ -1069,7 +1088,7 @@ private fun TikTokWebView(
         update = { view ->
             if (view.tag != url) {
                 view.tag = url
-                view.loadUrl(url)
+                if (isAllowedTikTokUrl(Uri.parse(url))) view.loadUrl(url)
             }
         },
         modifier = modifier,

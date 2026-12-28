@@ -2265,9 +2265,12 @@ class App(ReduceScreen):
         try:
             import io
             from PIL import Image, ImageTk
-            image = Image.open(io.BytesIO(data)).convert("RGB")
-            image.thumbnail((px(132), px(74)))
-            return ImageTk.PhotoImage(image)
+            with Image.open(io.BytesIO(data)) as image:
+                if image.width <= 0 or image.height <= 0 or image.width * image.height > 4_000_000:
+                    return None
+                rgb = image.convert("RGB")
+            rgb.thumbnail((px(132), px(74)))
+            return ImageTk.PhotoImage(rgb)
         except Exception:
             return None
 

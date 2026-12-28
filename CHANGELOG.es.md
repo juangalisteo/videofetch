@@ -6,6 +6,41 @@ Todos los cambios importantes de VideoFetch se apuntan aquí.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versiones según [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.4.0] · 28-12-2026
+
+### Añadido
+- Botones **Buscar actualizaciones** y **Actualizar yt-dlp** en la cabecera. La comprobación es
+  manual y solo consulta la última versión publicada en GitHub; sin telemetría.
+- **Carpeta de destino** configurable con **Cambiar carpeta**, se recuerda, e interruptor
+  **Abrir al terminar**.
+- Botón **Historial** con las últimas 50 descargas: abrir carpeta/archivo, reutilizar enlace,
+  quitar una entrada o borrar el historial. Se guarda solo en el equipo.
+- Descarga opcional de **listas de reproducción** con el interruptor **Lista** (o `--playlist` en consola).
+- Subtítulos en español o inglés independientes del idioma de la ventana y modelo Whisper a elegir:
+  **Rápida** (`base`), **Normal** (`small`) o **Precisa** (`medium`).
+- Reducir peso: resolución de salida **Original**, **1080p** o **720p**.
+- Si un lote termina con fallos, se quitan de la lista los enlaces descargados y quedan solo los fallidos.
+- Velocidad y tiempo restante en la barra de estado; progreso en el título de la ventana.
+- Botón **Herramientas** y `--check` muestran versiones/rutas de yt-dlp, FFmpeg, ffprobe y Node.
+- Consola: `--output`/`--destino`, `--srt-lang` y `--whisper-model`; acepta esquemas en mayúsculas
+  y enlaces separados por comas o punto y coma.
+- Botón **Cargar archivo** y `Ctrl+O` para leer enlaces de un `.txt`; `Ctrl+A` selecciona todos.
+- La ventana recuerda su tamaño/posición y el último formato (MP4/MP3).
+- Botones **Abrir archivo** en el historial y en el resultado de Reducir peso.
+
+### Cambiado
+- El registro de actividad ya no añade una línea en blanco al cambiar de idioma.
+- `02_ACTUALIZAR.cmd` sigue para actualizar todo; la ventana puede actualizar solo yt-dlp.
+
+### Corregido
+- `--lang=en` se ignoraba en la consola.
+- Detener y Ctrl+C ahora detienen FFmpeg durante la conversión para editores y otros pasos largos.
+- Reducir peso: ya no aparece una estimación antigua al cambiar de vídeo o modo; las pruebas se
+  escriben en un archivo temporal y se cancelan antes.
+- Al renombrar un vídeo a `_01` ya no se sobrescribe un `.srt` existente.
+- El contador y las casillas de nombre tratan los enlaces duplicados normalizados como uno solo.
+- Limpieza más robusta de procesos FFmpeg, modelos Whisper inválidos y archivos de enlaces UTF-16.
+
 ## [1.3.0] · 05-12-2026
 
 ### Añadido

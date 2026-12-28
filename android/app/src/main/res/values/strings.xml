@@ -105,4 +105,11 @@
     <string name="blur_summary">Frosted glass on the top bar and navigation</string>
     <string name="youtube_link_title">YouTube video</string>
     <string name="tiktok_link_title">TikTok video</string>
+    <string name="settings_experimental">Experimental</string>
+    <string name="tiktok_search_title">TikTok search (experimental)</string>
+    <string name="tiktok_search_summary">Uses a WebView; may ask for captcha or stop working</string>
+    <string name="tiktok_web_hint">Complete any TikTok captcha or login here. Results will appear below.</string>
+    <string name="tiktok_web_waiting">Waiting for TikTok results… If nothing appears, solve the captcha above.</string>
+    <string name="search_source_youtube">YouTube</string>
+    <string name="search_source_tiktok">TikTok</string>
 </resources>

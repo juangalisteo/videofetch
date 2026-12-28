@@ -1,6 +1,7 @@
 package com.videofetch.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
@@ -10,7 +11,14 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.view.GestureDetector
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
@@ -160,6 +168,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.flow.collect
 
 private enum class HomeTab { DOWNLOAD, SEARCH, PLAYLISTS, HISTORY, SETTINGS }
@@ -212,6 +222,40 @@ private val PauseIcon: ImageVector by lazy {
         }
     }.build()
 }
+
+class TikTokBridge {
+    var onResults: (String) -> Unit = {}
+
+    @JavascriptInterface
+    fun postResults(json: String) {
+        Handler(Looper.getMainLooper()).post { onResults(json) }
+    }
+}
+
+private const val TIKTOK_EXTRACT_JS = """
+(function() {
+  function send() {
+    try {
+      var seen = {};
+      var out = [];
+      document.querySelectorAll('a[href*="/video/"]').forEach(function(a) {
+        var href = (a.href || '').split('?')[0];
+        if (!href || seen[href]) return;
+        seen[href] = true;
+        var img = a.querySelector('img');
+        var title = (a.getAttribute('aria-label') || (img && img.alt) || a.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+        var thumb = img ? (img.currentSrc || img.src || '') : '';
+        out.push({url: href, title: title, thumbnail: thumb});
+      });
+      if (out.length && window.vfBridge) {
+        window.vfBridge.postResults(JSON.stringify(out.slice(0, 20)));
+      }
+    } catch (e) {}
+  }
+  send();
+  if (!window.__vfTikTokTimer) window.__vfTikTokTimer = setInterval(send, 1500);
+})();
+"""
 
 private fun formatVideoTime(millis: Long): String {
     val total = (millis.coerceAtLeast(0L) / 1000L)
@@ -422,6 +466,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             )
                             HomeTab.SEARCH -> SearchTab(
                                 state = state,
+                                tiktokEnabled = state.tiktokSearchEnabled,
                                 onSearch = { query -> viewModel.searchYouTube(query) },
                                 onPlay = viewModel::playSearchResult,
                                 onAdd = viewModel::addSearchResultToLinks,
@@ -452,6 +497,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                                 onSubtitleLanguage = viewModel::setSubtitleLanguage,
                                 onTheme = viewModel::setTheme,
                                 onBlurEnabled = viewModel::setBlurEnabled,
+                                onTikTokSearchEnabled = viewModel::setTikTokSearchEnabled,
                                 onAutoUpdate = viewModel::setAutoUpdateYtDlp,
                                 onUpdate = viewModel::updateYtDlp,
                                 onImportCookies = viewModel::importCookies,
@@ -706,13 +752,34 @@ private fun DownloadTab(
 private fun SearchTab(
     topPadding: Dp,
     state: DownloadUiState,
+    tiktokEnabled: Boolean,
     onSearch: (String) -> Unit,
     onPlay: (SearchResult) -> Unit,
     onAdd: (SearchResult) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf(state.searchQuery) }
+    var source by rememberSaveable { mutableStateOf(0) }
+    val tikTokMode = tiktokEnabled && source == 1
+    var tiktokUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var tiktokResults by remember { mutableStateOf(emptyList<SearchResult>()) }
+    var tiktokLoading by remember { mutableStateOf(false) }
+    val tiktokFallbackTitle = stringResource(R.string.tiktok_link_title)
+    val busy = state.searching
+    val triggerSearch = {
+        val text = query.trim()
+        if (text.isNotEmpty() && !busy) {
+            if (tikTokMode) {
+                tiktokResults = emptyList()
+                tiktokLoading = true
+                tiktokUrl = "https://www.tiktok.com/search?q=" + Uri.encode(text)
+            } else {
+                onSearch(text)
+            }
+        }
+    }
     LazyColumn(
         modifier = Modifier
             .widthIn(max = 720.dp)
@@ -725,7 +792,7 @@ private fun SearchTab(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    enabled = !state.searching,
+                    enabled = !busy,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -738,11 +805,11 @@ private fun SearchTab(
                         )
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+                    keyboardActions = KeyboardActions(onSearch = { triggerSearch() }),
                     trailingIcon = {
                         IconButton(
-                            onClick = { onSearch(query) },
-                            enabled = !state.searching && query.isNotBlank(),
+                            onClick = { triggerSearch() },
+                            enabled = !busy && query.isNotBlank(),
                             modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
@@ -753,58 +820,213 @@ private fun SearchTab(
                         }
                     },
                 )
-            }
-        }
-        if (state.searching) {
-            item {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp),
-                    color = colors.primary,
-                    trackColor = colors.surfaceVariant,
-                )
-            }
-        }
-        state.searchError?.let { error ->
-            item {
-                SectionCard {
-                    Text(
-                        text = error,
-                        style = typography.bodyMedium,
-                        color = colors.error,
+                if (tiktokEnabled) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SegmentedChoice(
+                        options = listOf(
+                            stringResource(R.string.search_source_youtube) to 0,
+                            stringResource(R.string.search_source_tiktok) to 1,
+                        ),
+                        selected = source,
+                        enabled = !busy,
+                        onSelect = { source = it },
                     )
                 }
             }
         }
-        if (!state.searching && state.searchResults.isNotEmpty()) {
-            item {
-                Text(
-                    text = stringResource(R.string.search_results, state.searchResults.size),
-                    style = typography.labelLarge,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
+        if (tikTokMode) {
+            if (tiktokUrl != null) {
+                item {
+                    SectionCard {
+                        Text(
+                            text = stringResource(R.string.tiktok_web_hint),
+                            style = typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        TikTokWebView(
+                            url = tiktokUrl ?: "",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(340.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            onResults = { raw ->
+                                try {
+                                    val array = JSONArray(raw)
+                                    val parsed = buildList {
+                                        for (i in 0 until array.length()) {
+                                            val item = array.optJSONObject(i) ?: continue
+                                            val link = item.optString("url").trim()
+                                            if (!link.contains("/video/")) continue
+                                            val title = item.optString("title").trim().ifBlank { tiktokFallbackTitle }
+                                            val thumb = item.optString("thumbnail").trim()
+                                            add(
+                                                SearchResult(
+                                                    id = link,
+                                                    title = title,
+                                                    channel = "",
+                                                    duration = "",
+                                                    url = link,
+                                                    thumbnailUrl = thumb,
+                                                )
+                                            )
+                                        }
+                                    }
+                                    if (parsed.isNotEmpty()) {
+                                        tiktokResults = parsed
+                                        tiktokLoading = false
+                                    }
+                                } catch (_: Exception) {
+                                }
+                            },
+                        )
+                        if (tiktokLoading) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp),
+                                color = colors.primary,
+                                trackColor = colors.surfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.tiktok_web_waiting),
+                                style = typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                if (tiktokResults.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.search_results, tiktokResults.size),
+                            style = typography.labelLarge,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
+                    }
+                    items(tiktokResults, key = { it.id }, contentType = { "tiktok_result" }) { result ->
+                        SearchResultCard(
+                            result = result,
+                            onPlay = { onPlay(result) },
+                            onAdd = { onAdd(result) },
+                        )
+                    }
+                } else if (!tiktokLoading) {
+                    item {
+                        SectionCard {
+                            Text(
+                                text = stringResource(R.string.tiktok_web_waiting),
+                                style = typography.bodyMedium,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            } else {
+                item {
+                    SectionCard {
+                        Text(
+                            text = stringResource(R.string.search_idle),
+                            style = typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                }
             }
-            items(state.searchResults, key = { it.id }, contentType = { "search_result" }) { result ->
-                SearchResultCard(
-                    result = result,
-                    onPlay = { onPlay(result) },
-                    onAdd = { onAdd(result) },
-                )
-            }
-        } else if (!state.searching && state.searchError == null) {
-            item {
-                SectionCard {
-                    Text(
-                        text = stringResource(R.string.search_idle),
-                        style = typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
+        } else {
+            if (state.searching) {
+                item {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp),
+                        color = colors.primary,
+                        trackColor = colors.surfaceVariant,
                     )
+                }
+            }
+            state.searchError?.let { error ->
+                item {
+                    SectionCard {
+                        Text(
+                            text = error,
+                            style = typography.bodyMedium,
+                            color = colors.error,
+                        )
+                    }
+                }
+            }
+            if (!state.searching && state.searchResults.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.search_results, state.searchResults.size),
+                        style = typography.labelLarge,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+                items(state.searchResults, key = { it.id }, contentType = { "search_result" }) { result ->
+                    SearchResultCard(
+                        result = result,
+                        onPlay = { onPlay(result) },
+                        onAdd = { onAdd(result) },
+                    )
+                }
+            } else if (!state.searching && state.searchError == null) {
+                item {
+                    SectionCard {
+                        Text(
+                            text = stringResource(R.string.search_idle),
+                            style = typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun TikTokWebView(
+    url: String,
+    onResults: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bridge = remember { TikTokBridge() }
+    bridge.onResults = onResults
+    AndroidView(
+        factory = { ctx ->
+            WebView(ctx).apply webView@ {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                CookieManager.getInstance().apply {
+                    setAcceptCookie(true)
+                    setAcceptThirdPartyCookies(this@webView, true)
+                }
+                addJavascriptInterface(bridge, "vfBridge")
+                webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, pageUrl: String) {
+                        view.evaluateJavascript(TIKTOK_EXTRACT_JS, null)
+                    }
+                }
+            }
+        },
+        update = { view ->
+            if (view.tag != url) {
+                view.tag = url
+                view.loadUrl(url)
+            }
+        },
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -1503,6 +1725,7 @@ private fun SettingsTab(
     onSubtitleLanguage: (SubtitleLanguage) -> Unit,
     onTheme: (AppTheme) -> Unit,
     onBlurEnabled: (Boolean) -> Unit,
+    onTikTokSearchEnabled: (Boolean) -> Unit,
     onAutoUpdate: (Boolean) -> Unit,
     onUpdate: () -> Unit,
     onImportCookies: (Uri) -> Unit,
@@ -1725,6 +1948,19 @@ private fun SettingsTab(
                     loading = state.updating,
                     enabled = !busy,
                     onUpdate = onUpdate,
+                )
+            }
+        }
+        item { SettingsSectionHeader(stringResource(R.string.settings_experimental)) }
+        item {
+            SettingsGroup {
+                SettingSwitchRow(
+                    icon = Icons.Filled.Search,
+                    title = stringResource(R.string.tiktok_search_title),
+                    supporting = stringResource(R.string.tiktok_search_summary),
+                    checked = state.tiktokSearchEnabled,
+                    enabled = !busy,
+                    onCheckedChange = onTikTokSearchEnabled,
                 )
             }
         }

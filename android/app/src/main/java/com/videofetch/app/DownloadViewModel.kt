@@ -39,6 +39,7 @@ private const val PREF_ACTIVITY_LOG = "activity_log"
 private const val PREF_COOKIES_ENABLED = "cookies_enabled"
 private const val PREF_ACTIVE_DOWNLOAD = "active_download"
 private const val PREF_BLUR_ENABLED = "blur_enabled"
+private const val PREF_TIKTOK_SEARCH = "tiktok_search_enabled"
 private const val COOKIES_FILE = "cookies.txt"
 private const val MAX_COOKIES_SIZE = 2L * 1024 * 1024
 
@@ -61,6 +62,7 @@ data class DownloadUiState(
     val playlist: Boolean = false,
     val theme: AppTheme = AppTheme.DARK,
     val blurEnabled: Boolean = true,
+    val tiktokSearchEnabled: Boolean = false,
     val autoUpdateYtDlp: Boolean = true,
     val cookiesAvailable: Boolean = false,
     val cookiesEnabled: Boolean = true,
@@ -87,6 +89,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         DownloadUiState(
             theme = AppTheme.fromStorage(prefs.getString("theme", null)),
             blurEnabled = prefs.getBoolean(PREF_BLUR_ENABLED, true),
+            tiktokSearchEnabled = prefs.getBoolean(PREF_TIKTOK_SEARCH, false),
             autoUpdateYtDlp = prefs.getBoolean(PREF_AUTO_UPDATE, true),
             cookiesAvailable = cookiesFile().isFile,
             cookiesEnabled = prefs.getBoolean(PREF_COOKIES_ENABLED, true),
@@ -171,6 +174,11 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     fun setTheme(value: AppTheme) {
         prefs.edit().putString("theme", AppTheme.storageKey(value)).apply()
         _state.update { it.copy(theme = value) }
+    }
+
+    fun setTikTokSearchEnabled(value: Boolean) {
+        prefs.edit().putBoolean(PREF_TIKTOK_SEARCH, value).apply()
+        _state.update { it.copy(tiktokSearchEnabled = value) }
     }
 
     fun setBlurEnabled(value: Boolean) {

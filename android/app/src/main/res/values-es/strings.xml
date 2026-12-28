@@ -105,4 +105,11 @@
     <string name="blur_summary">Cristal difuminado en la barra superior y la navegación</string>
     <string name="youtube_link_title">Vídeo de YouTube</string>
     <string name="tiktok_link_title">Vídeo de TikTok</string>
+    <string name="settings_experimental">Experimental</string>
+    <string name="tiktok_search_title">Búsqueda TikTok (experimental)</string>
+    <string name="tiktok_search_summary">Usa una WebView; puede pedir captcha o dejar de funcionar</string>
+    <string name="tiktok_web_hint">Resuelve aquí cualquier captcha o inicio de sesión de TikTok. Los resultados aparecerán debajo.</string>
+    <string name="tiktok_web_waiting">Esperando resultados de TikTok… Si no aparecen, resuelve el captcha arriba.</string>
+    <string name="search_source_youtube">YouTube</string>
+    <string name="search_source_tiktok">TikTok</string>
 </resources>

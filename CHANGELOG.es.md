@@ -6,6 +6,24 @@ Todos los cambios importantes de VideoFetch se apuntan aquí.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versiones según [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.1.2] · 28-12-2026
+
+### Añadido
+- Android: **deslizar entre pestañas** con `HorizontalPager` (Descargar, Buscar, Listas, Historial, Ajustes), sincronizado con la navegación inferior y la barra superior.
+- **Animaciones predictivas de vuelta**: `enableOnBackInvokedCallback` y `PredictiveBackHandler` para volver de pestaña y cerrar el reproductor, con escala/alfa progresivas; la vuelta al inicio usa el gesto predictivo del sistema Android.
+- **Abrir con VideoFetch** para enlaces de YouTube y TikTok: YouTube abre la vista previa de Buscar; TikTok muestra título, autor y miniatura con oEmbed y reproduce dentro con yt-dlp/ExoPlayer.
+- **Búsqueda TikTok experimental con WebView** en Ajustes → Experimental (desactivada por defecto): selector YouTube/TikTok en Buscar, WebView visible para captcha/login, extracción JS de vídeos, vista previa interna y añadir a descarga.
+- **Reproductor interno de YouTube más rápido**: prefetch del primer resultado, caché de URLs por vídeo y calidad, espera al prefetch en curso, caché de yt-dlp y `--no-check-formats`, y uso de cookies de YT.
+- **Acerca de mejorado**: línea GPL-3.0-or-later, enlace al código fuente y autores; eliminado “sin cuentas/sin anuncios/sin telemetría” en Android y pie de Windows cambiado a GPL-3.0-or-later.
+
+### Cambiado
+- Versión 2.1.2 en escritorio, Android y documentación; `versionCode` Android 5.
+- Release unificada: ejecutable portable de Windows y APK de Android salen juntos.
+
+### Corregido
+- Intent filters de Abrir con para YouTube/TikTok y vista previa con la app ya abierta mediante `onNewIntent`.
+- Errores y reinicio de estado en la vista previa de Buscar al abrir enlaces externos.
+
 ## [2.1.1] · 28-12-2026
 
 ### Añadido

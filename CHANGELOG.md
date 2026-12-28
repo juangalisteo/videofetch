@@ -6,6 +6,24 @@ All notable changes to VideoFetch are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [2.1.2] · 2026-12-28
+
+### Added
+- Android **swipe between tabs** with a `HorizontalPager` (Descargar, Buscar, Listas, Historial, Ajustes), synchronized with the bottom navigation and top bar.
+- **Predictive back animations**: `enableOnBackInvokedCallback` and `PredictiveBackHandler` for tab back and player close, with progressive scale/alpha while dragging; system predictive back-to-home inherited from Android.
+- **Open with VideoFetch** for YouTube and TikTok links: YouTube links open in Search preview; TikTok links show title, author and thumbnail via oEmbed and play internally with yt-dlp/ExoPlayer.
+- **Experimental TikTok WebView search** in Settings → Experimental (off by default): YouTube/TikTok selector in Search, visible WebView for captcha/login, JS extraction of video cards, internal preview and add-to-download.
+- **Faster internal YouTube player**: prefetch of the first search/direct-link result, in-memory URL cache per video and quality, joining in-flight prefetch, yt-dlp cache dir and `--no-check-formats`, and YT cookies support.
+- **Improved About**: GPL-3.0-or-later open-source line, clickable source code link and authors; removed “no accounts/no ads/no telemetry” from Android and updated Windows footer to GPL-3.0-or-later.
+
+### Changed
+- Version 2.1.2 across desktop, Android and documentation; Android `versionCode` 5.
+- Unified release: Windows portable EXE and Android APKs ship together.
+
+### Fixed
+- Android Open-with intent filters for YouTube/TikTok and preview from running app via `onNewIntent`.
+- Search preview errors and state reset when opening links from other apps.
+
 ## [2.1.1] · 2026-12-28
 
 ### Added

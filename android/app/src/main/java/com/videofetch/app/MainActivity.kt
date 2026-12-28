@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
@@ -46,6 +47,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
@@ -106,14 +109,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -151,7 +157,10 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 
 private enum class HomeTab { DOWNLOAD, SEARCH, PLAYLISTS, HISTORY, SETTINGS }
 
@@ -296,7 +305,19 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val tabs = HomeTab.entries
     var tab by rememberSaveable { mutableStateOf(HomeTab.DOWNLOAD) }
+    val pagerState = rememberPagerState(
+        initialPage = tabs.indexOf(tab).coerceAtLeast(0),
+        pageCount = { tabs.size },
+    )
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            val next = tabs.getOrElse(page) { HomeTab.DOWNLOAD }
+            if (next != tab) tab = next
+        }
+    }
     LaunchedEffect(sharedText) {
         if (!sharedText.isNullOrBlank()) viewModel.consumeInitialShare(sharedText)
     }
@@ -306,8 +327,34 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
         val busy = state.downloading || state.updating
         val hazeState = remember { HazeState() }
         val activity = LocalContext.current.findActivity()
-        BackHandler(enabled = state.playingResult != null) { viewModel.closePlayer() }
-        BackHandler(enabled = state.playingResult == null && tab != HomeTab.DOWNLOAD) { tab = HomeTab.DOWNLOAD }
+        var tabBackProgress by remember { mutableStateOf(0f) }
+        var playerBackProgress by remember { mutableStateOf(0f) }
+        fun selectTab(target: HomeTab) {
+            val index = tabs.indexOf(target)
+            if (tab == target && pagerState.currentPage == index) return
+            tab = target
+            scope.launch { pagerState.animateScrollToPage(index) }
+        }
+        PredictiveBackHandler(enabled = state.playingResult != null) { backEvents ->
+            try {
+                backEvents.collect { event -> playerBackProgress = event.progress }
+                viewModel.closePlayer()
+                playerBackProgress = 0f
+            } catch (e: CancellationException) {
+                playerBackProgress = 0f
+                throw e
+            }
+        }
+        PredictiveBackHandler(enabled = state.playingResult == null && tab != HomeTab.DOWNLOAD) { backEvents ->
+            try {
+                backEvents.collect { event -> tabBackProgress = event.progress }
+                selectTab(HomeTab.DOWNLOAD)
+                tabBackProgress = 0f
+            } catch (e: CancellationException) {
+                tabBackProgress = 0f
+                throw e
+            }
+        }
         BackHandler(enabled = state.playingResult == null && tab == HomeTab.DOWNLOAD && state.downloading) {
             activity?.moveTaskToBack(true)
         }
@@ -327,68 +374,80 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
         } else {
             Modifier.background(colors.background)
         }
-        val contentSourceModifier = if (blurActive) {
+        val contentSourceModifier = (if (blurActive) {
             Modifier.fillMaxSize().hazeSource(hazeState)
         } else {
             Modifier.fillMaxSize()
+        }).graphicsLayer {
+            val progress = tabBackProgress.coerceIn(0f, 1f)
+            scaleX = 1f - 0.07f * progress
+            scaleY = 1f - 0.07f * progress
+            alpha = 1f - 0.2f * progress
         }
         Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
             Box(
                 modifier = contentSourceModifier,
             ) {
-                Box(
+                HorizontalPager(
+                    state = pagerState,
                     modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    when (tab) {
-                        HomeTab.DOWNLOAD -> DownloadTab(
-                            state = state,
-                            onLinksChange = viewModel::updateLinks,
-                            onAppend = viewModel::appendLinks,
-                            onClear = viewModel::clearLinks,
-                            onStart = viewModel::startDownload,
-                            onCancel = viewModel::cancelDownload,
-                            topPadding = contentTopPadding,
-                        )
-                        HomeTab.SEARCH -> SearchTab(
-                            state = state,
-                            onSearch = { query -> viewModel.searchYouTube(query) },
-                            onPlay = viewModel::playSearchResult,
-                            onAdd = viewModel::addSearchResultToLinks,
-                            topPadding = contentTopPadding,
-                        )
-                        HomeTab.PLAYLISTS -> PlaylistsTab(
-                            state = state,
-                            busy = busy,
-                            onLinksChange = viewModel::updateLinks,
-                            onAppend = viewModel::appendLinks,
-                            onClear = viewModel::clearLinks,
-                            onPlaylist = viewModel::setPlaylist,
-                            onStart = viewModel::startDownload,
-                            onCancel = viewModel::cancelDownload,
-                            topPadding = contentTopPadding,
-                        )
-                        HomeTab.HISTORY -> HistoryTab(
-                            state = state,
-                            onClearLog = viewModel::clearLog,
-                            topPadding = contentTopPadding,
-                        )
-                        HomeTab.SETTINGS -> SettingsTab(
-                            state = state,
-                            busy = busy,
-                            onFormat = viewModel::setFormat,
-                            onQuality = viewModel::setQuality,
-                            onSubtitles = viewModel::setSubtitles,
-                            onSubtitleLanguage = viewModel::setSubtitleLanguage,
-                            onTheme = viewModel::setTheme,
-                            onBlurEnabled = viewModel::setBlurEnabled,
-                            onAutoUpdate = viewModel::setAutoUpdateYtDlp,
-                            onUpdate = viewModel::updateYtDlp,
-                            onImportCookies = viewModel::importCookies,
-                            onCookiesEnabled = viewModel::setCookiesEnabled,
-                            onRemoveCookies = viewModel::removeCookies,
-                            topPadding = contentTopPadding,
-                        )
+                    userScrollEnabled = state.playingResult == null,
+                ) { page ->
+                    val pageTab = tabs.getOrElse(page) { HomeTab.DOWNLOAD }
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        when (pageTab) {
+                            HomeTab.DOWNLOAD -> DownloadTab(
+                                state = state,
+                                onLinksChange = viewModel::updateLinks,
+                                onAppend = viewModel::appendLinks,
+                                onClear = viewModel::clearLinks,
+                                onStart = viewModel::startDownload,
+                                onCancel = viewModel::cancelDownload,
+                                topPadding = contentTopPadding,
+                            )
+                            HomeTab.SEARCH -> SearchTab(
+                                state = state,
+                                onSearch = { query -> viewModel.searchYouTube(query) },
+                                onPlay = viewModel::playSearchResult,
+                                onAdd = viewModel::addSearchResultToLinks,
+                                topPadding = contentTopPadding,
+                            )
+                            HomeTab.PLAYLISTS -> PlaylistsTab(
+                                state = state,
+                                busy = busy,
+                                onLinksChange = viewModel::updateLinks,
+                                onAppend = viewModel::appendLinks,
+                                onClear = viewModel::clearLinks,
+                                onPlaylist = viewModel::setPlaylist,
+                                onStart = viewModel::startDownload,
+                                onCancel = viewModel::cancelDownload,
+                                topPadding = contentTopPadding,
+                            )
+                            HomeTab.HISTORY -> HistoryTab(
+                                state = state,
+                                onClearLog = viewModel::clearLog,
+                                topPadding = contentTopPadding,
+                            )
+                            HomeTab.SETTINGS -> SettingsTab(
+                                state = state,
+                                busy = busy,
+                                onFormat = viewModel::setFormat,
+                                onQuality = viewModel::setQuality,
+                                onSubtitles = viewModel::setSubtitles,
+                                onSubtitleLanguage = viewModel::setSubtitleLanguage,
+                                onTheme = viewModel::setTheme,
+                                onBlurEnabled = viewModel::setBlurEnabled,
+                                onAutoUpdate = viewModel::setAutoUpdateYtDlp,
+                                onUpdate = viewModel::updateYtDlp,
+                                onImportCookies = viewModel::importCookies,
+                                onCookiesEnabled = viewModel::setCookiesEnabled,
+                                onRemoveCookies = viewModel::removeCookies,
+                                topPadding = contentTopPadding,
+                            )
+                        }
                     }
                 }
             }
@@ -444,7 +503,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
             )
             FloatingNavBar(
                 selected = tab,
-                onSelect = { tab = it },
+                onSelect = { selectTab(it) },
                 hazeState = hazeState,
                 blurEnabled = state.blurEnabled,
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -459,6 +518,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                     onQuality = viewModel::setPlaybackQuality,
                     onDismiss = viewModel::closePlayer,
                     onAdd = { viewModel.addSearchResultToLinks(result) },
+                    backProgress = playerBackProgress,
                 )
             }
         }
@@ -851,6 +911,7 @@ private fun VideoPlayerOverlay(
     onQuality: (String) -> Unit,
     onDismiss: () -> Unit,
     onAdd: () -> Unit,
+    backProgress: Float = 0f,
 ) {
     val window = LocalContext.current.findActivity()?.window
     DisposableEffect(window) {
@@ -861,7 +922,13 @@ private fun VideoPlayerOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color.Black)
+            .graphicsLayer {
+                val progress = backProgress.coerceIn(0f, 1f)
+                scaleX = 1f - 0.12f * progress
+                scaleY = 1f - 0.12f * progress
+                alpha = 1f - 0.15f * progress
+            },
     ) {
         // Swallow touches that no player control handles, so the screen below never receives them.
         Box(

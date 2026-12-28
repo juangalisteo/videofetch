@@ -39,7 +39,7 @@ At the top right, next to the version, there are the ES / EN buttons.
 They switch the whole window to Spanish or English instantly, without losing
 what you typed. On first launch it follows the Windows language and then
 remembers your choice.
-At the bottom of the card you can pick the theme: Light, Dark (original) or AMOLED.
+In Settings you can pick the theme: Light, Dark (original) or AMOLED.
 In the console: APP\descargador.py --lang en
 
 DESKTOP SHORTCUT

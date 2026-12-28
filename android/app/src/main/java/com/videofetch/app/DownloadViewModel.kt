@@ -44,6 +44,9 @@ private const val PREF_TIKTOK_SEARCH = "tiktok_search_enabled"
 private const val COOKIES_FILE = "cookies.txt"
 private const val MAX_COOKIES_SIZE = 2L * 1024 * 1024
 private const val MAX_SHARED_TEXT = 50_000
+private val YOUTUBE_ALTERNATIVE_CLIENTS = listOf(
+    "tv", "mweb", "web_embedded", "tv_downgraded", "android_vr",
+)
 
 @Immutable
 data class SearchResult(
@@ -555,26 +558,48 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         return entry.first
     }
 
+    private fun isBotCheckError(message: String): Boolean {
+        val text = message.lowercase()
+        return "sign in to confirm" in text || "not a bot" in text ||
+            "use --cookies" in text || "cookies-from-browser" in text
+    }
+
     private fun resolveStreamUrls(result: SearchResult, quality: String): List<String> {
-        val request = YoutubeDLRequest(result.url)
-        request.addOption("--no-warnings")
-        request.addOption("--no-playlist")
-        request.addOption("--no-check-formats")
-        request.addOption("--cache-dir", File(app.cacheDir, "yt-dlp-cache").apply { mkdirs() }.absolutePath)
-        val snapshot = _state.value
-        if (snapshot.cookiesEnabled && snapshot.cookiesAvailable) {
-            cookiesFile().takeIf { it.isFile }?.let { request.addOption("--cookies", it.absolutePath) }
+        val clients = if (UrlUtils.isYouTubeUrl(result.url)) {
+            listOf<String?>(null) + YOUTUBE_ALTERNATIVE_CLIENTS
+        } else {
+            listOf<String?>(null)
         }
-        request.addOption("-f", previewFormat(quality))
-        request.addOption("-g")
-        val response = YoutubeDL.getInstance().execute(request)
-        val urls = response.out.lines().map { it.trim() }.filter {
-            it.startsWith("https://")
+        var firstError = ""
+        var lastError = ""
+        for ((index, client) in clients.withIndex()) {
+            val request = YoutubeDLRequest(result.url)
+            request.addOption("--no-warnings")
+            request.addOption("--no-playlist")
+            request.addOption("--no-check-formats")
+            request.addOption("--cache-dir", File(app.cacheDir, "yt-dlp-cache").apply { mkdirs() }.absolutePath)
+            val snapshot = _state.value
+            if (snapshot.cookiesEnabled && snapshot.cookiesAvailable) {
+                cookiesFile().takeIf { it.isFile }?.let { request.addOption("--cookies", it.absolutePath) }
+            }
+            if (client != null) {
+                request.addOption("--extractor-args", "youtube:player_client=$client")
+            }
+            request.addOption("-f", previewFormat(quality))
+            request.addOption("-g")
+            val response = YoutubeDL.getInstance().execute(request)
+            val urls = response.out.lines().map { it.trim() }.filter { it.startsWith("https://") }
+            if (response.exitCode == 0 && urls.isNotEmpty()) return urls
+            val error = response.err.ifBlank { response.out }.takeLast(300)
+                .ifBlank { "yt-dlp exit code ${response.exitCode}" }
+            if (index == 0) {
+                firstError = error
+                if (!isBotCheckError(error)) break
+            } else {
+                lastError = error
+            }
         }
-        if (response.exitCode != 0 || urls.isEmpty()) {
-            throw RuntimeException(response.err.ifBlank { response.out }.takeLast(300))
-        }
-        return urls
+        throw RuntimeException(firstError.ifBlank { lastError })
     }
 
     private fun prefetchStream(result: SearchResult, quality: String) {
@@ -865,69 +890,103 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     ): List<String> {
         val cacheKey = UUID.nameUUIDFromBytes(url.toByteArray()).toString()
         val cacheRoot = File(app.cacheDir, "video_fetch_tmp/$cacheKey").apply { mkdirs() }
-        val request = YoutubeDLRequest(url)
-        request.addOption("--continue")
-        request.addOption("-o", File(cacheRoot, "%(title)s.%(ext)s").absolutePath)
-        for ((flag, value) in DownloadOptions.build(format, quality, subtitles, subtitleLanguage, playlist, cookiesPath)) {
-            if (value == null) request.addOption(flag) else request.addOption(flag, value)
+        val clients = if (UrlUtils.isYouTubeUrl(url)) {
+            listOf<String?>(null) + YOUTUBE_ALTERNATIVE_CLIENTS
+        } else {
+            listOf<String?>(null)
         }
-        val processId = UUID.randomUUID().toString()
-        currentProcessId = processId
-        lastProgressStateAt = 0L
+        var firstError = ""
+        var lastError = ""
         try {
-            val response = YoutubeDL.getInstance().execute(request, processId) { progress, _, _ ->
-                val fraction = (progress / 100f).coerceIn(0f, 1f)
-                val percent = (fraction * 100f).roundToInt().coerceIn(0, 100)
-                val now = SystemClock.elapsedRealtime()
-                if (fraction >= 1f || now - lastProgressStateAt >= 100L) {
-                    lastProgressStateAt = now
-                    _state.update { it.copy(progress = fraction) }
+            for ((index, client) in clients.withIndex()) {
+                if (client != null || index > 0) {
+                    cacheRoot.listFiles()?.forEach { it.deleteRecursively() }
+                    _state.update { it.copy(progress = 0f) }
+                    lastNotifiedProgress = -1
+                    DownloadService.update(app, 0)
                 }
-                if (percent != lastNotifiedProgress) {
-                    lastNotifiedProgress = percent
-                    DownloadService.update(app, percent)
+                val request = YoutubeDLRequest(url)
+                request.addOption("--continue")
+                request.addOption("-o", File(cacheRoot, "%(title)s.%(ext)s").absolutePath)
+                val options = DownloadOptions.build(
+                    format, quality, subtitles, subtitleLanguage, playlist, cookiesPath, client,
+                )
+                for ((flag, value) in options) {
+                    if (value == null) request.addOption(flag) else request.addOption(flag, value)
                 }
-            }
-            if (response.exitCode != 0) {
-                val detail = response.err.ifBlank { response.out }.takeLast(400)
-                throw RuntimeException(detail.ifBlank { "yt-dlp exit code ${response.exitCode}" })
-            }
-            val files = cacheRoot.listFiles()
-                ?.filter { it.isFile && it.length() > 0 && !it.name.endsWith(".part") }
-                .orEmpty()
-            val mediaFiles = files.filter { it.extension.lowercase() !in setOf("srt", "vtt", "ass", "lrc") }
-            if (mediaFiles.isEmpty()) throw RuntimeException("yt-dlp did not create any file")
-            _state.update { it.copy(status = app.getString(R.string.saving)) }
-            val saved = mediaFiles.map { file ->
-                MediaStoreExporter.export(app, file, format == VideoFormat.MP3)
-            }.toMutableList()
-            if (subtitles) {
-                val srts = files.filter { it.extension.equals("srt", ignoreCase = true) }.sortedBy { it.name }
-                val used = mutableSetOf<File>()
-                for (media in mediaFiles) {
-                    val stem = media.nameWithoutExtension
-                    val srt = srts.firstOrNull { candidate ->
-                        candidate !in used &&
-                            (candidate.nameWithoutExtension == stem ||
-                                candidate.name.startsWith("$stem."))
-                    } ?: continue
-                    used.add(srt)
-                    val targetSrt = File(cacheRoot, "$stem.srt")
-                    if (srt.absolutePath != targetSrt.absolutePath) {
-                        targetSrt.delete()
-                        srt.copyTo(targetSrt, overwrite = true)
+                val processId = UUID.randomUUID().toString()
+                currentProcessId = processId
+                lastProgressStateAt = 0L
+                val response = YoutubeDL.getInstance().execute(request, processId) { progress, _, _ ->
+                    val fraction = (progress / 100f).coerceIn(0f, 1f)
+                    val percent = (fraction * 100f).roundToInt().coerceIn(0, 100)
+                    val now = SystemClock.elapsedRealtime()
+                    if (fraction >= 1f || now - lastProgressStateAt >= 100L) {
+                        lastProgressStateAt = now
+                        _state.update { it.copy(progress = fraction) }
                     }
-                    saved.add(MediaStoreExporter.exportSubtitle(app, targetSrt))
+                    if (percent != lastNotifiedProgress) {
+                        lastNotifiedProgress = percent
+                        DownloadService.update(app, percent)
+                    }
                 }
-                if (used.isEmpty()) {
-                    appendLog(app.getString(R.string.no_subtitles))
+                if (response.exitCode != 0) {
+                    val detail = response.err.ifBlank { response.out }.takeLast(400)
+                        .ifBlank { "yt-dlp exit code ${response.exitCode}" }
+                    if (index == 0) {
+                        firstError = detail
+                        if (!isBotCheckError(detail)) throw RuntimeException(detail)
+                    } else {
+                        lastError = detail
+                    }
+                    continue
                 }
+                return saveDownloadedFiles(cacheRoot, format, subtitles)
             }
-            return saved
+            throw RuntimeException(firstError.ifBlank { lastError })
         } finally {
             currentProcessId = null
             cacheRoot.deleteRecursively()
         }
+    }
+
+    private fun saveDownloadedFiles(
+        cacheRoot: File,
+        format: VideoFormat,
+        subtitles: Boolean,
+    ): List<String> {
+        val files = cacheRoot.listFiles()
+            ?.filter { it.isFile && it.length() > 0 && !it.name.endsWith(".part") }
+            .orEmpty()
+        val mediaFiles = files.filter { it.extension.lowercase() !in setOf("srt", "vtt", "ass", "lrc") }
+        if (mediaFiles.isEmpty()) throw RuntimeException("yt-dlp did not create any file")
+        _state.update { it.copy(status = app.getString(R.string.saving)) }
+        val saved = mediaFiles.map { file ->
+            MediaStoreExporter.export(app, file, format == VideoFormat.MP3)
+        }.toMutableList()
+        if (subtitles) {
+            val srts = files.filter { it.extension.equals("srt", ignoreCase = true) }.sortedBy { it.name }
+            val used = mutableSetOf<File>()
+            for (media in mediaFiles) {
+                val stem = media.nameWithoutExtension
+                val srt = srts.firstOrNull { candidate ->
+                    candidate !in used &&
+                        (candidate.nameWithoutExtension == stem ||
+                            candidate.name.startsWith("$stem."))
+                } ?: continue
+                used.add(srt)
+                val targetSrt = File(cacheRoot, "$stem.srt")
+                if (srt.absolutePath != targetSrt.absolutePath) {
+                    targetSrt.delete()
+                    srt.copyTo(targetSrt, overwrite = true)
+                }
+                saved.add(MediaStoreExporter.exportSubtitle(app, targetSrt))
+            }
+            if (used.isEmpty()) {
+                appendLog(app.getString(R.string.no_subtitles))
+            }
+        }
+        return saved
     }
 
     fun updateYtDlp() {

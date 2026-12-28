@@ -69,6 +69,17 @@ object UrlUtils {
         return id?.takeIf { it.length == 11 }
     }
 
+    fun isYouTubeUrl(text: String): Boolean {
+        val candidate = extractLinks(text).firstOrNull() ?: fixLink(text) ?: return false
+        val host = try {
+            java.net.URI(candidate).host?.lowercase()?.removePrefix("www.")?.removePrefix("m.")
+        } catch (_: Exception) {
+            null
+        } ?: return false
+        return host == "youtu.be" || host == "youtube.com" ||
+            host == "music.youtube.com" || host == "youtube-nocookie.com"
+    }
+
     fun isTikTokUrl(text: String): Boolean {
         val candidate = extractLinks(text).firstOrNull() ?: fixLink(text) ?: return false
         val host = try {

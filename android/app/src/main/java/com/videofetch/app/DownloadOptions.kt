@@ -8,6 +8,7 @@ object DownloadOptions {
         subtitleLanguage: SubtitleLanguage,
         playlist: Boolean = false,
         cookies: String? = null,
+        youtubeClient: String? = null,
     ): List<Pair<String, String?>> {
         val options = mutableListOf<Pair<String, String?>>()
         options.add((if (playlist) "--yes-playlist" else "--no-playlist") to null)
@@ -37,6 +38,9 @@ object DownloadOptions {
         }
         if (!cookies.isNullOrBlank()) {
             options.add("--cookies" to cookies)
+        }
+        if (!youtubeClient.isNullOrBlank()) {
+            options.add("--extractor-args" to "youtube:player_client=$youtubeClient")
         }
         return options
     }

@@ -46,6 +46,15 @@ class UrlUtilsTest {
     }
 
     @Test
+    fun detectsYouTubeHosts() {
+        org.junit.Assert.assertTrue(UrlUtils.isYouTubeUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        org.junit.Assert.assertTrue(UrlUtils.isYouTubeUrl("https://youtu.be/dQw4w9WgXcQ"))
+        org.junit.Assert.assertTrue(UrlUtils.isYouTubeUrl("https://music.youtube.com/watch?v=dQw4w9WgXcQ"))
+        org.junit.Assert.assertFalse(UrlUtils.isYouTubeUrl("https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ"))
+        org.junit.Assert.assertFalse(UrlUtils.isYouTubeUrl("https://www.tiktok.com/@x/video/1"))
+    }
+
+    @Test
     fun detectsTikTokLinks() {
         org.junit.Assert.assertTrue(UrlUtils.isTikTokUrl("https://www.tiktok.com/@user/video/123456789"))
         org.junit.Assert.assertTrue(UrlUtils.isTikTokUrl("https://vm.tiktok.com/ZMabc123/"))

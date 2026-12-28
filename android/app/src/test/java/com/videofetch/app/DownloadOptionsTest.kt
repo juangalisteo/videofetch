@@ -57,6 +57,17 @@ class DownloadOptionsTest {
     }
 
     @Test
+    fun youtubeClientAddsExtractorArgsOnlyWhenRequested() {
+        val withClient = DownloadOptions.build(
+            VideoFormat.MP4, Quality.BEST, false, SubtitleLanguage.ES,
+            youtubeClient = "tv",
+        )
+        assertEquals("youtube:player_client=tv", withClient.valueOf("--extractor-args"))
+        val without = DownloadOptions.build(VideoFormat.MP4, Quality.BEST, false, SubtitleLanguage.ES)
+        assertFalse(without.has("--extractor-args"))
+    }
+
+    @Test
     fun subtitleOptionsUseSelectedLanguage() {
         val es = DownloadOptions.build(VideoFormat.MP4, Quality.BEST, true, SubtitleLanguage.ES)
         assertEquals("es,es-.*,spa.*", es.valueOf("--sub-langs"))

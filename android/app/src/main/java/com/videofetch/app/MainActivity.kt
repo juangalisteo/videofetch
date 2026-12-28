@@ -86,6 +86,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -103,6 +104,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 
 private enum class HomeTab { DOWNLOAD, PLAYLISTS, HISTORY, SETTINGS }
 
@@ -214,8 +220,14 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
         val colors = MaterialTheme.colorScheme
         val typography = MaterialTheme.typography
         val busy = state.downloading || state.updating
+        val hazeState = remember { HazeState() }
         Box(modifier = Modifier.fillMaxSize()) {
-            Scaffold(
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(hazeState),
+            ) {
+                Scaffold(
                 containerColor = colors.background,
                 topBar = {
                     TopAppBar(
@@ -310,10 +322,12 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                         )
                     }
                 }
+                }
             }
             FloatingNavBar(
                 selected = tab,
                 onSelect = { tab = it },
+                hazeState = hazeState,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
@@ -324,6 +338,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
 private fun FloatingNavBar(
     selected: HomeTab,
     onSelect: (HomeTab) -> Unit,
+    hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -334,14 +349,30 @@ private fun FloatingNavBar(
         unselectedIconColor = colors.onSurfaceVariant,
         unselectedTextColor = colors.onSurfaceVariant,
     )
+    val blurEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val glassModifier = if (blurEnabled) {
+        Modifier.hazeEffect(
+            state = hazeState,
+            style = HazeStyle(
+                backgroundColor = colors.surfaceContainerHigh.copy(alpha = 0.72f),
+                tints = listOf(HazeTint(colors.surfaceContainerHigh.copy(alpha = 0.36f))),
+                blurRadius = 22.dp,
+                noiseFactor = 0.04f,
+            ),
+        )
+    } else {
+        Modifier
+    }
     Surface(
         modifier = modifier
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(32.dp))
+            .then(glassModifier),
         shape = RoundedCornerShape(32.dp),
-        color = colors.surfaceContainerHigh,
-        tonalElevation = 3.dp,
+        color = if (blurEnabled) Color.Transparent else colors.surfaceContainerHigh,
+        tonalElevation = if (blurEnabled) 0.dp else 3.dp,
         shadowElevation = 8.dp,
     ) {
         Row(
@@ -475,7 +506,7 @@ private fun PlaylistsTab(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            SectionCard(stringResource(R.string.nav_playlists)) {
+            SectionCard {
                 Text(
                     text = stringResource(R.string.playlists_description),
                     style = typography.bodyMedium,
@@ -625,7 +656,7 @@ private fun HistoryTab(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            SectionCard(stringResource(R.string.nav_history)) {
+            SectionCard {
                 if (state.log.isBlank()) {
                     Text(
                         text = stringResource(R.string.history_empty),
@@ -1411,7 +1442,7 @@ private fun ActionCard(
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun SectionCard(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     ElevatedCard(
         colors = CardDefaults.elevatedCardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1424,12 +1455,14 @@ private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Un
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            if (title != null) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             content()
         }
     }

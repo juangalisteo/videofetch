@@ -25,6 +25,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -68,6 +69,7 @@ data class DownloadUiState(
     val searching: Boolean = false,
     val searchError: String? = null,
     val playingResult: SearchResult? = null,
+    val playbackQuality: String = "auto",
     val playbackLoading: Boolean = false,
     val playbackUrls: List<String> = emptyList(),
     val playbackError: String? = null,
@@ -91,6 +93,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private var updateJob: Job? = null
     private var searchJob: Job? = null
     private var playbackJob: Job? = null
+    @Volatile private var lastNotifiedProgress = -1
     private var currentProcessId: String? = null
     @Volatile private var cancelRequested = false
     private var handledInitialShare = false
@@ -373,10 +376,31 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun playSearchResult(result: SearchResult) {
+        startPlayback(result, _state.value.playbackQuality)
+    }
+
+    fun setPlaybackQuality(quality: String) {
+        val result = _state.value.playingResult ?: return
+        if (quality == _state.value.playbackQuality && _state.value.playbackUrls.isNotEmpty()) return
+        startPlayback(result, quality)
+    }
+
+    private fun previewFormat(quality: String): String {
+        val height = when (quality) {
+            "720" -> 720
+            "1080" -> 1080
+            "best" -> 2160
+            else -> 480
+        }
+        return "b[height<=$height][ext=mp4][vcodec!=none][acodec!=none]/b[height<=$height][ext=mp4]/b[height<=$height]/b[ext=mp4][vcodec!=none][acodec!=none]/b"
+    }
+
+    private fun startPlayback(result: SearchResult, quality: String) {
         playbackJob?.cancel()
         _state.update {
             it.copy(
                 playingResult = result,
+                playbackQuality = quality,
                 playbackLoading = true,
                 playbackUrls = emptyList(),
                 playbackError = null,
@@ -387,10 +411,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 val request = YoutubeDLRequest(result.url)
                 request.addOption("--no-warnings")
                 request.addOption("--no-playlist")
-                request.addOption(
-                    "-f",
-                    "b[height<=480][ext=mp4][vcodec!=none][acodec!=none]/b[height<=480][ext=mp4]/b[height<=480]/b[ext=mp4][vcodec!=none][acodec!=none]/b",
-                )
+                request.addOption("-f", previewFormat(quality))
                 request.addOption("-g")
                 val response = YoutubeDL.getInstance().execute(request)
                 val urls = response.out.lines().map { it.trim() }.filter {
@@ -477,7 +498,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 status = app.getString(R.string.downloading, 1, links.size),
             )
         }
-        DownloadService.start(app, app.getString(R.string.downloading_notification))
+        lastNotifiedProgress = 0
+        DownloadService.start(app, app.getString(R.string.downloading_notification), 0)
         val cookiesPath = if (snapshot.cookiesEnabled && snapshot.cookiesAvailable) {
             cookiesFile().takeIf { it.isFile }?.absolutePath
         } else {
@@ -500,6 +522,10 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                             progress = 0f,
                             status = app.getString(R.string.downloading, index + 1, links.size),
                         )
+                    }
+                    if (lastNotifiedProgress != 0) {
+                        lastNotifiedProgress = 0
+                        DownloadService.update(app, 0)
                     }
                     try {
                         val saved = downloadOne(
@@ -574,6 +600,11 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             val response = YoutubeDL.getInstance().execute(request, processId) { progress, _, _ ->
                 val fraction = (progress / 100f).coerceIn(0f, 1f)
                 _state.update { it.copy(progress = fraction) }
+                val percent = (fraction * 100f).roundToInt().coerceIn(0, 100)
+                if (percent != lastNotifiedProgress) {
+                    lastNotifiedProgress = percent
+                    DownloadService.update(app, percent)
+                }
             }
             if (response.exitCode != 0) {
                 val detail = response.err.ifBlank { response.out }.takeLast(400)

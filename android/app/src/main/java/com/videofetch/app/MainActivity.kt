@@ -84,6 +84,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -140,7 +142,9 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 private enum class HomeTab { DOWNLOAD, SEARCH, PLAYLISTS, HISTORY, SETTINGS }
 
@@ -168,6 +172,41 @@ private val DownloadIcon: ImageVector by lazy {
             close()
         }
     }.build()
+}
+
+private val PauseIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Pause",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(6f, 5f)
+            horizontalLineTo(10f)
+            verticalLineTo(19f)
+            horizontalLineTo(6f)
+            close()
+            moveTo(14f, 5f)
+            horizontalLineTo(18f)
+            verticalLineTo(19f)
+            horizontalLineTo(14f)
+            close()
+        }
+    }.build()
+}
+
+private fun formatVideoTime(millis: Long): String {
+    val total = (millis.coerceAtLeast(0L) / 1000L)
+    val hours = total / 3600
+    val minutes = (total % 3600) / 60
+    val seconds = total % 60
+    return if (hours > 0) {
+        String.format("%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format("%d:%02d", minutes, seconds)
+    }
 }
 
 private val HistoryIcon: ImageVector by lazy {
@@ -384,6 +423,8 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                     loading = state.playbackLoading,
                     urls = state.playbackUrls,
                     error = state.playbackError,
+                    quality = state.playbackQuality,
+                    onQuality = viewModel::setPlaybackQuality,
                     onDismiss = viewModel::closePlayer,
                     onAdd = { viewModel.addSearchResultToLinks(result) },
                 )
@@ -764,6 +805,8 @@ private fun VideoPlayerOverlay(
     loading: Boolean,
     urls: List<String>,
     error: String?,
+    quality: String,
+    onQuality: (String) -> Unit,
     onDismiss: () -> Unit,
     onAdd: () -> Unit,
 ) {
@@ -802,7 +845,7 @@ private fun VideoPlayerOverlay(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            urls.isNotEmpty() -> PlayerSurface(urls)
+            urls.isNotEmpty() -> PlayerSurface(urls, quality, onQuality)
         }
         Row(
             modifier = Modifier
@@ -855,11 +898,20 @@ private fun VideoPlayerOverlay(
 }
 
 @Composable
-private fun PlayerSurface(urls: List<String>) {
+private fun PlayerSurface(
+    urls: List<String>,
+    quality: String,
+    onQuality: (String) -> Unit,
+) {
     val context = LocalContext.current
     val exoPlayer = remember { ExoPlayer.Builder(context).build() }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var seekHint by remember { mutableStateOf<String?>(null) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var showQuality by remember { mutableStateOf(false) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var position by remember { mutableStateOf(0L) }
+    var duration by remember { mutableStateOf(0L) }
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -887,6 +939,20 @@ private fun PlayerSurface(urls: List<String>) {
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
     }
+    LaunchedEffect(exoPlayer) {
+        while (isActive) {
+            isPlaying = exoPlayer.isPlaying
+            position = exoPlayer.currentPosition.coerceAtLeast(0L)
+            duration = exoPlayer.duration.let { if (it > 0) it else 0L }
+            delay(250)
+        }
+    }
+    LaunchedEffect(controlsVisible, isPlaying) {
+        if (controlsVisible && isPlaying && !showQuality) {
+            delay(4000)
+            controlsVisible = false
+        }
+    }
     LaunchedEffect(seekHint) {
         if (seekHint != null) {
             delay(700)
@@ -909,27 +975,32 @@ private fun PlayerSurface(urls: List<String>) {
                 factory = { ctx ->
                     val view = PlayerView(ctx).apply {
                         player = exoPlayer
-                        useController = true
+                        useController = false
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
-                        setShowNextButton(false)
-                        setShowPreviousButton(false)
                     }
                     val gestures = GestureDetector(
                         ctx,
                         object : GestureDetector.SimpleOnGestureListener() {
+                            override fun onSingleTapConfirmed(event: MotionEvent): Boolean {
+                                controlsVisible = !controlsVisible
+                                return true
+                            }
+
                             override fun onDoubleTap(event: MotionEvent): Boolean {
                                 val width = view.width.coerceAtLeast(1)
                                 when {
                                     event.x < width / 3f -> {
                                         exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
                                         seekHint = "−10 s"
+                                        controlsVisible = false
                                     }
                                     event.x > width * 2f / 3f -> {
                                         val target = exoPlayer.currentPosition + 10_000L
-                                        val duration = exoPlayer.duration
-                                        exoPlayer.seekTo(if (duration > 0) target.coerceAtMost(duration) else target)
+                                        val total = exoPlayer.duration
+                                        exoPlayer.seekTo(if (total > 0) target.coerceAtMost(total) else target)
                                         seekHint = "+10 s"
+                                        controlsVisible = false
                                     }
                                     else -> exoPlayer.playWhenReady = !exoPlayer.playWhenReady
                                 }
@@ -946,6 +1017,95 @@ private fun PlayerSurface(urls: List<String>) {
                 update = { view -> view.player = exoPlayer },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (controlsVisible) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.55f),
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(64.dp)
+                        .clickable {
+                            exoPlayer.playWhenReady = !exoPlayer.playWhenReady
+                            controlsVisible = true
+                        },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isPlaying) PauseIcon else Icons.Filled.PlayArrow,
+                            contentDescription = if (isPlaying) {
+                                stringResource(R.string.pause)
+                            } else {
+                                stringResource(R.string.search_play)
+                            },
+                            tint = Color.White,
+                            modifier = Modifier.size(36.dp),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
+                            )
+                        )
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Slider(
+                        value = position.coerceIn(0L, maxOf(duration, 1L)).toFloat(),
+                        onValueChange = { exoPlayer.seekTo(it.toLong()) },
+                        valueRange = 0f..maxOf(duration, 1L).toFloat(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color(0xFFFF7A3D),
+                            activeTrackColor = Color(0xFFFF7A3D),
+                            inactiveTrackColor = Color.White.copy(alpha = 0.35f),
+                        ),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val timeColor = Color.White.copy(alpha = 0.85f)
+                        Text(
+                            text = formatVideoTime(position),
+                            color = timeColor,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = RobotoMonoFamily,
+                        )
+                        Text(
+                            text = " / " + formatVideoTime(duration),
+                            color = timeColor,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = RobotoMonoFamily,
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        val qualityLabel = when (quality) {
+                            "480" -> stringResource(R.string.quality_480)
+                            "720" -> stringResource(R.string.quality_720)
+                            "1080" -> stringResource(R.string.quality_1080)
+                            else -> stringResource(R.string.quality_auto)
+                        }
+                        TextButton(
+                            onClick = { showQuality = true },
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Settings,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = qualityLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+                }
+            }
             seekHint?.let { hint ->
                 Surface(
                     color = Color.Black.copy(alpha = 0.72f),
@@ -960,6 +1120,27 @@ private fun PlayerSurface(urls: List<String>) {
                 }
             }
         }
+    }
+    if (showQuality) {
+        ChoiceSheet(
+            title = stringResource(R.string.quality_title),
+            options = listOf(
+                stringResource(R.string.quality_auto) to "auto",
+                stringResource(R.string.quality_480) to "480",
+                stringResource(R.string.quality_720) to "720",
+                stringResource(R.string.quality_1080) to "1080",
+            ),
+            selected = quality,
+            onSelect = {
+                showQuality = false
+                controlsVisible = true
+                onQuality(it)
+            },
+            onDismiss = {
+                showQuality = false
+                controlsVisible = true
+            },
+        )
     }
 }
 
@@ -1864,14 +2045,29 @@ private fun ActionCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (state.downloading) {
-                LinearProgressIndicator(
-                    progress = { state.progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp),
-                    color = colors.primary,
-                    trackColor = colors.surfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LinearProgressIndicator(
+                        progress = { state.progress },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(8.dp),
+                        color = colors.primary,
+                        trackColor = colors.surfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.progress_percent,
+                            (state.progress * 100f).roundToInt().coerceIn(0, 100),
+                        ),
+                        style = typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary,
+                    )
+                }
             }
             Text(
                 text = state.status.ifBlank { stringResource(R.string.ready_status) },

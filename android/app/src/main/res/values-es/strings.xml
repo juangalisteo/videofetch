@@ -95,4 +95,9 @@
     <string name="playback_failed">No se pudo reproducir: %1$s</string>
     <string name="close">Cerrar</string>
     <string name="player_add_download">Añadir a descarga</string>
+    <string name="quality_auto">Auto (480p)</string>
+    <string name="quality_480">480p</string>
+    <string name="pause">Pausar</string>
+    <string name="progress_percent">%1$d %%</string>
+    <string name="downloading_notification_progress">%1$s · %2$d %%</string>
 </resources>

@@ -11,12 +11,16 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.view.WindowCompat
 
 enum class AppTheme {
@@ -149,6 +153,38 @@ private fun brandColorScheme(theme: AppTheme): ColorScheme {
     }
 }
 
+val RobotoFamily = FontFamily(
+    Font(R.font.roboto_regular, FontWeight.Normal),
+    Font(R.font.roboto_medium, FontWeight.Medium),
+    Font(R.font.roboto_semibold, FontWeight.SemiBold),
+    Font(R.font.roboto_bold, FontWeight.Bold),
+)
+
+val RobotoMonoFamily = FontFamily(
+    Font(R.font.roboto_mono_regular, FontWeight.Normal),
+    Font(R.font.roboto_mono_semibold, FontWeight.SemiBold),
+)
+
+private val baseTypography = Typography()
+
+private val VideoFetchTypography = Typography(
+    displayLarge = baseTypography.displayLarge.copy(fontFamily = RobotoFamily),
+    displayMedium = baseTypography.displayMedium.copy(fontFamily = RobotoFamily),
+    displaySmall = baseTypography.displaySmall.copy(fontFamily = RobotoFamily),
+    headlineLarge = baseTypography.headlineLarge.copy(fontFamily = RobotoFamily),
+    headlineMedium = baseTypography.headlineMedium.copy(fontFamily = RobotoFamily),
+    headlineSmall = baseTypography.headlineSmall.copy(fontFamily = RobotoFamily),
+    titleLarge = baseTypography.titleLarge.copy(fontFamily = RobotoFamily),
+    titleMedium = baseTypography.titleMedium.copy(fontFamily = RobotoFamily),
+    titleSmall = baseTypography.titleSmall.copy(fontFamily = RobotoFamily),
+    bodyLarge = baseTypography.bodyLarge.copy(fontFamily = RobotoFamily),
+    bodyMedium = baseTypography.bodyMedium.copy(fontFamily = RobotoFamily),
+    bodySmall = baseTypography.bodySmall.copy(fontFamily = RobotoFamily),
+    labelLarge = baseTypography.labelLarge.copy(fontFamily = RobotoFamily),
+    labelMedium = baseTypography.labelMedium.copy(fontFamily = RobotoFamily),
+    labelSmall = baseTypography.labelSmall.copy(fontFamily = RobotoFamily),
+)
+
 @Composable
 fun VideoFetchTheme(theme: AppTheme, content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -174,7 +210,7 @@ fun VideoFetchTheme(theme: AppTheme, content: @Composable () -> Unit) {
             }
         }
     }
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    MaterialTheme(colorScheme = colorScheme, typography = VideoFetchTypography, content = content)
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

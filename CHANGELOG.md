@@ -17,6 +17,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - **Theme selector: Light / Dark (original) / AMOLED** on Windows and Android, remembered in settings; Android adds **Dynamic** (Material You wallpaper colors on Android 12+).
 - Android UI reimagined with Material 3: floating bottom navigation with Download, Playlists, History and Settings; focused home screen with only links, summary and download action; tonal cards and Material typography/roles.
 - Android **Cookies import**: pick a Netscape `cookies.txt` file, enable/disable it and remove it from Settings; yt-dlp uses it for private or restricted videos.
+- Android bundles **Roboto** and **Roboto Mono** (Google Fonts) for all Material typography and log text, working offline; license files in `android/licenses/`.
 - Android Settings rebuilt as a grouped Material list with bottom-sheet pickers for format, quality, subtitle language and theme; engine section holds silent auto-update on launch (default on) and manual yt-dlp update; persistent activity history.
 - Windows: Fluent-inspired keyboard focus and visible focus rings on buttons, segmented selectors
   and toggles; improved contrast for secondary text.

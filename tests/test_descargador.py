@@ -1,5 +1,4 @@
 import io
-import shutil
 import sys
 import tempfile
 import unittest
@@ -456,6 +455,14 @@ class TestLinks(unittest.TestCase):
         self.assertEqual(d.normalize_link("  HtTp://example.com  "), "http://example.com")
         self.assertIsNone(d.normalize_link("youtube.com/watch?v=1"))
         self.assertIsNone(d.normalize_link(""))
+
+
+class TestWhisperModels(unittest.TestCase):
+    def test_valid_whisper_model(self):
+        self.assertEqual(d.valid_whisper_model("medium"), "medium")
+        self.assertEqual(d.valid_whisper_model("base"), "base")
+        self.assertEqual(d.valid_whisper_model("unknown"), "small")
+        self.assertEqual(d.valid_whisper_model(None), "small")
 
 
 class TestTools(unittest.TestCase):

@@ -289,7 +289,7 @@ class Segmented(tk.Canvas):
         off = self.state == "disabled"
         rounded_rect(self, 1, 1, self.w - 1, self.h - 1, self.radius, fill=FIELD, outline=BORDER)
         left = self.inset
-        for i, (text, width) in enumerate(zip(self.options, self.widths)):
+        for i, (text, width) in enumerate(zip(self.options, self.widths, strict=True)):
             if i == self.index:
                 rounded_rect(self, left, self.inset, left + width, self.h - self.inset, self.radius - px(3),
                              fill=RAISED if off else ACCENT, outline=RAISED if off else ACCENT)
@@ -662,7 +662,12 @@ def links_from_file(path):
     """Reads links from a text file: full URLs or bare domains, one per line."""
     try:
         text = Path(path).read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeError):
+    except UnicodeError:
+        try:
+            text = Path(path).read_text(encoding="utf-16")
+        except (OSError, UnicodeError):
+            return []
+    except OSError:
         return []
     links = []
     for raw in text.splitlines():
@@ -945,7 +950,7 @@ class ReduceScreen:
 
     # ── Switching screens ──
     def open_reduce(self):
-        if self.running or self.updating or self.checking_updates:
+        if self.running or self.updating:
             return
         if self.r_area is None:
             self.build_reduce_ui()
@@ -1633,7 +1638,7 @@ class App(ReduceScreen):
         self.playlists = Toggle(row, t("playlists"), value=bool(load_settings().get("playlists")),
                                 command=self.on_playlists)
         self.playlists.pack(side="right", padx=(0, px(6)))
-        self.on_format(format_index)
+        self.on_format(format_index, save=False)
 
         divider()
         eyebrow(body, "04", t("file_name")).pack(anchor="w", pady=(0, px(10)))
@@ -1722,6 +1727,7 @@ class App(ReduceScreen):
         self.copy_icon.place(relx=1.0, x=-px(18), y=px(2), anchor="ne")
 
         self.card, self.frame = card, frame
+        self.update_tools_state()
 
     def required_height(self):
         """Real height the window needs (rounded cards are measured separately)."""
@@ -1801,7 +1807,7 @@ class App(ReduceScreen):
 
     def on_language(self, index):
         """Switches the language and redraws the window without losing what was typed."""
-        if self.running or self.updating or self.checking_updates:
+        if self.running or self.updating:
             return
         keep = dict(
             lines=int(self.urls.cget("height")),
@@ -1840,8 +1846,9 @@ class App(ReduceScreen):
     def audio(self):
         return self.media.current() == 1
 
-    def on_format(self, index):
-        save_settings(format=FORMAT_KEYS[index])
+    def on_format(self, index, save=True):
+        if save:
+            save_settings(format=FORMAT_KEYS[index])
         self.format_hint.set(format_hints()[index])
         self.quality.configure(state="disabled" if self.audio() else "normal")
         self.update_quality_hint()
@@ -1850,7 +1857,7 @@ class App(ReduceScreen):
         self.dot.itemconfigure("dot", fill=color)
 
     def shortcut(self, event=None):
-        if not (self.running or self.updating or self.checking_updates):
+        if not (self.running or self.updating):
             self.start()
         return "break"
 
@@ -1862,7 +1869,7 @@ class App(ReduceScreen):
         return "break"
 
     def shortcut_load_file(self, event=None):
-        if not (self.running or self.reducing or self.updating or self.checking_updates):
+        if not (self.running or self.reducing or self.updating):
             self.load_links_file()
         return "break"
 
@@ -1893,7 +1900,7 @@ class App(ReduceScreen):
             self.insert_links(text, "insert")
 
     def load_links_file(self):
-        if self.running or self.reducing or self.updating or self.checking_updates:
+        if self.running or self.reducing or self.updating:
             return
         chosen = filedialog.askopenfilename(
             parent=self.root, title=t("choose_links_file"),
@@ -2020,7 +2027,7 @@ class App(ReduceScreen):
         return short_name(str(self.destination), 56)
 
     def choose_folder(self):
-        if self.running or self.reducing or self.updating or self.checking_updates:
+        if self.running or self.reducing or self.updating:
             return
         initial = self.destination if self.destination.is_dir() else DOWNLOADS
         chosen = filedialog.askdirectory(parent=self.root, title=t("choose_folder_title"),
@@ -2165,7 +2172,7 @@ class App(ReduceScreen):
 
     # ── Download ──
     def start(self):
-        if self.running or self.updating or self.checking_updates:
+        if self.running or self.updating:
             return
         lines = unique_link_lines(
             [line.strip() for line in self.urls.get("1.0", "end").splitlines() if line.strip()])
@@ -2471,7 +2478,7 @@ class App(ReduceScreen):
         Button(actions, t("close"), win.destroy, height=38, padx=16).pack(side="right")
         use_button = Button(actions, t("history_use_link"), use_link, height=38, padx=16)
         use_button.pack(side="right", padx=(0, px(6)))
-        if self.running or self.reducing or self.updating or self.checking_updates:
+        if self.running or self.reducing or self.updating:
             use_button.configure(state="disabled")
         Button(actions, t("open_folder"), open_selected, height=38, padx=12).pack(side="right", padx=(0, px(6)))
         Button(actions, t("open_file"), open_selected_file, height=38, padx=12).pack(side="right", padx=(0, px(6)))

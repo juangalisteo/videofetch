@@ -17,7 +17,10 @@ import sys
 from pathlib import Path
 
 LANGUAGES = ["es", "en"]
-SETTINGS = Path(__file__).resolve().parent / "videofetch_ajustes.json"
+if getattr(sys, "frozen", False):
+    SETTINGS = Path(sys.executable).resolve().parent / "APP" / "videofetch_ajustes.json"
+else:
+    SETTINGS = Path(__file__).resolve().parent / "videofetch_ajustes.json"
 
 TEXTS = {
     # ── Window: header and intro ──

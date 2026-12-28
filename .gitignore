@@ -29,3 +29,6 @@ __pycache__/
 # Archivos de Windows
 Thumbs.db
 desktop.ini
+
+# Prefix de Wine para pruebas locales
+.wine-videofetch/

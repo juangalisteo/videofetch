@@ -1,0 +1,85 @@
+name: Windows EXE
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "APP/**"
+      - "windows/**"
+      - "requirements.txt"
+      - ".github/workflows/windows-exe.yml"
+  push:
+    branches: [main]
+    paths:
+      - "APP/**"
+      - "windows/**"
+      - "requirements.txt"
+      - ".github/workflows/windows-exe.yml"
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+      - name: Download bundled tools
+        shell: bash
+        run: |
+          mkdir -p build-tools
+          curl -fL -o build-tools/ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+          powershell -NoProfile -Command "Expand-Archive -Path build-tools/ffmpeg.zip -DestinationPath build-tools/ffmpeg -Force"
+          cp "$(find build-tools/ffmpeg -name ffmpeg.exe | head -1)" build-tools/ffmpeg.exe
+          cp "$(find build-tools/ffmpeg -name ffprobe.exe | head -1)" build-tools/ffprobe.exe
+          curl -fL -o build-tools/node.exe https://nodejs.org/dist/v22.14.0/win-x64/node.exe
+          ls -lh build-tools
+      - name: Build VideoFetch.exe
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --clean --windowed --name VideoFetch --onedir \
+            --paths APP \
+            --hidden-import descargador --hidden-import idiomas \
+            --collect-all tkinterdnd2 \
+            --collect-all yt_dlp --collect-all yt_dlp_ejs \
+            --collect-all faster_whisper --collect-all ctranslate2 \
+            --collect-all av --collect-all onnxruntime \
+            --collect-all tokenizers --collect-all deep_translator --collect-all curl_cffi \
+            --add-data "APP/videofetch.ico;." \
+            --add-binary "build-tools/ffmpeg.exe;tools" \
+            --add-binary "build-tools/ffprobe.exe;tools" \
+            --add-binary "build-tools/node.exe;tools" \
+            --icon APP/videofetch.ico \
+            APP/interfaz.py
+      - name: Package zip
+        shell: bash
+        run: |
+          VERSION=$(python -c "import re; print(re.search(r'APP_VERSION = \"([^\"]+)\"', open('APP/interfaz.py', encoding='utf-8').read()).group(1))")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p package/VideoFetch
+          cp -r dist/VideoFetch/. package/VideoFetch/
+          cp 00_LEEME.txt 00_README_EN.txt LICENSE package/VideoFetch/
+          python windows/make_zip.py package/VideoFetch "dist/VideoFetch-$VERSION-windows-x64.zip"
+          ls -lh dist/*windows-x64.zip
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: videofetch-windows-exe
+          path: dist/*windows-x64.zip
+      - name: Upload EXE to GitHub Release
+        if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" dist/*windows-x64.zip --clobber --repo "${{ github.repository }}"

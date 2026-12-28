@@ -65,6 +65,12 @@
 | **Destination folder** | `DOWNLOADS\` by default; use **Change folder** to pick another one, remembered for next time. The **Open when done** toggle opens the folder when it finishes. |
 | **History** | **History** button with the last 50 downloads: open their folder or put the link back in the list. Stored only on your computer. |
 
+## Portable EXE (Windows)
+
+Download **`VideoFetch-2.0.0-windows-x64.zip`** from [Releases](../../releases), unzip the folder and run **`VideoFetch.exe`**.
+
+It includes Python, yt-dlp, FFmpeg/ffprobe and Node: no Python installation or `02_ACTUALIZAR.cmd` needed. Settings, history and activity live in `APP\` beside the exe and downloads go to `DOWNLOADS\`. The exe is not code-signed, so SmartScreen may ask for confirmation (**More info → Run anyway**).
+
 ## Requirements
 
 - **Windows 10 or 11**

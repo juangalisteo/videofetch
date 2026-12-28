@@ -2,14 +2,14 @@
 <resources>
     <string name="app_name">VideoFetch</string>
     <string name="tagline">Your videos, on your device</string>
-    <string name="links_title">01 · LINKS</string>
+    <string name="links_title">Links</string>
     <string name="links_hint">One link per line · Duplicates are downloaded once</string>
     <string name="paste">Paste</string>
     <string name="clear">Clear</string>
-    <string name="format_title">02 · FORMAT</string>
+    <string name="format_title">Format</string>
     <string name="format_mp4">MP4  Video</string>
     <string name="format_mp3">MP3  Audio</string>
-    <string name="quality_title">03 · QUALITY</string>
+    <string name="quality_title">Quality</string>
     <string name="quality_720">720p</string>
     <string name="quality_1080">1080p</string>
     <string name="quality_best">Best</string>
@@ -31,7 +31,7 @@
     <string name="engine_failed">Could not start the download engine: %1$s</string>
     <string name="saved_in">Saved in %1$s</string>
     <string name="version_label">v2.0.0 · Android</string>
-    <string name="subtitles_title">04 · SUBTITLES</string>
+    <string name="subtitles_title">Subtitles</string>
     <string name="subtitles_note">SRT from the site in Spanish or English · AI Whisper coming later</string>
     <string name="no_subtitles">No subtitles found on the site.</string>
     <string name="editor_ready_note">MP4 H.264 + AAC when available · 720p/1080p/Best · Vertical videos</string>
@@ -39,8 +39,9 @@
     <string name="downloading_notification">Downloading in background</string>
     <string name="playlist_toggle">Playlist</string>
     <string name="playlist_hint">Download every video in a playlist</string>
-    <string name="theme_title">05 · THEME</string>
+    <string name="theme_title">Theme</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_amoled">AMOLED</string>
+    <string name="theme_dynamic">Dynamic</string>
 </resources>

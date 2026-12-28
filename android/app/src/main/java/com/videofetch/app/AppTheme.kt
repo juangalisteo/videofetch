@@ -3,21 +3,24 @@ package com.videofetch.app
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 enum class AppTheme {
-    LIGHT, DARK, AMOLED;
+    LIGHT, DARK, AMOLED, DYNAMIC;
 
     companion object {
         fun fromStorage(value: String?): AppTheme =
@@ -27,166 +30,155 @@ enum class AppTheme {
     }
 }
 
-data class VideoFetchPalette(
-    val background: Color,
-    val surface: Color,
-    val field: Color,
-    val raised: Color,
-    val border: Color,
-    val text: Color,
-    val muted: Color,
-    val accent: Color,
-    val onAccent: Color,
-    val accentText: Color,
-    val success: Color,
-    val warning: Color,
-    val danger: Color,
-    val isDark: Boolean,
-)
-
-private val LightPalette = VideoFetchPalette(
-    background = Color(0xFFF4F4F5),
-    surface = Color(0xFFFFFFFF),
-    field = Color(0xFFFFFFFF),
-    raised = Color(0xFFE9E9EE),
-    border = Color(0xFFD4D4D8),
-    text = Color(0xFF18181B),
-    muted = Color(0xFF52525B),
-    accent = Color(0xFFFF5A1F),
-    onAccent = Color(0xFF0B0B0C),
-    accentText = Color(0xFFB93A0B),
-    success = Color(0xFF15803D),
-    warning = Color(0xFFB45309),
-    danger = Color(0xFFB91C1C),
-    isDark = false,
-)
-
-private val DarkPalette = VideoFetchPalette(
-    background = Color(0xFF0B0B0C),
-    surface = Color(0xFF121214),
-    field = Color(0xFF18181B),
-    raised = Color(0xFF202024),
-    border = Color(0xFF26262B),
-    text = Color(0xFFF4F4F5),
-    muted = Color(0xFFA1A1AA),
-    accent = Color(0xFFFF5A1F),
-    onAccent = Color(0xFF0B0B0C),
-    accentText = Color(0xFFFF5A1F),
-    success = Color(0xFF34D399),
-    warning = Color(0xFFFBBF24),
-    danger = Color(0xFFF87171),
-    isDark = true,
-)
-
-private val AmoledPalette = VideoFetchPalette(
-    background = Color(0xFF000000),
-    surface = Color(0xFF070708),
-    field = Color(0xFF0C0C0E),
-    raised = Color(0xFF151518),
-    border = Color(0xFF242429),
-    text = Color(0xFFF4F4F5),
-    muted = Color(0xFFA1A1AA),
-    accent = Color(0xFFFF5A1F),
-    onAccent = Color(0xFF000000),
-    accentText = Color(0xFFFF5A1F),
-    success = Color(0xFF34D399),
-    warning = Color(0xFFFBBF24),
-    danger = Color(0xFFF87171),
-    isDark = true,
-)
-
-fun paletteFor(theme: AppTheme): VideoFetchPalette = when (theme) {
-    AppTheme.LIGHT -> LightPalette
-    AppTheme.DARK -> DarkPalette
-    AppTheme.AMOLED -> AmoledPalette
-}
-
-val LocalVideoFetchPalette = staticCompositionLocalOf { DarkPalette }
-
-private fun schemeFor(palette: VideoFetchPalette): ColorScheme {
-    val base = if (palette.isDark) {
-        darkColorScheme(
-            primary = palette.accent,
-            onPrimary = palette.onAccent,
-            secondary = palette.accent,
-            onSecondary = palette.onAccent,
-            secondaryContainer = palette.accent,
-            onSecondaryContainer = palette.onAccent,
-            tertiary = palette.accent,
-            onTertiary = palette.onAccent,
-            background = palette.background,
-            onBackground = palette.text,
-            surface = palette.surface,
-            onSurface = palette.text,
-            surfaceVariant = palette.field,
-            onSurfaceVariant = palette.muted,
-            surfaceTint = palette.accent,
-            inverseSurface = palette.text,
-            inverseOnSurface = palette.background,
-            error = palette.danger,
-            onError = Color.Black,
-            outline = palette.border,
-            outlineVariant = palette.border,
+private fun brandColorScheme(theme: AppTheme): ColorScheme {
+    return when (theme) {
+        AppTheme.LIGHT -> lightColorScheme(
+            primary = Color(0xFFB93A0B),
+            onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFFFDBCB),
+            onPrimaryContainer = Color(0xFF3A1200),
+            secondary = Color(0xFF8B4F3F),
+            onSecondary = Color(0xFFFFFFFF),
+            secondaryContainer = Color(0xFFFF5A1F),
+            onSecondaryContainer = Color(0xFF0B0B0C),
+            tertiary = Color(0xFF4A6B3F),
+            onTertiary = Color(0xFFFFFFFF),
+            tertiaryContainer = Color(0xFFD8E8C8),
+            onTertiaryContainer = Color(0xFF16260F),
+            background = Color(0xFFF9F6F4),
+            onBackground = Color(0xFF1D1B1A),
+            surface = Color(0xFFF9F6F4),
+            onSurface = Color(0xFF1D1B1A),
+            surfaceVariant = Color(0xFFEDE5E0),
+            onSurfaceVariant = Color(0xFF4F453F),
+            surfaceTint = Color(0xFFB93A0B),
+            inverseSurface = Color(0xFF322F2D),
+            inverseOnSurface = Color(0xFFF5EFED),
+            inversePrimary = Color(0xFFFFB59B),
+            error = Color(0xFFB3261E),
+            onError = Color(0xFFFFFFFF),
+            errorContainer = Color(0xFFF9DEDC),
+            onErrorContainer = Color(0xFF410E0B),
+            outline = Color(0xFF81756F),
+            outlineVariant = Color(0xFFD3C4BD),
             scrim = Color.Black,
+            surfaceBright = Color(0xFFFCF8F6),
+            surfaceDim = Color(0xFFDCD6D2),
+            surfaceContainerLowest = Color(0xFFFFFFFF),
+            surfaceContainerLow = Color(0xFFFFFFFF),
+            surfaceContainer = Color(0xFFF3EEEB),
+            surfaceContainerHigh = Color(0xFFEDE7E3),
+            surfaceContainerHighest = Color(0xFFE7E0DC),
         )
-    } else {
-        lightColorScheme(
-            primary = palette.accent,
-            onPrimary = palette.onAccent,
-            secondary = palette.accent,
-            onSecondary = palette.onAccent,
-            secondaryContainer = palette.accent,
-            onSecondaryContainer = palette.onAccent,
-            tertiary = palette.accent,
-            onTertiary = palette.onAccent,
-            background = palette.background,
-            onBackground = palette.text,
-            surface = palette.surface,
-            onSurface = palette.text,
-            surfaceVariant = palette.field,
-            onSurfaceVariant = palette.muted,
-            surfaceTint = palette.accent,
-            inverseSurface = palette.text,
-            inverseOnSurface = palette.background,
-            error = palette.danger,
-            onError = Color.White,
-            outline = palette.border,
-            outlineVariant = palette.border,
+        AppTheme.AMOLED -> darkColorScheme(
+            primary = Color(0xFFFF5A1F),
+            onPrimary = Color(0xFF000000),
+            primaryContainer = Color(0xFF3A1405),
+            onPrimaryContainer = Color(0xFFFFDBCB),
+            secondary = Color(0xFFFFB59B),
+            onSecondary = Color(0xFF561F0A),
+            secondaryContainer = Color(0xFFFF5A1F),
+            onSecondaryContainer = Color(0xFF000000),
+            tertiary = Color(0xFF34D399),
+            onTertiary = Color(0xFF003824),
+            tertiaryContainer = Color(0xFF0C3B2C),
+            onTertiaryContainer = Color(0xFFB9F5D8),
+            background = Color(0xFF000000),
+            onBackground = Color(0xFFF4F4F5),
+            surface = Color(0xFF000000),
+            onSurface = Color(0xFFF4F4F5),
+            surfaceVariant = Color(0xFF1A1A1D),
+            onSurfaceVariant = Color(0xFFC4C4CE),
+            surfaceTint = Color(0xFFFF5A1F),
+            inverseSurface = Color(0xFFF4F4F5),
+            inverseOnSurface = Color(0xFF0B0B0C),
+            inversePrimary = Color(0xFFFFB59B),
+            error = Color(0xFFF2B8B5),
+            onError = Color(0xFF601410),
+            errorContainer = Color(0xFF8C1D18),
+            onErrorContainer = Color(0xFFF9DEDC),
+            outline = Color(0xFF8A8A95),
+            outlineVariant = Color(0xFF2A2A30),
             scrim = Color.Black,
+            surfaceBright = Color(0xFF242428),
+            surfaceDim = Color(0xFF000000),
+            surfaceContainerLowest = Color(0xFF000000),
+            surfaceContainerLow = Color(0xFF070708),
+            surfaceContainer = Color(0xFF0B0B0D),
+            surfaceContainerHigh = Color(0xFF121214),
+            surfaceContainerHighest = Color(0xFF1A1A1D),
+        )
+        else -> darkColorScheme(
+            primary = Color(0xFFFF5A1F),
+            onPrimary = Color(0xFF0B0B0C),
+            primaryContainer = Color(0xFF4A1C0A),
+            onPrimaryContainer = Color(0xFFFFDBCB),
+            secondary = Color(0xFFFFB59B),
+            onSecondary = Color(0xFF561F0A),
+            secondaryContainer = Color(0xFFFF5A1F),
+            onSecondaryContainer = Color(0xFF0B0B0C),
+            tertiary = Color(0xFF34D399),
+            onTertiary = Color(0xFF003824),
+            tertiaryContainer = Color(0xFF0C3B2C),
+            onTertiaryContainer = Color(0xFFB9F5D8),
+            background = Color(0xFF0B0B0C),
+            onBackground = Color(0xFFF4F4F5),
+            surface = Color(0xFF0B0B0C),
+            onSurface = Color(0xFFF4F4F5),
+            surfaceVariant = Color(0xFF1C1C20),
+            onSurfaceVariant = Color(0xFFC4C4CE),
+            surfaceTint = Color(0xFFFF5A1F),
+            inverseSurface = Color(0xFFF4F4F5),
+            inverseOnSurface = Color(0xFF0B0B0C),
+            inversePrimary = Color(0xFFFFB59B),
+            error = Color(0xFFF2B8B5),
+            onError = Color(0xFF601410),
+            errorContainer = Color(0xFF8C1D18),
+            onErrorContainer = Color(0xFFF9DEDC),
+            outline = Color(0xFF8A8A95),
+            outlineVariant = Color(0xFF2E2E33),
+            scrim = Color.Black,
+            surfaceBright = Color(0xFF2B2B30),
+            surfaceDim = Color(0xFF0B0B0C),
+            surfaceContainerLowest = Color(0xFF070708),
+            surfaceContainerLow = Color(0xFF121214),
+            surfaceContainer = Color(0xFF161619),
+            surfaceContainerHigh = Color(0xFF202024),
+            surfaceContainerHighest = Color(0xFF2A2A2F),
         )
     }
-    return base.copy(
-        surfaceContainer = palette.surface,
-        surfaceContainerLow = palette.surface,
-        surfaceContainerLowest = palette.background,
-        surfaceContainerHigh = palette.raised,
-        surfaceContainerHighest = palette.raised,
-        surfaceBright = palette.surface,
-        surfaceDim = palette.background,
-    )
+}
+
+@Composable
+fun VideoFetchTheme(theme: AppTheme, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val systemDark = isSystemInDarkTheme()
+    val colorScheme = when (theme) {
+        AppTheme.DYNAMIC -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (systemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            } else {
+                brandColorScheme(if (systemDark) AppTheme.DARK else AppTheme.LIGHT)
+            }
+        }
+        else -> brandColorScheme(theme)
+    }
+    val darkTheme = colorScheme.background.luminance() < 0.5f
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = view.context.findActivity()?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+    }
+    MaterialTheme(colorScheme = colorScheme, content = content)
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
-}
-
-@Composable
-fun VideoFetchTheme(theme: AppTheme, content: @Composable () -> Unit) {
-    val palette = paletteFor(theme)
-    val colorScheme = schemeFor(palette)
-    val view = LocalView.current
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = view.context.findActivity()?.window ?: return@SideEffect
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !palette.isDark
-                isAppearanceLightNavigationBars = !palette.isDark
-            }
-        }
-    }
-    CompositionLocalProvider(LocalVideoFetchPalette provides palette) {
-        MaterialTheme(colorScheme = colorScheme, content = content)
-    }
 }

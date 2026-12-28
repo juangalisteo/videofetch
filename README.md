@@ -174,7 +174,7 @@ VIDEOFETCH
 
 ## Android
 
-Native Kotlin + Jetpack Compose + Material 3 app using `youtubedl-android` and bundled FFmpeg (v2.0.0). Includes sharing/pasting links, editor-ready MP4 (H.264 + AAC), MP3, 720p/1080p/Best, playlists, SRT subtitles ES/EN, foreground downloads, unique names, failed-link retry, in-app yt-dlp update and Light/Dark/AMOLED themes. Every release includes a debuggable debug APK and a signed non-debuggable release APK. Local Whisper AI is not available yet.
+Native Kotlin + Jetpack Compose + Material 3 app using `youtubedl-android` and bundled FFmpeg (v2.0.0). Includes sharing/pasting links, editor-ready MP4 (H.264 + AAC), MP3, 720p/1080p/Best, playlists, SRT subtitles ES/EN, foreground downloads, unique names, failed-link retry, in-app yt-dlp update and Light/Dark/AMOLED/Dynamic (Material You) themes with a full Material 3 redesign. Every release includes a debuggable debug APK and a signed non-debuggable release APK. Local Whisper AI is not available yet.
 
 Code, status and build: [`android/README.md`](android/README.md).
 

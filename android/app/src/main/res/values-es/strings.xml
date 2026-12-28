@@ -2,14 +2,14 @@
 <resources>
     <string name="app_name">VideoFetch</string>
     <string name="tagline">Tus vídeos, en tu dispositivo</string>
-    <string name="links_title">01 · ENLACES</string>
+    <string name="links_title">Enlaces</string>
     <string name="links_hint">Un enlace por línea · Los repetidos se descargan una vez</string>
     <string name="paste">Pegar</string>
     <string name="clear">Limpiar</string>
-    <string name="format_title">02 · FORMATO</string>
+    <string name="format_title">Formato</string>
     <string name="format_mp4">MP4  Vídeo</string>
     <string name="format_mp3">MP3  Audio</string>
-    <string name="quality_title">03 · CALIDAD</string>
+    <string name="quality_title">Calidad</string>
     <string name="quality_720">720p</string>
     <string name="quality_1080">1080p</string>
     <string name="quality_best">Máxima</string>
@@ -31,7 +31,7 @@
     <string name="engine_failed">No se pudo iniciar el motor de descarga: %1$s</string>
     <string name="saved_in">Guardado en %1$s</string>
     <string name="version_label">v2.0.0 · Android</string>
-    <string name="subtitles_title">04 · SUBTÍTULOS</string>
+    <string name="subtitles_title">Subtítulos</string>
     <string name="subtitles_note">SRT de la web en español o inglés · Whisper IA más adelante</string>
     <string name="no_subtitles">La web no ofrece subtítulos.</string>
     <string name="editor_ready_note">MP4 H.264 + AAC si existe · 720p/1080p/Máxima · Vídeos verticales</string>
@@ -39,8 +39,9 @@
     <string name="downloading_notification">Descargando en segundo plano</string>
     <string name="playlist_toggle">Lista</string>
     <string name="playlist_hint">Descargar todos los vídeos de una lista</string>
-    <string name="theme_title">05 · TEMA</string>
+    <string name="theme_title">Tema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
     <string name="theme_amoled">AMOLED</string>
+    <string name="theme_dynamic">Dinámico</string>
 </resources>

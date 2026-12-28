@@ -14,7 +14,8 @@ y versiones según [Semantic Versioning](https://semver.org/lang/es/).
   720p/1080p/Máxima, listas, subtítulos SRT ES/EN, descarga en segundo plano con notificación,
   guardado en MediaStore sin sobrescribir, reintentar fallidos y actualizar yt-dlp.
 - Las releases Android incluyen **APK debug (debuggable)** y **APK release firmada no debuggable**.
-- **Selector de tema: Claro / Oscuro (el original) / AMOLED** en Windows y Android, guardado en ajustes.
+- **Selector de tema: Claro / Oscuro (el original) / AMOLED** en Windows y Android, guardado en ajustes; Android añade **Dinámico** (colores del fondo de pantalla de Material You en Android 12+).
+- Interfaz Android reimaginada con Material 3: LargeTopAppBar, tarjetas tonales, tipografía/roles Material, chips de tema con FlowRow y controles estándar.
 - Windows: foco de teclado al estilo Fluent y anillo de foco visible en botones, selectores y toggles;
   mejor contraste del texto secundario.
 - Android: `SegmentedButton` y `FilterChip` Material 3, objetivos táctiles de 48 dp, estado accesible,

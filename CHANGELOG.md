@@ -14,7 +14,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
   playlists, SRT subtitles ES/EN, foreground downloads with notification, MediaStore output with
   unique names, failed-link retry and in-app yt-dlp update.
 - Android releases include both **debuggable debug APK** and **signed non-debuggable release APK**.
-- **Theme selector: Light / Dark (original) / AMOLED** on Windows and Android, remembered in settings.
+- **Theme selector: Light / Dark (original) / AMOLED** on Windows and Android, remembered in settings; Android adds **Dynamic** (Material You wallpaper colors on Android 12+).
+- Android UI reimagined with Material 3: LargeTopAppBar, tonal cards, Material typography/roles, FlowRow theme chips and standard Material controls.
 - Windows: Fluent-inspired keyboard focus and visible focus rings on buttons, segmented selectors
   and toggles; improved contrast for secondary text.
 - Android: Material 3 `SegmentedButton`, `FilterChip`, 48 dp touch targets, live-region status,

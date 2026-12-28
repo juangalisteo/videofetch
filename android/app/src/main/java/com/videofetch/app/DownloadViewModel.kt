@@ -3,7 +3,10 @@ package com.videofetch.app
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import java.net.HttpURLConnection
+import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
@@ -220,47 +223,12 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
         searchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val request = YoutubeDLRequest(
-                    "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8")
-                )
-                request.addOption("--flat-playlist")
-                request.addOption("--dump-single-json")
-                request.addOption("--playlist-end", 20)
-                request.addOption("--no-warnings")
-                request.addOption("--socket-timeout", 15)
-                val response = YoutubeDL.getInstance().execute(request)
-                if (response.exitCode != 0) {
-                    throw RuntimeException(response.err.ifBlank { response.out }.takeLast(300))
+                val direct = try {
+                    searchYouTubeDirect(query)
+                } catch (e: Exception) {
+                    emptyList()
                 }
-                val entries = JSONObject(response.out).optJSONArray("entries") ?: JSONArray()
-                val results = buildList {
-                    for (index in 0 until entries.length()) {
-                        val entry = entries.optJSONObject(index) ?: continue
-                        val id = entry.optString("id")
-                        if (id.length != 11 || id.startsWith("UC")) continue
-                        val title = entry.optString("title").trim()
-                        if (title.isEmpty()) continue
-                        val channel = entry.optString("channel").ifBlank {
-                            entry.optString("uploader")
-                        }.trim()
-                        val seconds = entry.optDouble("duration", -1.0)
-                        val duration = if (seconds.isFinite() && seconds > 0) {
-                            formatDuration(seconds.toInt())
-                        } else {
-                            ""
-                        }
-                        add(
-                            SearchResult(
-                                id = id,
-                                title = title,
-                                channel = channel,
-                                duration = duration,
-                                url = "https://www.youtube.com/watch?v=$id",
-                                thumbnailUrl = "https://i.ytimg.com/vi/$id/mqdefault.jpg",
-                            )
-                        )
-                    }
-                }
+                val results = if (direct.isNotEmpty()) direct else searchYouTubeWithYtDlp(query)
                 _state.update {
                     it.copy(
                         searching = false,
@@ -277,6 +245,124 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                         searchError = app.getString(R.string.search_failed, e.message ?: e.javaClass.simpleName),
                     )
                 }
+            }
+        }
+    }
+
+    private fun searchYouTubeDirect(query: String): List<SearchResult> {
+        val connection = URL(
+            "https://www.youtube.com/youtubei/v1/search?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8&prettyPrint=false"
+        ).openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 10000
+        connection.readTimeout = 12000
+        connection.doOutput = true
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.setRequestProperty("Accept-Language", "es-ES,es;q=0.9,en;q=0.8")
+        connection.setRequestProperty(
+            "User-Agent",
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+        )
+        val language = if (Locale.getDefault().language == "es") "es" else "en"
+        val body = JSONObject().apply {
+            put(
+                "context",
+                JSONObject().apply {
+                    put(
+                        "client",
+                        JSONObject().apply {
+                            put("clientName", "WEB")
+                            put("clientVersion", "2.20240101.00.00")
+                            put("hl", language)
+                            put("gl", "ES")
+                        },
+                    )
+                },
+            )
+            put("query", query)
+        }.toString()
+        connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        if (connection.responseCode !in 200..299) {
+            throw RuntimeException("HTTP ${connection.responseCode}")
+        }
+        val payload = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        return parseInnertubeSearch(JSONObject(payload))
+    }
+
+    private fun parseInnertubeSearch(root: JSONObject): List<SearchResult> {
+        val results = mutableListOf<SearchResult>()
+        val sections = root.optJSONObject("contents")
+            ?.optJSONObject("twoColumnSearchResultsRenderer")
+            ?.optJSONObject("primaryContents")
+            ?.optJSONObject("sectionListRenderer")
+            ?.optJSONArray("contents") ?: return results
+        outer@ for (i in 0 until sections.length()) {
+            val items = sections.optJSONObject(i)
+                ?.optJSONObject("itemSectionRenderer")
+                ?.optJSONArray("contents") ?: continue
+            for (j in 0 until items.length()) {
+                val video = items.optJSONObject(j)?.optJSONObject("videoRenderer") ?: continue
+                val id = video.optString("videoId")
+                if (id.length != 11) continue
+                val title = video.optJSONObject("title")
+                    ?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")?.trim()
+                    ?: video.optJSONObject("title")?.optString("simpleText")?.trim().orEmpty()
+                if (title.isEmpty()) continue
+                val channel = video.optJSONObject("ownerText")
+                    ?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")?.trim()
+                    ?: video.optJSONObject("longBylineText")
+                        ?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")?.trim().orEmpty()
+                val duration = video.optJSONObject("lengthText")?.optString("simpleText")?.trim().orEmpty()
+                results.add(
+                    SearchResult(
+                        id = id,
+                        title = title,
+                        channel = channel,
+                        duration = duration,
+                        url = "https://www.youtube.com/watch?v=$id",
+                        thumbnailUrl = "https://i.ytimg.com/vi/$id/mqdefault.jpg",
+                    )
+                )
+                if (results.size >= 20) break@outer
+            }
+        }
+        return results
+    }
+
+    private fun searchYouTubeWithYtDlp(query: String): List<SearchResult> {
+        val request = YoutubeDLRequest(
+            "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8")
+        )
+        request.addOption("--flat-playlist")
+        request.addOption("--dump-single-json")
+        request.addOption("--playlist-end", 20)
+        request.addOption("--no-warnings")
+        request.addOption("--socket-timeout", 15)
+        val response = YoutubeDL.getInstance().execute(request)
+        if (response.exitCode != 0) {
+            throw RuntimeException(response.err.ifBlank { response.out }.takeLast(300))
+        }
+        val entries = JSONObject(response.out).optJSONArray("entries") ?: JSONArray()
+        return buildList {
+            for (index in 0 until entries.length()) {
+                val entry = entries.optJSONObject(index) ?: continue
+                val id = entry.optString("id")
+                if (id.length != 11 || id.startsWith("UC")) continue
+                val title = entry.optString("title").trim()
+                if (title.isEmpty()) continue
+                val channel = entry.optString("channel").ifBlank { entry.optString("uploader") }.trim()
+                val seconds = entry.optDouble("duration", -1.0)
+                val duration = if (seconds.isFinite() && seconds > 0) formatDuration(seconds.toInt()) else ""
+                add(
+                    SearchResult(
+                        id = id,
+                        title = title,
+                        channel = channel,
+                        duration = duration,
+                        url = "https://www.youtube.com/watch?v=$id",
+                        thumbnailUrl = "https://i.ytimg.com/vi/$id/mqdefault.jpg",
+                    )
+                )
             }
         }
     }
@@ -303,7 +389,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 request.addOption("--no-playlist")
                 request.addOption(
                     "-f",
-                    "bv*[height<=720][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=720][ext=mp4]/b[ext=mp4]/b",
+                    "b[ext=mp4][vcodec!=none][acodec!=none]/b[ext=mp4][vcodec!=none][acodec!=none]/bv*[height<=720][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=720][ext=mp4]/b",
                 )
                 request.addOption("-g")
                 val response = YoutubeDL.getInstance().execute(request)

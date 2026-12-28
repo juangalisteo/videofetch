@@ -126,6 +126,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import dev.chrisbanes.haze.HazeState
@@ -858,6 +859,8 @@ private fun PlayerSurface(urls: List<String>) {
                 PlayerView(ctx).apply {
                     player = exoPlayer
                     useController = true
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
                     setShowNextButton(false)
                     setShowPreviousButton(false)
                 }

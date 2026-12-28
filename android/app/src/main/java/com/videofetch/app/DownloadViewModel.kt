@@ -1,5 +1,6 @@
 package com.videofetch.app
 
+import androidx.compose.runtime.Immutable
 import android.app.Application
 import android.content.Context
 import android.net.Uri
@@ -37,9 +38,11 @@ private const val PREF_AUTO_UPDATE = "auto_update_ytdlp"
 private const val PREF_ACTIVITY_LOG = "activity_log"
 private const val PREF_COOKIES_ENABLED = "cookies_enabled"
 private const val PREF_ACTIVE_DOWNLOAD = "active_download"
+private const val PREF_BLUR_ENABLED = "blur_enabled"
 private const val COOKIES_FILE = "cookies.txt"
 private const val MAX_COOKIES_SIZE = 2L * 1024 * 1024
 
+@Immutable
 data class SearchResult(
     val id: String,
     val title: String,
@@ -57,6 +60,7 @@ data class DownloadUiState(
     val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.ES,
     val playlist: Boolean = false,
     val theme: AppTheme = AppTheme.DARK,
+    val blurEnabled: Boolean = true,
     val autoUpdateYtDlp: Boolean = true,
     val cookiesAvailable: Boolean = false,
     val cookiesEnabled: Boolean = true,
@@ -82,6 +86,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private val _state = MutableStateFlow(
         DownloadUiState(
             theme = AppTheme.fromStorage(prefs.getString("theme", null)),
+            blurEnabled = prefs.getBoolean(PREF_BLUR_ENABLED, true),
             autoUpdateYtDlp = prefs.getBoolean(PREF_AUTO_UPDATE, true),
             cookiesAvailable = cookiesFile().isFile,
             cookiesEnabled = prefs.getBoolean(PREF_COOKIES_ENABLED, true),
@@ -163,6 +168,11 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(theme = value) }
     }
 
+    fun setBlurEnabled(value: Boolean) {
+        prefs.edit().putBoolean(PREF_BLUR_ENABLED, value).apply()
+        _state.update { it.copy(blurEnabled = value) }
+    }
+
     fun setAutoUpdateYtDlp(value: Boolean) {
         prefs.edit().putBoolean(PREF_AUTO_UPDATE, value).apply()
         _state.update { it.copy(autoUpdateYtDlp = value) }
@@ -219,12 +229,17 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(searchQuery = value) }
     }
 
-    fun searchYouTube() {
-        val query = _state.value.searchQuery.trim()
+    fun searchYouTube(queryOverride: String? = null) {
+        val query = (queryOverride ?: _state.value.searchQuery).trim()
         if (query.isEmpty() || _state.value.searching) return
         searchJob?.cancel()
         _state.update {
-            it.copy(searching = true, searchError = null, searchResults = emptyList())
+            it.copy(
+                searchQuery = query,
+                searching = true,
+                searchError = null,
+                searchResults = emptyList(),
+            )
         }
         searchJob = viewModelScope.launch(Dispatchers.IO) {
             try {

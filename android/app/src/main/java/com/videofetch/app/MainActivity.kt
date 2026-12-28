@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -142,6 +143,7 @@ import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -310,26 +312,29 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
             activity?.moveTaskToBack(true)
         }
         val contentTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
-        val topBlurEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val blurActive = state.blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         val dark = colors.background.luminance() < 0.5f
-        val topGlass = if (topBlurEnabled) {
+        val topGlass = if (blurActive) {
             Modifier.hazeEffect(
                 state = hazeState,
                 style = HazeStyle(
-                    backgroundColor = colors.background.copy(alpha = if (dark) 0.72f else 0.84f),
-                    tints = listOf(HazeTint(colors.surface.copy(alpha = if (dark) 0.18f else 0.3f))),
-                    blurRadius = 24.dp,
+                    backgroundColor = colors.background.copy(alpha = if (dark) 0.78f else 0.86f),
+                    tints = listOf(HazeTint(colors.surface.copy(alpha = if (dark) 0.16f else 0.28f))),
+                    blurRadius = 14.dp,
                     noiseFactor = 0f,
                 ),
             )
         } else {
             Modifier.background(colors.background)
         }
+        val contentSourceModifier = if (blurActive) {
+            Modifier.fillMaxSize().hazeSource(hazeState)
+        } else {
+            Modifier.fillMaxSize()
+        }
         Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .hazeSource(hazeState),
+                modifier = contentSourceModifier,
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -347,8 +352,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                         )
                         HomeTab.SEARCH -> SearchTab(
                             state = state,
-                            onQueryChange = viewModel::setSearchQuery,
-                            onSearch = viewModel::searchYouTube,
+                            onSearch = { query -> viewModel.searchYouTube(query) },
                             onPlay = viewModel::playSearchResult,
                             onAdd = viewModel::addSearchResultToLinks,
                             topPadding = contentTopPadding,
@@ -377,6 +381,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             onSubtitles = viewModel::setSubtitles,
                             onSubtitleLanguage = viewModel::setSubtitleLanguage,
                             onTheme = viewModel::setTheme,
+                            onBlurEnabled = viewModel::setBlurEnabled,
                             onAutoUpdate = viewModel::setAutoUpdateYtDlp,
                             onUpdate = viewModel::updateYtDlp,
                             onImportCookies = viewModel::importCookies,
@@ -441,6 +446,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                 selected = tab,
                 onSelect = { tab = it },
                 hazeState = hazeState,
+                blurEnabled = state.blurEnabled,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
             state.playingResult?.let { result ->
@@ -464,6 +470,7 @@ private fun FloatingNavBar(
     selected: HomeTab,
     onSelect: (HomeTab) -> Unit,
     hazeState: HazeState,
+    blurEnabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -474,7 +481,7 @@ private fun FloatingNavBar(
         unselectedIconColor = colors.onSurfaceVariant,
         unselectedTextColor = colors.onSurfaceVariant,
     )
-    val blurEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val blurEnabled = blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val dark = colors.background.luminance() < 0.5f
     val glassAlpha = if (dark) 0.72f else 0.84f
     val tintAlpha = if (dark) 0.36f else 0.2f
@@ -484,7 +491,7 @@ private fun FloatingNavBar(
             style = HazeStyle(
                 backgroundColor = colors.surfaceContainerHigh.copy(alpha = glassAlpha),
                 tints = listOf(HazeTint(colors.surfaceContainerHigh.copy(alpha = tintAlpha))),
-                blurRadius = 22.dp,
+                blurRadius = 16.dp,
                 noiseFactor = 0f,
             ),
         )
@@ -627,13 +634,13 @@ private fun DownloadTab(
 private fun SearchTab(
     topPadding: Dp,
     state: DownloadUiState,
-    onQueryChange: (String) -> Unit,
-    onSearch: () -> Unit,
+    onSearch: (String) -> Unit,
     onPlay: (SearchResult) -> Unit,
     onAdd: (SearchResult) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    var query by rememberSaveable { mutableStateOf(state.searchQuery) }
     LazyColumn(
         modifier = Modifier
             .widthIn(max = 720.dp)
@@ -644,8 +651,8 @@ private fun SearchTab(
         item {
             SectionCard {
                 OutlinedTextField(
-                    value = state.searchQuery,
-                    onValueChange = onQueryChange,
+                    value = query,
+                    onValueChange = { query = it },
                     enabled = !state.searching,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -659,17 +666,17 @@ private fun SearchTab(
                         )
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
                     trailingIcon = {
                         IconButton(
-                            onClick = onSearch,
-                            enabled = !state.searching && state.searchQuery.isNotBlank(),
+                            onClick = { onSearch(query) },
+                            enabled = !state.searching && query.isNotBlank(),
                             modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Search,
                                 contentDescription = stringResource(R.string.search_action),
-                                tint = if (state.searchQuery.isNotBlank()) colors.primary else colors.onSurfaceVariant,
+                                tint = if (query.isNotBlank()) colors.primary else colors.onSurfaceVariant,
                             )
                         }
                     },
@@ -707,7 +714,7 @@ private fun SearchTab(
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
-            items(state.searchResults, key = { it.id }) { result ->
+            items(state.searchResults, key = { it.id }, contentType = { "search_result" }) { result ->
                 SearchResultCard(
                     result = result,
                     onPlay = { onPlay(result) },
@@ -736,9 +743,16 @@ private fun SearchResultCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(containerColor = colors.surfaceContainerLow),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
+    val context = LocalContext.current
+    val imageRequest = remember(result.thumbnailUrl) {
+        ImageRequest.Builder(context)
+            .data(result.thumbnailUrl)
+            .size(256, 144)
+            .crossfade(false)
+            .build()
+    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -757,7 +771,7 @@ private fun SearchResultCard(
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
-                    model = result.thumbnailUrl,
+                    model = imageRequest,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -1409,6 +1423,7 @@ private fun SettingsTab(
     onSubtitles: (Boolean) -> Unit,
     onSubtitleLanguage: (SubtitleLanguage) -> Unit,
     onTheme: (AppTheme) -> Unit,
+    onBlurEnabled: (Boolean) -> Unit,
     onAutoUpdate: (Boolean) -> Unit,
     onUpdate: () -> Unit,
     onImportCookies: (Uri) -> Unit,
@@ -1597,6 +1612,15 @@ private fun SettingsTab(
                     value = themeLabel,
                     enabled = !busy,
                     onClick = { activeSheet = SettingsSheet.THEME },
+                )
+                GroupDivider()
+                SettingSwitchRow(
+                    icon = Icons.AutoMirrored.Filled.List,
+                    title = stringResource(R.string.blur_title),
+                    supporting = stringResource(R.string.blur_summary),
+                    checked = state.blurEnabled,
+                    enabled = !busy,
+                    onCheckedChange = onBlurEnabled,
                 )
             }
         }

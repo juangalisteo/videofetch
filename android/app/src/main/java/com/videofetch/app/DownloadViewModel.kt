@@ -99,6 +99,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private var updateJob: Job? = null
     private var searchJob: Job? = null
     private var playbackJob: Job? = null
+    private var prefetchJob: Job? = null
+    private var prefetchKey: String? = null
+    private val streamCache = mutableMapOf<String, Pair<List<String>, Long>>()
     @Volatile private var lastNotifiedProgress = -1
     private var currentProcessId: String? = null
     @Volatile private var cancelRequested = false
@@ -233,6 +236,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         val query = (queryOverride ?: _state.value.searchQuery).trim()
         if (query.isEmpty() || _state.value.searching) return
         searchJob?.cancel()
+        prefetchJob?.cancel()
+        prefetchKey = null
         _state.update {
             it.copy(
                 searchQuery = query,
@@ -261,6 +266,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                         searchError = if (results.isEmpty()) app.getString(R.string.search_empty) else null,
                     )
                 }
+                results.firstOrNull()?.let { prefetchStream(it, _state.value.playbackQuality) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -451,7 +457,77 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         return "b[height<=$height][ext=mp4][vcodec!=none][acodec!=none]/b[height<=$height][ext=mp4]/b[height<=$height]/b[ext=mp4][vcodec!=none][acodec!=none]/b"
     }
 
+    private fun streamKey(result: SearchResult, quality: String): String = "${result.id}:$quality"
+
+    private fun cachedStreams(key: String): List<String>? {
+        val entry = streamCache[key] ?: return null
+        if (System.currentTimeMillis() - entry.second > 60 * 60 * 1000L) {
+            streamCache.remove(key)
+            return null
+        }
+        return entry.first
+    }
+
+    private fun resolveStreamUrls(result: SearchResult, quality: String): List<String> {
+        val request = YoutubeDLRequest(result.url)
+        request.addOption("--no-warnings")
+        request.addOption("--no-playlist")
+        request.addOption("--no-check-formats")
+        request.addOption("--cache-dir", File(app.cacheDir, "yt-dlp-cache").apply { mkdirs() }.absolutePath)
+        request.addOption("-f", previewFormat(quality))
+        request.addOption("-g")
+        val response = YoutubeDL.getInstance().execute(request)
+        val urls = response.out.lines().map { it.trim() }.filter {
+            it.startsWith("https://") || it.startsWith("http://")
+        }
+        if (response.exitCode != 0 || urls.isEmpty()) {
+            throw RuntimeException(response.err.ifBlank { response.out }.takeLast(300))
+        }
+        return urls
+    }
+
+    private fun prefetchStream(result: SearchResult, quality: String) {
+        if (_state.value.playingResult != null) return
+        val key = streamKey(result, quality)
+        if (cachedStreams(key) != null) return
+        if (prefetchKey == key && prefetchJob?.isActive == true) return
+        prefetchJob?.cancel()
+        prefetchKey = key
+        prefetchJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val urls = resolveStreamUrls(result, quality)
+                streamCache[key] = urls to System.currentTimeMillis()
+                if (streamCache.size > 12) {
+                    streamCache.entries.sortedBy { it.value.second }.take(streamCache.size - 12)
+                        .forEach { streamCache.remove(it.key) }
+                }
+            } catch (_: CancellationException) {
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun startPlayback(result: SearchResult, quality: String) {
+        val key = streamKey(result, quality)
+        val cached = cachedStreams(key)
+        if (cached != null) {
+            playbackJob?.cancel()
+            _state.update {
+                it.copy(
+                    playingResult = result,
+                    playbackQuality = quality,
+                    playbackLoading = false,
+                    playbackUrls = cached,
+                    playbackError = null,
+                )
+            }
+            return
+        }
+        val pendingPrefetch = if (prefetchKey == key) prefetchJob else null
+        if (prefetchKey != key) {
+            prefetchJob?.cancel()
+            prefetchKey = null
+        }
         playbackJob?.cancel()
         _state.update {
             it.copy(
@@ -464,17 +540,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
         playbackJob = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val request = YoutubeDLRequest(result.url)
-                request.addOption("--no-warnings")
-                request.addOption("--no-playlist")
-                request.addOption("-f", previewFormat(quality))
-                request.addOption("-g")
-                val response = YoutubeDL.getInstance().execute(request)
-                val urls = response.out.lines().map { it.trim() }.filter {
-                    it.startsWith("https://") || it.startsWith("http://")
-                }
-                if (response.exitCode != 0 || urls.isEmpty()) {
-                    throw RuntimeException(response.err.ifBlank { response.out }.takeLast(300))
+                pendingPrefetch?.join()
+                val urls = cachedStreams(key) ?: resolveStreamUrls(result, quality).also {
+                    streamCache[key] = it to System.currentTimeMillis()
                 }
                 _state.update {
                     it.copy(playbackLoading = false, playbackUrls = urls, playbackError = null)

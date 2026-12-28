@@ -15,8 +15,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,18 +36,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -58,6 +65,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -79,6 +87,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +103,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -102,17 +112,29 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.ui.PlayerView
+import coil.compose.AsyncImage
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 
-private enum class HomeTab { DOWNLOAD, PLAYLISTS, HISTORY, SETTINGS }
+private enum class HomeTab { DOWNLOAD, SEARCH, PLAYLISTS, HISTORY, SETTINGS }
 
 private val DownloadIcon: ImageVector by lazy {
     ImageVector.Builder(
@@ -261,6 +283,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                                 Text(
                                     text = stringResource(
                                         when (tab) {
+                                            HomeTab.SEARCH -> R.string.nav_search
                                             HomeTab.PLAYLISTS -> R.string.nav_playlists
                                             HomeTab.HISTORY -> R.string.nav_history
                                             else -> R.string.nav_settings
@@ -293,6 +316,13 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             onClear = viewModel::clearLinks,
                             onStart = viewModel::startDownload,
                             onCancel = viewModel::cancelDownload,
+                        )
+                        HomeTab.SEARCH -> SearchTab(
+                            state = state,
+                            onQueryChange = viewModel::setSearchQuery,
+                            onSearch = viewModel::searchYouTube,
+                            onPlay = viewModel::playSearchResult,
+                            onAdd = viewModel::addSearchResultToLinks,
                         )
                         HomeTab.PLAYLISTS -> PlaylistsTab(
                             state = state,
@@ -331,6 +361,15 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                 onSelect = { tab = it },
                 hazeState = hazeState,
                 modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+        state.playingResult?.let { result ->
+            VideoPlayerDialog(
+                result = result,
+                loading = state.playbackLoading,
+                urls = state.playbackUrls,
+                error = state.playbackError,
+                onDismiss = viewModel::closePlayer,
             )
         }
     }
@@ -396,6 +435,14 @@ private fun FloatingNavBar(
                 modifier = Modifier.weight(1f),
             )
             NavItem(
+                selected = selected == HomeTab.SEARCH,
+                onClick = { onSelect(HomeTab.SEARCH) },
+                icon = Icons.Filled.Search,
+                label = stringResource(R.string.nav_search),
+                colors = itemColors,
+                modifier = Modifier.weight(1f),
+            )
+            NavItem(
                 selected = selected == HomeTab.PLAYLISTS,
                 onClick = { onSelect(HomeTab.PLAYLISTS) },
                 icon = Icons.AutoMirrored.Filled.List,
@@ -447,6 +494,7 @@ private fun RowScope.NavItem(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         modifier = modifier.height(64.dp),
@@ -487,6 +535,336 @@ private fun DownloadTab(
                 onCancel = onCancel,
             )
         }
+    }
+}
+
+@Composable
+private fun SearchTab(
+    state: DownloadUiState,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onPlay: (SearchResult) -> Unit,
+    onAdd: (SearchResult) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    LazyColumn(
+        modifier = Modifier
+            .widthIn(max = 720.dp)
+            .fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            SectionCard {
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = onQueryChange,
+                    enabled = !state.searching,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    textStyle = typography.bodyLarge,
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.search_placeholder),
+                            style = typography.bodyMedium,
+                            color = colors.onSurfaceVariant.copy(alpha = 0.85f),
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    trailingIcon = {
+                        IconButton(
+                            onClick = onSearch,
+                            enabled = !state.searching && state.searchQuery.isNotBlank(),
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = stringResource(R.string.search_action),
+                                tint = if (state.searchQuery.isNotBlank()) colors.primary else colors.onSurfaceVariant,
+                            )
+                        }
+                    },
+                )
+            }
+        }
+        if (state.searching) {
+            item {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp),
+                    color = colors.primary,
+                    trackColor = colors.surfaceVariant,
+                )
+            }
+        }
+        state.searchError?.let { error ->
+            item {
+                SectionCard {
+                    Text(
+                        text = error,
+                        style = typography.bodyMedium,
+                        color = colors.error,
+                    )
+                }
+            }
+        }
+        if (!state.searching && state.searchResults.isNotEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.search_results, state.searchResults.size),
+                    style = typography.labelLarge,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+            items(state.searchResults, key = { it.id }) { result ->
+                SearchResultCard(
+                    result = result,
+                    onPlay = { onPlay(result) },
+                    onAdd = { onAdd(result) },
+                )
+            }
+        } else if (!state.searching && state.searchError == null) {
+            item {
+                SectionCard {
+                    Text(
+                        text = stringResource(R.string.search_idle),
+                        style = typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchResultCard(
+    result: SearchResult,
+    onPlay: () -> Unit,
+    onAdd: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    ElevatedCard(
+        colors = CardDefaults.elevatedCardColors(containerColor = colors.surfaceContainerLow),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onPlay),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(128.dp)
+                    .height(72.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = result.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = stringResource(R.string.search_play),
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                if (result.duration.isNotBlank()) {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.75f),
+                        shape = RoundedCornerShape(5.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp),
+                    ) {
+                        Text(
+                            text = result.duration,
+                            color = Color.White,
+                            style = typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = result.title,
+                    style = typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = result.channel,
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                TextButton(
+                    onClick = onAdd,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 36.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.search_add),
+                        style = typography.labelMedium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoPlayerDialog(
+    result: SearchResult,
+    loading: Boolean,
+    urls: List<String>,
+    error: String?,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.close),
+                            tint = Color.White,
+                        )
+                    }
+                    Text(
+                        text = result.title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when {
+                        loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = Color(0xFFFF7A3D))
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = stringResource(R.string.playback_loading),
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        error != null -> Text(
+                            text = error,
+                            color = Color(0xFFFFB4AB),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(24.dp),
+                        )
+                        urls.isNotEmpty() -> PlayerSurface(urls)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerSurface(urls: List<String>) {
+    val context = LocalContext.current
+    val exoPlayer = remember { ExoPlayer.Builder(context).build() }
+    var playbackError by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(exoPlayer) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = error.message ?: error.errorCodeName
+            }
+        }
+        exoPlayer.addListener(listener)
+        onDispose {
+            exoPlayer.removeListener(listener)
+            exoPlayer.release()
+        }
+    }
+    LaunchedEffect(urls) {
+        playbackError = null
+        val factory = DefaultMediaSourceFactory(context)
+        val source = if (urls.size >= 2) {
+            MergingMediaSource(
+                factory.createMediaSource(MediaItem.fromUri(urls[0])),
+                factory.createMediaSource(MediaItem.fromUri(urls[1])),
+            )
+        } else {
+            factory.createMediaSource(MediaItem.fromUri(urls[0]))
+        }
+        exoPlayer.setMediaSource(source)
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+    }
+    if (playbackError != null) {
+        Text(
+            text = playbackError ?: "",
+            color = Color(0xFFFFB4AB),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(24.dp),
+        )
+    } else {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    player = exoPlayer
+                    useController = true
+                    setShowNextButton(false)
+                    setShowPreviousButton(false)
+                }
+            },
+            update = { view -> view.player = exoPlayer },
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 

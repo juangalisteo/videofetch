@@ -19,6 +19,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Android **Cookies import**: pick a Netscape `cookies.txt` file, enable/disable it and remove it from Settings; yt-dlp uses it for private or restricted videos.
 - Android bundles **Outfit** (modern geometric Google Font, Google Sans-like) for all Material typography and **Roboto Mono** for log text, working offline; license files in `android/licenses/`.
 - Android Settings rebuilt as a grouped Material list with bottom-sheet pickers for format, quality, subtitle language and theme; engine section holds silent auto-update on launch (default on) and manual yt-dlp update; persistent activity history.
+- Android **YouTube search** tab using yt-dlp flat search (updated automatically on launch), result cards and internal ExoPlayer preview without opening YouTube or a WebView.
 - Windows **portable executable** `VideoFetch.exe` (`VideoFetch-2.0.0-windows-x64.zip`): PyInstaller bundle with Python, yt-dlp, FFmpeg/ffprobe and Node included; no Python install needed. Built on GitHub Actions.
 - Windows: **full Fluent 2 redesign in Tkinter** with a NavigationView sidebar (Download, Reduce size, History, Settings), page headers, 8 px cards, Segoe UI Variable typography, Fluent switches and focus rings.
 - Windows Settings rebuilt from scratch: grouped settings cards with clickable picker rows and Fluent choice dialogs for format, quality, subtitle language, AI model, theme, language and browser cookies; maintenance actions in their own card.

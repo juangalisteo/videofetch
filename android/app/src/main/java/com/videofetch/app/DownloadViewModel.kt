@@ -3,6 +3,7 @@ package com.videofetch.app
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import java.net.URLEncoder
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
@@ -21,6 +22,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
 
 enum class VideoFormat { MP4, MP3 }
 enum class Quality { P720, P1080, BEST }
@@ -31,6 +34,15 @@ private const val PREF_ACTIVITY_LOG = "activity_log"
 private const val PREF_COOKIES_ENABLED = "cookies_enabled"
 private const val COOKIES_FILE = "cookies.txt"
 private const val MAX_COOKIES_SIZE = 2L * 1024 * 1024
+
+data class SearchResult(
+    val id: String,
+    val title: String,
+    val channel: String,
+    val duration: String,
+    val url: String,
+    val thumbnailUrl: String,
+)
 
 data class DownloadUiState(
     val linksInput: String = "",
@@ -48,6 +60,14 @@ data class DownloadUiState(
     val progress: Float = 0f,
     val status: String = "",
     val log: String = "",
+    val searchQuery: String = "",
+    val searchResults: List<SearchResult> = emptyList(),
+    val searching: Boolean = false,
+    val searchError: String? = null,
+    val playingResult: SearchResult? = null,
+    val playbackLoading: Boolean = false,
+    val playbackUrls: List<String> = emptyList(),
+    val playbackError: String? = null,
 )
 
 class DownloadViewModel(application: Application) : AndroidViewModel(application) {
@@ -66,6 +86,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     private var downloadJob: Job? = null
     private var updateJob: Job? = null
+    private var searchJob: Job? = null
+    private var playbackJob: Job? = null
     private var currentProcessId: String? = null
     @Volatile private var cancelRequested = false
     private var handledInitialShare = false
@@ -183,6 +205,152 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         val text = app.getString(R.string.cookies_removed)
         appendLog(text)
         showToast(text)
+    }
+
+    fun setSearchQuery(value: String) {
+        _state.update { it.copy(searchQuery = value) }
+    }
+
+    fun searchYouTube() {
+        val query = _state.value.searchQuery.trim()
+        if (query.isEmpty() || _state.value.searching) return
+        searchJob?.cancel()
+        _state.update {
+            it.copy(searching = true, searchError = null, searchResults = emptyList())
+        }
+        searchJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val request = YoutubeDLRequest(
+                    "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8")
+                )
+                request.addOption("--flat-playlist")
+                request.addOption("--dump-single-json")
+                request.addOption("--playlist-end", 20)
+                request.addOption("--no-warnings")
+                request.addOption("--socket-timeout", 15)
+                val response = YoutubeDL.getInstance().execute(request)
+                if (response.exitCode != 0) {
+                    throw RuntimeException(response.err.ifBlank { response.out }.takeLast(300))
+                }
+                val entries = JSONObject(response.out).optJSONArray("entries") ?: JSONArray()
+                val results = buildList {
+                    for (index in 0 until entries.length()) {
+                        val entry = entries.optJSONObject(index) ?: continue
+                        val id = entry.optString("id")
+                        if (id.length != 11 || id.startsWith("UC")) continue
+                        val title = entry.optString("title").trim()
+                        if (title.isEmpty()) continue
+                        val channel = entry.optString("channel").ifBlank {
+                            entry.optString("uploader")
+                        }.trim()
+                        val seconds = entry.optDouble("duration", -1.0)
+                        val duration = if (seconds.isFinite() && seconds > 0) {
+                            formatDuration(seconds.toInt())
+                        } else {
+                            ""
+                        }
+                        add(
+                            SearchResult(
+                                id = id,
+                                title = title,
+                                channel = channel,
+                                duration = duration,
+                                url = "https://www.youtube.com/watch?v=$id",
+                                thumbnailUrl = "https://i.ytimg.com/vi/$id/mqdefault.jpg",
+                            )
+                        )
+                    }
+                }
+                _state.update {
+                    it.copy(
+                        searching = false,
+                        searchResults = results,
+                        searchError = if (results.isEmpty()) app.getString(R.string.search_empty) else null,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        searching = false,
+                        searchError = app.getString(R.string.search_failed, e.message ?: e.javaClass.simpleName),
+                    )
+                }
+            }
+        }
+    }
+
+    fun addSearchResultToLinks(result: SearchResult) {
+        appendLinks(result.url)
+        showToast(app.getString(R.string.search_added))
+    }
+
+    fun playSearchResult(result: SearchResult) {
+        playbackJob?.cancel()
+        _state.update {
+            it.copy(
+                playingResult = result,
+                playbackLoading = true,
+                playbackUrls = emptyList(),
+                playbackError = null,
+            )
+        }
+        playbackJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val request = YoutubeDLRequest(result.url)
+                request.addOption("--no-warnings")
+                request.addOption("--no-playlist")
+                request.addOption(
+                    "-f",
+                    "bv*[height<=720][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=720][ext=mp4]/b[ext=mp4]/b",
+                )
+                request.addOption("-g")
+                val response = YoutubeDL.getInstance().execute(request)
+                val urls = response.out.lines().map { it.trim() }.filter {
+                    it.startsWith("https://") || it.startsWith("http://")
+                }
+                if (response.exitCode != 0 || urls.isEmpty()) {
+                    throw RuntimeException(response.err.ifBlank { response.out }.takeLast(300))
+                }
+                _state.update {
+                    it.copy(playbackLoading = false, playbackUrls = urls, playbackError = null)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        playbackLoading = false,
+                        playbackUrls = emptyList(),
+                        playbackError = app.getString(R.string.playback_failed, e.message ?: e.javaClass.simpleName),
+                    )
+                }
+            }
+        }
+    }
+
+    fun closePlayer() {
+        playbackJob?.cancel()
+        _state.update {
+            it.copy(
+                playingResult = null,
+                playbackLoading = false,
+                playbackUrls = emptyList(),
+                playbackError = null,
+            )
+        }
+    }
+
+    private fun formatDuration(seconds: Int): String {
+        val hours = seconds / 3600
+        val minutes = (seconds % 3600) / 60
+        val secs = seconds % 60
+        return if (hours > 0) {
+            String.format("%d:%02d:%02d", hours, minutes, secs)
+        } else {
+            String.format("%d:%02d", minutes, secs)
+        }
     }
 
     fun clearLog() {

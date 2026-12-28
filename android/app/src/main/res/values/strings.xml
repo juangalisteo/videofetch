@@ -116,4 +116,6 @@
     <string name="about_source_url">github.com/juangalisteo/videofetch</string>
     <string name="about_authors">Authors</string>
     <string name="about_authors_names">Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero</string>
+    <string name="tiktok_captcha_hint">TikTok asked for a captcha. Solve it above and results will appear automatically.</string>
+    <string name="tiktok_login_hint">TikTok asks you to log in. Do it above and results will appear automatically.</string>
 </resources>

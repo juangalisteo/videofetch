@@ -1242,7 +1242,7 @@ def tool_status():
 
 
 UPDATE_LOG = APP / "videofetch_actualizar.log"
-ALL_PACKAGES = ("yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator", "tkinterdnd2")
+ALL_PACKAGES = ("yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator", "tkinterdnd2", "pillow")
 YTDLP_PACKAGE = ("yt-dlp[default,curl-cffi]",)
 RELEASE_API = "https://api.github.com/repos/juangalisteo/videofetch/releases/latest"
 RELEASE_PAGE = "https://github.com/juangalisteo/videofetch/releases/latest"

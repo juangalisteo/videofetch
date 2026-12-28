@@ -116,4 +116,6 @@
     <string name="about_source_url">github.com/juangalisteo/videofetch</string>
     <string name="about_authors">Autores</string>
     <string name="about_authors_names">Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero</string>
+    <string name="tiktok_captcha_hint">TikTok ha pedido captcha. Resuélvelo arriba y los resultados aparecerán solos.</string>
+    <string name="tiktok_login_hint">TikTok pide iniciar sesión. Hazlo arriba y los resultados aparecerán solos.</string>
 </resources>

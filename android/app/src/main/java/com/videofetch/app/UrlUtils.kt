@@ -62,6 +62,16 @@ object UrlUtils {
         return id?.takeIf { it.length == 11 }
     }
 
+    fun isTikTokUrl(text: String): Boolean {
+        val candidate = extractLinks(text).firstOrNull() ?: fixLink(text) ?: return false
+        val host = try {
+            java.net.URI(candidate).host?.lowercase()?.removePrefix("www.")?.removePrefix("m.")
+        } catch (_: Exception) {
+            null
+        } ?: return false
+        return host == "tiktok.com" || host == "vm.tiktok.com" || host == "vt.tiktok.com"
+    }
+
     fun keepFailedLines(text: String, failed: Collection<String>): List<String> {
         val failedSet = failed.toSet()
         return text.lines().map { it.trim() }.filter { line ->

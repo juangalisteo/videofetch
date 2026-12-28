@@ -30,12 +30,11 @@
     <string name="ytdlp_failed">No se pudo actualizar yt-dlp: %1$s</string>
     <string name="engine_failed">No se pudo iniciar el motor de descarga: %1$s</string>
     <string name="saved_in">Guardado en %1$s</string>
-    <string name="version_label">v2.1.1 · Android</string>
+    <string name="version_label">v2.1.2 · Android</string>
     <string name="subtitles_title">Subtítulos</string>
     <string name="subtitles_note">SRT de la web en español o inglés. Whisper IA más adelante.</string>
     <string name="no_subtitles">La web no ofrece subtítulos.</string>
     <string name="editor_ready_note">MP4 H.264 + AAC si existe, 720p/1080p/Máxima, vídeos verticales</string>
-    <string name="privacy_note">Sin cuentas · Sin anuncios · Sin telemetría</string>
     <string name="downloading_notification">Descargando en segundo plano</string>
     <string name="playlist_toggle">Lista completa</string>
     <string name="playlist_hint">Descargar todos los vídeos de una lista</string>
@@ -82,7 +81,7 @@
     <string name="cookies_failed">No se pudieron importar las cookies: %1$s</string>
     <string name="links_placeholder">https://www.youtube.com/watch?v=…\nhttps://www.tiktok.com/@usuario/video/…</string>
     <string name="nav_search">Buscar</string>
-    <string name="search_placeholder">Busca vídeos o pega un enlace de YouTube</string>
+    <string name="search_placeholder">Busca vídeos o pega un enlace de YouTube o TikTok</string>
     <string name="search_action">Buscar</string>
     <string name="search_results">%1$d resultados</string>
     <string name="search_empty">No se encontraron vídeos.</string>
@@ -90,7 +89,7 @@
     <string name="search_add">Añadir</string>
     <string name="search_added">Enlace añadido a Descargar.</string>
     <string name="search_play">Reproducir</string>
-    <string name="search_idle">Escribe una búsqueda o pega un enlace de YouTube.</string>
+    <string name="search_idle">Escribe una búsqueda o pega un enlace de YouTube o TikTok.</string>
     <string name="playback_loading">Cargando vídeo…</string>
     <string name="playback_failed">No se pudo reproducir: %1$s</string>
     <string name="close">Cerrar</string>
@@ -104,4 +103,17 @@
     <string name="blur_title">Desenfoque de barras</string>
     <string name="blur_summary">Cristal difuminado en la barra superior y la navegación</string>
     <string name="youtube_link_title">Vídeo de YouTube</string>
+    <string name="tiktok_link_title">Vídeo de TikTok</string>
+    <string name="settings_experimental">Experimental</string>
+    <string name="tiktok_search_title">Búsqueda TikTok (experimental)</string>
+    <string name="tiktok_search_summary">Usa una WebView; puede pedir captcha o dejar de funcionar</string>
+    <string name="tiktok_web_hint">Resuelve aquí cualquier captcha o inicio de sesión de TikTok. Los resultados aparecerán debajo.</string>
+    <string name="tiktok_web_waiting">Esperando resultados de TikTok… Si no aparecen, resuelve el captcha arriba.</string>
+    <string name="search_source_youtube">YouTube</string>
+    <string name="search_source_tiktok">TikTok</string>
+    <string name="about_license">GPL-3.0-or-later · Software libre</string>
+    <string name="about_source">Código fuente</string>
+    <string name="about_source_url">github.com/juangalisteo/videofetch</string>
+    <string name="about_authors">Autores</string>
+    <string name="about_authors_names">Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero</string>
 </resources>

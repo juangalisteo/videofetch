@@ -3,7 +3,7 @@
 Every text the user sees lives here. To change a sentence, change it only in
 this file. t("key") returns the text in the chosen language.
 
-Project:   VideoFetch v2.1.1
+Project:   VideoFetch v2.1.2
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -90,7 +90,7 @@ TEXTS = {
     "settings": ("Ajustes", "Settings"),
     "settings_subtitle": ("Personaliza la descarga y la apariencia", "Customize downloads and appearance"),
     "history_subtitle": ("Tus últimas descargas", "Your recent downloads"),
-    "privacy_sidebar": ("Sin anuncios · Sin registros", "No ads · No sign-ups"),
+    "privacy_sidebar": ("GPL-3.0-or-later · Código abierto", "GPL-3.0-or-later · Open source"),
     "settings_download": ("Descarga", "Download"),
     "settings_appearance": ("Apariencia", "Appearance"),
     "settings_session": ("Sesión", "Session"),

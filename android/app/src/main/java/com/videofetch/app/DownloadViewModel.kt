@@ -39,6 +39,7 @@ private const val PREF_ACTIVITY_LOG = "activity_log"
 private const val PREF_COOKIES_ENABLED = "cookies_enabled"
 private const val PREF_ACTIVE_DOWNLOAD = "active_download"
 private const val PREF_BLUR_ENABLED = "blur_enabled"
+private const val PREF_TIKTOK_SEARCH = "tiktok_search_enabled"
 private const val COOKIES_FILE = "cookies.txt"
 private const val MAX_COOKIES_SIZE = 2L * 1024 * 1024
 
@@ -61,6 +62,7 @@ data class DownloadUiState(
     val playlist: Boolean = false,
     val theme: AppTheme = AppTheme.DARK,
     val blurEnabled: Boolean = true,
+    val tiktokSearchEnabled: Boolean = false,
     val autoUpdateYtDlp: Boolean = true,
     val cookiesAvailable: Boolean = false,
     val cookiesEnabled: Boolean = true,
@@ -87,6 +89,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         DownloadUiState(
             theme = AppTheme.fromStorage(prefs.getString("theme", null)),
             blurEnabled = prefs.getBoolean(PREF_BLUR_ENABLED, true),
+            tiktokSearchEnabled = prefs.getBoolean(PREF_TIKTOK_SEARCH, false),
             autoUpdateYtDlp = prefs.getBoolean(PREF_AUTO_UPDATE, true),
             cookiesAvailable = cookiesFile().isFile,
             cookiesEnabled = prefs.getBoolean(PREF_COOKIES_ENABLED, true),
@@ -94,11 +97,16 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         )
     )
     val state: StateFlow<DownloadUiState> = _state.asStateFlow()
+    private val _previewLink = MutableStateFlow<String?>(null)
+    val previewLink: StateFlow<String?> = _previewLink.asStateFlow()
 
     private var downloadJob: Job? = null
     private var updateJob: Job? = null
     private var searchJob: Job? = null
     private var playbackJob: Job? = null
+    private var prefetchJob: Job? = null
+    private var prefetchKey: String? = null
+    private val streamCache = mutableMapOf<String, Pair<List<String>, Long>>()
     @Volatile private var lastNotifiedProgress = -1
     private var currentProcessId: String? = null
     @Volatile private var cancelRequested = false
@@ -168,6 +176,11 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(theme = value) }
     }
 
+    fun setTikTokSearchEnabled(value: Boolean) {
+        prefs.edit().putBoolean(PREF_TIKTOK_SEARCH, value).apply()
+        _state.update { it.copy(tiktokSearchEnabled = value) }
+    }
+
     fun setBlurEnabled(value: Boolean) {
         prefs.edit().putBoolean(PREF_BLUR_ENABLED, value).apply()
         _state.update { it.copy(blurEnabled = value) }
@@ -225,6 +238,19 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         showToast(text)
     }
 
+    fun requestPreview(link: String) {
+        val url = UrlUtils.extractLinks(link).firstOrNull() ?: link.trim()
+        if (UrlUtils.youtubeVideoId(url) != null || UrlUtils.isTikTokUrl(url)) {
+            _previewLink.value = url
+        } else if (url.isNotEmpty()) {
+            addSharedText(link)
+        }
+    }
+
+    fun clearPreviewRequest() {
+        _previewLink.value = null
+    }
+
     fun setSearchQuery(value: String) {
         _state.update { it.copy(searchQuery = value) }
     }
@@ -233,6 +259,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         val query = (queryOverride ?: _state.value.searchQuery).trim()
         if (query.isEmpty() || _state.value.searching) return
         searchJob?.cancel()
+        prefetchJob?.cancel()
+        prefetchKey = null
         _state.update {
             it.copy(
                 searchQuery = query,
@@ -244,15 +272,20 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         searchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val videoId = UrlUtils.youtubeVideoId(query)
-                val results = if (videoId != null) {
-                    listOf(fetchYouTubeLinkResult(videoId))
-                } else {
-                    val direct = try {
-                        searchYouTubeDirect(query)
-                    } catch (e: Exception) {
-                        emptyList()
+                val results = when {
+                    videoId != null -> listOf(fetchYouTubeLinkResult(videoId))
+                    UrlUtils.isTikTokUrl(query) -> {
+                        val url = UrlUtils.extractLinks(query).firstOrNull() ?: UrlUtils.fixLink(query) ?: query
+                        listOf(fetchTikTokLinkResult(url))
                     }
-                    if (direct.isNotEmpty()) direct else searchYouTubeWithYtDlp(query)
+                    else -> {
+                        val direct = try {
+                            searchYouTubeDirect(query)
+                        } catch (e: Exception) {
+                            emptyList()
+                        }
+                        if (direct.isNotEmpty()) direct else searchYouTubeWithYtDlp(query)
+                    }
                 }
                 _state.update {
                     it.copy(
@@ -261,6 +294,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                         searchError = if (results.isEmpty()) app.getString(R.string.search_empty) else null,
                     )
                 }
+                results.firstOrNull()?.let { prefetchStream(it, _state.value.playbackQuality) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -272,6 +306,41 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 }
             }
         }
+    }
+
+    private fun fetchTikTokLinkResult(url: String): SearchResult {
+        var title = app.getString(R.string.tiktok_link_title)
+        var channel = ""
+        var thumbnail = ""
+        try {
+            val endpoint = URL(
+                "https://www.tiktok.com/oembed?url=" + URLEncoder.encode(url, "UTF-8")
+            )
+            val connection = endpoint.openConnection() as HttpURLConnection
+            connection.connectTimeout = 6000
+            connection.readTimeout = 6000
+            connection.setRequestProperty(
+                "User-Agent",
+                "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+            )
+            if (connection.responseCode in 200..299) {
+                val json = JSONObject(
+                    connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                )
+                title = json.optString("title").trim().ifBlank { title }
+                channel = json.optString("author_name").trim()
+                thumbnail = json.optString("thumbnail_url").trim()
+            }
+        } catch (_: Exception) {
+        }
+        return SearchResult(
+            id = url,
+            title = title,
+            channel = channel,
+            duration = "",
+            url = url,
+            thumbnailUrl = thumbnail,
+        )
     }
 
     private fun fetchYouTubeLinkResult(videoId: String): SearchResult {
@@ -451,7 +520,81 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         return "b[height<=$height][ext=mp4][vcodec!=none][acodec!=none]/b[height<=$height][ext=mp4]/b[height<=$height]/b[ext=mp4][vcodec!=none][acodec!=none]/b"
     }
 
+    private fun streamKey(result: SearchResult, quality: String): String = "${result.id}:$quality"
+
+    private fun cachedStreams(key: String): List<String>? {
+        val entry = streamCache[key] ?: return null
+        if (System.currentTimeMillis() - entry.second > 60 * 60 * 1000L) {
+            streamCache.remove(key)
+            return null
+        }
+        return entry.first
+    }
+
+    private fun resolveStreamUrls(result: SearchResult, quality: String): List<String> {
+        val request = YoutubeDLRequest(result.url)
+        request.addOption("--no-warnings")
+        request.addOption("--no-playlist")
+        request.addOption("--no-check-formats")
+        request.addOption("--cache-dir", File(app.cacheDir, "yt-dlp-cache").apply { mkdirs() }.absolutePath)
+        val snapshot = _state.value
+        if (snapshot.cookiesEnabled && snapshot.cookiesAvailable) {
+            cookiesFile().takeIf { it.isFile }?.let { request.addOption("--cookies", it.absolutePath) }
+        }
+        request.addOption("-f", previewFormat(quality))
+        request.addOption("-g")
+        val response = YoutubeDL.getInstance().execute(request)
+        val urls = response.out.lines().map { it.trim() }.filter {
+            it.startsWith("https://") || it.startsWith("http://")
+        }
+        if (response.exitCode != 0 || urls.isEmpty()) {
+            throw RuntimeException(response.err.ifBlank { response.out }.takeLast(300))
+        }
+        return urls
+    }
+
+    private fun prefetchStream(result: SearchResult, quality: String) {
+        if (_state.value.playingResult != null) return
+        val key = streamKey(result, quality)
+        if (cachedStreams(key) != null) return
+        if (prefetchKey == key && prefetchJob?.isActive == true) return
+        prefetchJob?.cancel()
+        prefetchKey = key
+        prefetchJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val urls = resolveStreamUrls(result, quality)
+                streamCache[key] = urls to System.currentTimeMillis()
+                if (streamCache.size > 12) {
+                    streamCache.entries.sortedBy { it.value.second }.take(streamCache.size - 12)
+                        .forEach { streamCache.remove(it.key) }
+                }
+            } catch (_: CancellationException) {
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun startPlayback(result: SearchResult, quality: String) {
+        val key = streamKey(result, quality)
+        val cached = cachedStreams(key)
+        if (cached != null) {
+            playbackJob?.cancel()
+            _state.update {
+                it.copy(
+                    playingResult = result,
+                    playbackQuality = quality,
+                    playbackLoading = false,
+                    playbackUrls = cached,
+                    playbackError = null,
+                )
+            }
+            return
+        }
+        val pendingPrefetch = if (prefetchKey == key) prefetchJob else null
+        if (prefetchKey != key) {
+            prefetchJob?.cancel()
+            prefetchKey = null
+        }
         playbackJob?.cancel()
         _state.update {
             it.copy(
@@ -464,17 +607,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
         playbackJob = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val request = YoutubeDLRequest(result.url)
-                request.addOption("--no-warnings")
-                request.addOption("--no-playlist")
-                request.addOption("-f", previewFormat(quality))
-                request.addOption("-g")
-                val response = YoutubeDL.getInstance().execute(request)
-                val urls = response.out.lines().map { it.trim() }.filter {
-                    it.startsWith("https://") || it.startsWith("http://")
-                }
-                if (response.exitCode != 0 || urls.isEmpty()) {
-                    throw RuntimeException(response.err.ifBlank { response.out }.takeLast(300))
+                pendingPrefetch?.join()
+                val urls = cachedStreams(key) ?: resolveStreamUrls(result, quality).also {
+                    streamCache[key] = it to System.currentTimeMillis()
                 }
                 _state.update {
                     it.copy(playbackLoading = false, playbackUrls = urls, playbackError = null)

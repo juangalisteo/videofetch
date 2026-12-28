@@ -38,9 +38,27 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 ./gradlew --no-daemon testDebugUnitTest assembleDebug
 ```
 
-APK: `android/app/build/outputs/apk/debug/app-debug.apk`
+APK debug: `android/app/build/outputs/apk/debug/app-debug.apk`
+APK release firmada: `android/app/build/outputs/apk/release/app-release.apk` (requiere keystore).
 
-GitHub Actions workflow: `.github/workflows/android.yml` uploads the debug APK as an artifact.
+Firma local:
+
+```bash
+export ANDROID_KEYSTORE_PATH=/ruta/videofetch-release.jks
+export ANDROID_KEYSTORE_PASSWORD=...
+export ANDROID_KEY_ALIAS=videofetch
+export ANDROID_KEY_PASSWORD=...
+./gradlew --no-daemon assembleRelease
+```
+
+GitHub Actions workflow: `.github/workflows/android.yml` compila tests + APK debug y, si están los secrets de firma, APK release no debuggable. En cada GitHub Release publicado sube **dos APKs**:
+
+- `VideoFetch-<version>-android-debug.apk` (debuggable)
+- `VideoFetch-<version>-android-release.apk` (no debuggable, firmada)
+
+Secrets del repo: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+En builds locales: `app-debug.apk` es debuggable; `app-release.apk` es no debuggable cuando se firma con el keystore.
 
 ## Structure
 

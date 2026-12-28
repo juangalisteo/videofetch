@@ -1,0 +1,288 @@
+package com.videofetch.app
+
+import android.app.Application
+import android.os.Environment
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.io.File
+import java.util.UUID
+
+enum class VideoFormat { MP4, MP3 }
+enum class Quality { P720, P1080, BEST }
+enum class SubtitleLanguage { ES, EN }
+
+data class DownloadUiState(
+    val linksInput: String = "",
+    val format: VideoFormat = VideoFormat.MP4,
+    val quality: Quality = Quality.BEST,
+    val subtitles: Boolean = false,
+    val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.ES,
+    val downloading: Boolean = false,
+    val progress: Float = 0f,
+    val status: String = "",
+    val log: String = "",
+)
+
+class DownloadViewModel(application: Application) : AndroidViewModel(application) {
+    private val app: Application get() = getApplication()
+    private val _state = MutableStateFlow(DownloadUiState())
+    val state: StateFlow<DownloadUiState> = _state.asStateFlow()
+
+    private var downloadJob: Job? = null
+    private var currentProcessId: String? = null
+    @Volatile private var cancelRequested = false
+    private var handledInitialShare = false
+
+    fun updateLinks(value: String) {
+        _state.update { it.copy(linksInput = value) }
+    }
+
+    fun appendLinks(text: String) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return
+        _state.update {
+            val current = it.linksInput.trimEnd()
+            it.copy(linksInput = if (current.isEmpty()) cleaned else "$current\n$cleaned")
+        }
+    }
+
+    fun clearLinks() {
+        _state.update { it.copy(linksInput = "") }
+    }
+
+    fun setSubtitles(value: Boolean) {
+        if (_state.value.downloading) return
+        _state.update { it.copy(subtitles = value) }
+    }
+
+    fun setSubtitleLanguage(value: SubtitleLanguage) {
+        if (_state.value.downloading) return
+        _state.update { it.copy(subtitleLanguage = value) }
+    }
+
+    fun consumeInitialShare(text: String) {
+        if (handledInitialShare || text.isBlank()) return
+        handledInitialShare = true
+        val links = UrlUtils.extractLinks(text)
+        appendLinks(if (links.isNotEmpty()) links.joinToString("\n") else text)
+    }
+
+    fun setFormat(value: VideoFormat) {
+        if (_state.value.downloading) return
+        _state.update { it.copy(format = value) }
+    }
+
+    fun setQuality(value: Quality) {
+        if (_state.value.downloading) return
+        _state.update { it.copy(quality = value) }
+    }
+
+    fun clearLog() {
+        _state.update { it.copy(log = "") }
+    }
+
+    fun startDownload() {
+        val snapshot = _state.value
+        if (snapshot.downloading) return
+        val error = VideoFetchApp.initError
+        if (error != null) {
+            _state.update { it.copy(status = app.getString(R.string.engine_failed, error)) }
+            return
+        }
+        val rawLines = snapshot.linksInput.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val invalid = rawLines.filter { line ->
+            UrlUtils.extractLinks(line).isEmpty() && UrlUtils.fixLink(line) == null
+        }
+        if (rawLines.isEmpty()) {
+            _state.update { it.copy(status = app.getString(R.string.no_links)) }
+            return
+        }
+        if (invalid.isNotEmpty()) {
+            _state.update { it.copy(status = app.getString(R.string.invalid_links)) }
+            return
+        }
+        val links = UrlUtils.parseLines(snapshot.linksInput)
+        if (links.isEmpty()) {
+            _state.update { it.copy(status = app.getString(R.string.no_links)) }
+            return
+        }
+        cancelRequested = false
+        _state.update {
+            it.copy(
+                downloading = true,
+                progress = 0f,
+                status = app.getString(R.string.downloading, 1, links.size),
+                log = "",
+            )
+        }
+        DownloadService.start(app, app.getString(R.string.downloading_notification))
+        downloadJob = viewModelScope.launch(Dispatchers.IO) {
+            var completed = 0
+            var failures = 0
+            val failedUrls = mutableListOf<String>()
+            var wasCancelled = false
+            try {
+                for ((index, url) in links.withIndex()) {
+                    if (cancelRequested || !isActive) {
+                        wasCancelled = true
+                        break
+                    }
+                    _state.update {
+                        it.copy(
+                            progress = 0f,
+                            status = app.getString(R.string.downloading, index + 1, links.size),
+                        )
+                    }
+                    try {
+                        val saved = downloadOne(
+                            url, snapshot.format, snapshot.quality,
+                            snapshot.subtitles, snapshot.subtitleLanguage,
+                        )
+                        completed++
+                        appendLog(app.getString(R.string.saved_in, saved.joinToString(", ")))
+                    } catch (e: YoutubeDL.CanceledException) {
+                        wasCancelled = true
+                        break
+                    } catch (e: CancellationException) {
+                        wasCancelled = true
+                        throw e
+                    } catch (e: Exception) {
+                        failures++
+                        failedUrls.add(url)
+                        appendLog("${url}: ${e.message ?: e.javaClass.simpleName}")
+                    }
+                }
+            } finally {
+                currentProcessId = null
+                DownloadService.stop(app)
+                val status = when {
+                    wasCancelled -> app.getString(R.string.cancelled)
+                    failures == 0 -> app.getString(R.string.done_status, completed, failures)
+                    completed == 0 -> app.getString(R.string.failed_status, completed, failures)
+                    else -> app.getString(R.string.failed_status, completed, failures)
+                }
+                _state.update { it.copy(downloading = false, progress = if (wasCancelled) 0f else it.progress, status = status) }
+                if (!wasCancelled && failures > 0 && completed > 0) {
+                    val remaining = UrlUtils.keepFailedLines(_state.value.linksInput, failedUrls)
+                    if (remaining.isNotEmpty()) {
+                        _state.update { it.copy(linksInput = remaining.joinToString("\n")) }
+                    }
+                }
+            }
+        }
+    }
+
+    fun cancelDownload() {
+        if (!_state.value.downloading) return
+        cancelRequested = true
+        currentProcessId?.let { processId ->
+            try {
+                YoutubeDL.getInstance().destroyProcessById(processId)
+            } catch (_: Exception) {
+            }
+        }
+        downloadJob?.cancel()
+    }
+
+    private fun downloadOne(
+        url: String,
+        format: VideoFormat,
+        quality: Quality,
+        subtitles: Boolean,
+        subtitleLanguage: SubtitleLanguage,
+    ): List<String> {
+        val cacheRoot = File(app.cacheDir, "video_fetch_tmp/${UUID.randomUUID()}").apply { mkdirs() }
+        val request = YoutubeDLRequest(url)
+        request.addOption("-o", File(cacheRoot, "%(title)s.%(ext)s").absolutePath)
+        for ((flag, value) in DownloadOptions.build(format, quality, subtitles, subtitleLanguage)) {
+            if (value == null) request.addOption(flag) else request.addOption(flag, value)
+        }
+        val processId = UUID.randomUUID().toString()
+        currentProcessId = processId
+        try {
+            val response = YoutubeDL.getInstance().execute(request, processId) { progress, _, _ ->
+                val fraction = (progress / 100f).coerceIn(0f, 1f)
+                _state.update { it.copy(progress = fraction) }
+            }
+            if (response.exitCode != 0) {
+                val detail = response.err.ifBlank { response.out }.takeLast(400)
+                throw RuntimeException(detail.ifBlank { "yt-dlp exit code ${response.exitCode}" })
+            }
+            val files = cacheRoot.listFiles()
+                ?.filter { it.isFile && it.length() > 0 && !it.name.endsWith(".part") }
+                .orEmpty()
+            val mediaFiles = files.filter { it.extension.lowercase() !in setOf("srt", "vtt", "ass", "lrc") }
+            if (mediaFiles.isEmpty()) throw RuntimeException("yt-dlp did not create any file")
+            _state.update { it.copy(status = app.getString(R.string.saving)) }
+            val saved = mediaFiles.map { file ->
+                MediaStoreExporter.export(app, file, format == VideoFormat.MP3)
+            }.toMutableList()
+            if (subtitles) {
+                val srt = files.filter { it.extension.equals("srt", ignoreCase = true) }
+                    .sortedBy { it.name }
+                    .firstOrNull()
+                if (srt != null) {
+                    val videoStem = mediaFiles.first().nameWithoutExtension
+                    val targetSrt = File(cacheRoot, "$videoStem.srt")
+                    if (srt.absolutePath != targetSrt.absolutePath) {
+                        targetSrt.delete()
+                        srt.copyTo(targetSrt, overwrite = true)
+                    }
+                    saved.add(MediaStoreExporter.exportSubtitle(app, targetSrt))
+                } else {
+                    val message = app.getString(R.string.no_subtitles)
+                    appendLog(message)
+                }
+            }
+            return saved
+        } finally {
+            currentProcessId = null
+            cacheRoot.deleteRecursively()
+        }
+    }
+
+    fun updateYtDlp() {
+        if (_state.value.downloading) return
+        val error = VideoFetchApp.initError
+        if (error != null) {
+            _state.update { it.copy(status = app.getString(R.string.engine_failed, error)) }
+            return
+        }
+        _state.update { it.copy(status = app.getString(R.string.updating_ytdlp)) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val result = YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE)
+                val version = YoutubeDL.getInstance().versionName(app) ?: ""
+                val text = if (result == YoutubeDL.UpdateStatus.DONE) {
+                    app.getString(R.string.ytdlp_updated, version)
+                } else {
+                    app.getString(R.string.ytdlp_latest, version)
+                }
+                _state.update { it.copy(status = text) }
+                appendLog(text)
+            } catch (e: Exception) {
+                val text = app.getString(R.string.ytdlp_failed, e.message ?: e.javaClass.simpleName)
+                _state.update { it.copy(status = text) }
+                appendLog(text)
+            }
+        }
+    }
+
+    private fun appendLog(line: String) {
+        _state.update { state ->
+            val next = if (state.log.isBlank()) line else "${state.log}\n$line"
+            state.copy(log = next.takeLast(4000))
+        }
+    }
+}

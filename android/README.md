@@ -1,0 +1,63 @@
+# VideoFetch Android
+
+Native Android app (Kotlin + Jetpack Compose + Material 3) for VideoFetch.
+
+## Current MVP
+
+- Package: `com.videofetch.app` · version `1.4.0` · `minSdk 24`, `targetSdk 36`.
+- Engine: `io.github.junkfood02.youtubedl-android:library` + `ffmpeg` `0.18.1` (yt-dlp, Python and FFmpeg bundled).
+- Share links from YouTube/TikTok/Instagram/... (share sheet) or paste them from the clipboard.
+- MP4 or MP3; quality 720p / 1080p / Best, using the short side (vertical videos included).
+- MP4 prefers H.264 + AAC and merges into MP4, ready for mobile editors when the site offers it.
+- Optional SRT subtitles from the site in Spanish or English.
+- Foreground service with notification while downloading; progress and cancel.
+- Saves to `Movies/VideoFetch`, `Music/VideoFetch` or `Download/VideoFetch` (SRT) with unique names, never overwrites.
+- Retries or keeps only failed links after a batch with errors.
+- `Update yt-dlp` button inside the app.
+- Spanish and English UI; no accounts, ads or telemetry.
+- Dark graphite + orange `#FF5A1F` theme and the VideoFetch icon.
+
+## Pending
+
+- Local AI subtitles (Whisper via ONNX): `faster-whisper`/`ctranslate2` does not run on Android.
+- “Reduce size” video compression screen (FFmpeg is already bundled).
+- Browser cookies / WebView login.
+- Playlists/channel ranges.
+- Release signing and AAB; current workflow builds a debug APK.
+- Only `arm64-v8a` and `x86_64` ABIs in debug builds.
+
+## Build
+
+Requirements: JDK 17+ (JDK 21 recommended), Android SDK platform 36 and build-tools 36.
+
+```bash
+cd android
+export ANDROID_HOME="$HOME/Android/Sdk"
+./gradlew --no-daemon testDebugUnitTest assembleDebug
+```
+
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`
+
+GitHub Actions workflow: `.github/workflows/android.yml` uploads the debug APK as an artifact.
+
+## Structure
+
+```
+android/
+  app/src/main/java/com/videofetch/app/
+    MainActivity.kt          Compose UI
+    DownloadViewModel.kt     download flow and state
+    DownloadOptions.kt       yt-dlp options (editor-ready, subtitles)
+    MediaStoreExporter.kt    unique names + gallery/Music/Downloads
+    DownloadService.kt       foreground service + notification
+    VideoFetchApp.kt         engine initialization
+    UrlUtils.kt              link cleaning and normalization
+  app/src/test/...           unit tests
+```
+
+## Principios
+
+- **Listo para editar**: MP4 con preferencia H.264 + AAC; 720p/1080p respetando verticales; nombres sin sobrescribir.
+- **Subtítulos resueltos**: SRT de la web en ES/EN; Whisper local queda para una fase posterior.
+- **Flujo simple**: compartir o pegar → formato/calidad → Descargar.
+- **Privacidad**: sin cuentas, anuncios ni telemetría.

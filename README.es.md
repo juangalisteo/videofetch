@@ -169,6 +169,12 @@ VIDEOFETCH
 └── LICENSE
 ```
 
+## Android (en desarrollo)
+
+App nativa en Kotlin + Jetpack Compose con `youtubedl-android` y FFmpeg incluidos. MVP actual: compartir/pegar enlaces, MP4 listo para editar (H.264 + AAC), MP3, 720p/1080p/Máxima, subtítulos SRT ES/EN, descarga en segundo plano, historial de fallidos y actualizar yt-dlp. Sin Whisper IA local todavía.
+
+Código, estado y compilación: [`android/README.md`](android/README.md).
+
 ## Tecnologías
 
 | | |

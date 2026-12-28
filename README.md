@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.0-FF5A1F?style=flat-square&labelColor=121214" alt="Version 1.3.0">
+  <img src="https://img.shields.io/badge/version-1.4.0-FF5A1F?style=flat-square&labelColor=121214" alt="Version 1.4.0">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-FF5A1F?style=flat-square&labelColor=121214" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Python-3.13-FF5A1F?style=flat-square&labelColor=121214" alt="Python 3.13">
   <img src="https://img.shields.io/badge/license-GPL--3.0-FF5A1F?style=flat-square&labelColor=121214" alt="GPL-3.0 license">
@@ -201,6 +201,7 @@ A monochrome graphite background and a single signal colour: orange.
 - [x] Code comments in English
 - [x] SRT subtitles, with AI (Whisper) when the site has none (v1.2.0)
 - [x] *Reduce size*: compress videos you already have (v1.3.0)
+- [x] Updates, history, playlists, configurable subtitles and console options (v1.4.0)
 - [ ] GIF of the app in action
 - [ ] `.exe` version that does not need Python installed
 - [x] Automated tests (file names, duplicates, quality selection)
@@ -230,4 +231,4 @@ it must also be released under the GPL with its source code.
 Copyright © 2026 Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero.
 Versions 1.0.0 and 1.1.0 were released under the MIT license.
 
-<p align="center"><sub>VideoFetch v1.3.0 · Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero</sub></p>
+<p align="center"><sub>VideoFetch v1.4.0 · Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero</sub></p>

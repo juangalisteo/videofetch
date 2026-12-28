@@ -6,6 +6,42 @@ All notable changes to VideoFetch are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] · 2026-12-28
+
+### Added
+- **Check for updates** and **Update yt-dlp** buttons in the window header. The check is manual and
+  only asks GitHub for the latest release; no telemetry.
+- **Destination folder** configurable with **Change folder**, remembered for next time, plus an
+  **Open when done** toggle.
+- **History** button with the last 50 downloads: open folder/file, reuse link, remove one entry or
+  clear history. Stored only on the computer.
+- Optional **playlist** downloads with the **Playlist** toggle (or `--playlist` in the console).
+- Subtitles in Spanish or English regardless of the window language, and Whisper model selection:
+  **Fast** (`base`), **Normal** (`small`) or **Accurate** (`medium`).
+- Reduce size: choose **Original**, **1080p** or **720p** output resolution.
+- When a batch ends with some failed links, downloaded ones are removed from the list and only the
+  failed ones remain for retry.
+- Download speed and remaining time in the status line; progress in the window title.
+- **Tools** button and `--check` show yt-dlp, FFmpeg, ffprobe and Node versions/paths.
+- Console: `--output`/`--destino`, `--srt-lang` and `--whisper-model`; accept uppercase schemes and
+  comma/semicolon-separated links.
+- **Load file** button and `Ctrl+O` load links from a `.txt`; `Ctrl+A` selects all links.
+- The window remembers its size/position and the last format (MP4/MP3).
+- **Open file** buttons in History and Reduce size results.
+
+### Changed
+- The activity log no longer gets an extra blank line when switching language.
+- `02_ACTUALIZAR.cmd` remains for full updates; the window can update yt-dlp alone.
+
+### Fixed
+- `--lang=en` was ignored in the console.
+- Stop and Ctrl+C now kill FFmpeg during editor conversion and other long steps.
+- Reduce size: stale estimates can no longer appear when changing video or mode; test encodes are
+  written to a temporary file and cancelled promptly.
+- Renaming a video to `_01` no longer overwrites an existing `.srt`.
+- Link counter and name boxes treat normalized duplicate links as one.
+- More robust FFmpeg process cleanup, invalid Whisper model names and UTF-16 link files.
+
 ## [1.3.0] · 2026-12-05
 
 ### Added

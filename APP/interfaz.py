@@ -1,6 +1,6 @@
 """VideoFetch · download window (shares its options with the console launcher).
 
-Project:   VideoFetch v1.3.0
+Project:   VideoFetch v1.4.0
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -30,7 +30,7 @@ ROOT, DOWNLOADS = core.ROOT, core.DOWNLOADS
 import yt_dlp
 from idiomas import t, get_language, set_language, LANGUAGES  # texts in Spanish and English
 
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 
 # Sharp text on scaled displays (Windows).
 if sys.platform == "win32":

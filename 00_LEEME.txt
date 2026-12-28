@@ -1,30 +1,34 @@
-VIDEOFETCH v1.3.0 - DESCARGADOR DE VIDEOS
+VIDEOFETCH v1.4.0 - DESCARGADOR DE VIDEOS
 (English: read 00_README_EN.txt)
 
 COMO USARLO
 1. Copia la carpeta VIDEOFETCH COMPLETA donde quieras.
 2. Abre VIDEOFETCH y haz doble clic en 01_DESCARGAR.cmd.
-3. Pega un enlace completo por linea en el cuadro de enlaces. Dentro del
-   cuadro, a la derecha: icono portapapeles = pegar, papelera = limpiar.
+3. Pega un enlace completo por linea en el cuadro de enlaces o pulsa Cargar
+   archivo (Ctrl+O) para leerlos de un .txt. Dentro del cuadro, a la derecha:
+   icono portapapeles = pegar, papelera = limpiar.
 4. Elige el formato: MP4 (video con audio) o MP3 (solo el audio).
-5. En MP4 elige la calidad: 720p, 1080p o Maxima.
+5. En MP4 elige la calidad: 720p, 1080p o Maxima. El interruptor Lista
+   descarga todos los videos de una lista de reproduccion.
 6. Pulsa Descargar (o Ctrl + Enter). Puedes ver la actividad y pulsar Detener.
-7. El boton Abrir carpeta muestra lo descargado.
+7. El boton Abrir carpeta muestra lo descargado; Abrir al terminar la abre sola.
 
 SUBTITULOS (BOTON SRT)
 Al lado de 720p / 1080p / Maxima esta el boton SRT: rojo = apagado, verde = encendido.
-Encendido, junto al video se guarda "nombre.srt" con los subtitulos en el idioma de la
-ventana. Si la web los tiene (YouTube, TikTok) se usan esos; si no (Instagram, X...),
-se crean con IA (Whisper) en tu equipo y se traducen si hace falta.
+Encendido, junto al video se guarda "nombre.srt". Elige el idioma con el pequeño
+selector ES / EN y el modelo de IA con Rapida / Normal / Precisa.
+Si la web los tiene (YouTube, TikTok) se usan esos; si no (Instagram, X...), se crean
+con IA (Whisper) en tu equipo y se traducen si hace falta.
 La primera vez abre 02_ACTUALIZAR.cmd para instalar la IA; al primer uso se descarga
-el modelo (unos 500 MB). Con tarjeta NVIDIA va mucho mas rapido.
+el modelo elegido (unos 150 MB / 500 MB / 1,5 GB). Con tarjeta NVIDIA va mucho mas rapido.
 
 REDUCIR PESO
 El boton Reducir peso (abajo, junto a Ver actividad) comprime un video que ya
 tienes para que ocupe menos y se vea igual.
 1. Arrastra el video a la ventana o pulsa Elegir video.
 2. Elige el modo: Compatible (H.264) se abre en cualquier programa; Maximo
-   ahorro (H.265) ocupa menos, pero algunos programas no lo abren.
+   ahorro (H.265) ocupa menos, pero algunos programas no lo abren. Elige tambien
+   la resolucion: Original, 1080p o 720p.
 3. Mira el peso estimado y pulsa Reducir peso. Se puede cancelar.
 Se guarda "nombre_reducido.mp4" en la misma carpeta. El original NUNCA se borra.
 Para poder arrastrar videos, abre 02_ACTUALIZAR.cmd una vez.
@@ -38,6 +42,13 @@ En la consola: APP\descargador.py --lang en
 ACCESO DIRECTO EN EL ESCRITORIO
 Haz doble clic UNA VEZ en 03_CREAR_ACCESO_DIRECTO.cmd y aparecera VideoFetch
 en el escritorio con su icono. Si mueves la carpeta, vuelve a abrirlo.
+
+ACTUALIZACIONES E HISTORIAL
+Arriba: Buscar actualizaciones comprueba la ultima version de VideoFetch en GitHub y
+Actualizar yt-dlp actualiza solo la herramienta de descarga. El boton Herramientas
+muestra las versiones de yt-dlp, FFmpeg, ffprobe y Node.
+El boton Historial guarda las ultimas 50 descargas en tu equipo: abrir carpeta o
+archivo, volver a usar el enlace, quitar una entrada o borrar el historial.
 
 La consola sigue disponible ejecutando APP\descargador.py con Python.
 
@@ -58,7 +69,8 @@ VIDEOFETCH
   docs\                         Imagenes del README
 
 DESTINO
-Los archivos se guardan en DOWNLOADS, DENTRO de VIDEOFETCH.
+Por defecto los archivos se guardan en DOWNLOADS, DENTRO de VIDEOFETCH.
+Con Cambiar carpeta eliges otra carpeta y se recuerda para la proxima vez.
 Ejemplo:
 MI_PROYECTO
   VIDEOFETCH
@@ -116,11 +128,11 @@ WEBS COMPATIBLES
 
 OTROS DETALLES
 - Los archivos .part son descargas incompletas. Puedes borrarlos.
-- Las listas de reproduccion completas no se descargan automaticamente.
+- Las listas de reproduccion se descargan enteras si enciendes el interruptor Lista.
 
 ACTUALIZACION
-Si YouTube cambia o aparece un error, abre 02_ACTUALIZAR.cmd.
-Necesita conexion a Internet.
+Si YouTube cambia o aparece un error, pulsa Actualizar yt-dlp en la cabecera o abre
+02_ACTUALIZAR.cmd. Necesita conexion a Internet.
 
 REQUISITOS
 Preparado para copiarlo a cualquier carpeta DE ESTE ORDENADOR.

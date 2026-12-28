@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-1.3.0-FF5A1F?style=flat-square&labelColor=121214" alt="Versión 1.3.0">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-1.4.0-FF5A1F?style=flat-square&labelColor=121214" alt="Versión 1.4.0">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-FF5A1F?style=flat-square&labelColor=121214" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/Python-3.13-FF5A1F?style=flat-square&labelColor=121214" alt="Python 3.13">
   <img src="https://img.shields.io/badge/licencia-GPL--3.0-FF5A1F?style=flat-square&labelColor=121214" alt="Licencia GPL-3.0">
@@ -199,6 +199,7 @@ Fondo grafito monocromo y un solo color de señal, el naranja.
 - [x] Comentarios del código en inglés
 - [x] Subtítulos SRT, con IA (Whisper) si la web no los da (v1.2.0)
 - [x] *Reducir peso*: comprimir vídeos que ya tienes (v1.3.0)
+- [x] Actualizaciones, historial, listas, subtítulos configurables y opciones de consola (v1.4.0)
 - [ ] GIF de la aplicación en marcha
 - [ ] Versión `.exe` que no necesite Python instalado
 - [x] Pruebas automáticas (nombres de archivo, repetidos, elección de calidad)
@@ -228,4 +229,4 @@ también tiene que publicarse bajo la GPL y con su código fuente.
 Copyright © 2026 Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero.
 Las versiones 1.0.0 y 1.1.0 se publicaron con licencia MIT.
 
-<p align="center"><sub>VideoFetch v1.3.0 · Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero</sub></p>
+<p align="center"><sub>VideoFetch v1.4.0 · Juan Bautista Galisteo Marqués y Juan Manuel Casado Triguero</sub></p>

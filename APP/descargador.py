@@ -270,8 +270,6 @@ SUB_CODES = {"es": ["es", "es-.*", "spa.*"], "en": ["en", "en-.*", "eng.*"]}
 
 def make_options(output, quality, audio=False, names=None, incognito=False, custom_name=None,
                  playlist=False):
-    import yt_dlp
-
     names = names or NameBook()
 
     def assign_name(info, *, incomplete=False):
@@ -379,6 +377,16 @@ def media_duration(path):
         return 0.0
 
 
+def stop_process(process):
+    """Stops a subprocess safely and waits for it."""
+    try:
+        if process.poll() is None:
+            process.kill()
+    except OSError:
+        pass
+    process.wait()
+
+
 def run_ffmpeg(command, duration, notify, cancelled=None):
     """Runs FFmpeg reporting the percentage. Returns (ok, error message).
     If cancelled() becomes true, FFmpeg is stopped and the result is not ok."""
@@ -401,9 +409,8 @@ def run_ffmpeg(command, duration, notify, cancelled=None):
                         pass
         finally:
             # Stop FFmpeg on cancel and also on Ctrl+C or any read error.
-            if process.poll() is None:
-                process.kill()
-            code = process.wait()
+            stop_process(process)
+            code = process.returncode
         errors.seek(0)
         error = errors.read()
     return code == 0 and not stopped, error
@@ -655,19 +662,12 @@ def sample_piece_size(command, cancelled, timeout=600):
         deadline = time.monotonic() + timeout
         try:
             while process.poll() is None:
-                if cancelled():
-                    process.kill()
-                    process.wait()
-                    return None
-                if time.monotonic() > deadline:
-                    process.kill()
-                    process.wait()
+                if cancelled() or time.monotonic() > deadline:
+                    stop_process(process)
                     return None
                 time.sleep(0.05)
         except BaseException:
-            if process.poll() is None:
-                process.kill()
-            process.wait()
+            stop_process(process)
             raise
         if process.returncode != 0:
             return None
@@ -896,6 +896,11 @@ _whisper = None
 _whisper_name = None
 
 
+def valid_whisper_model(name):
+    """Returns the requested model if known, or the default one."""
+    return name if name in WHISPER_MODELS else WHISPER_MODEL
+
+
 def make_recorder(downloader, files):
     """Remembers the final path and page URL of each downloaded file (after conversions and moves)."""
     from yt_dlp.postprocessor.common import PostProcessor
@@ -925,8 +930,7 @@ def write_srt(path, cues):
 def whisper_model(notify, model_name=WHISPER_MODEL):
     """Loads Whisper for that model. Uses an NVIDIA card if it works; otherwise the CPU."""
     global _whisper, _whisper_name
-    if model_name not in WHISPER_MODELS:
-        model_name = WHISPER_MODEL
+    model_name = valid_whisper_model(model_name)
     if _whisper is not None and _whisper_name == model_name:
         return _whisper
     from faster_whisper import WhisperModel
@@ -969,6 +973,7 @@ def load_audio(media):
 def transcribe(media, notify, cancelled, model_name=WHISPER_MODEL):
     """Listens to the file with Whisper. Returns (language, [(start, end, text)]) or None if stopped."""
     global _whisper, _whisper_name
+    model_name = valid_whisper_model(model_name)
     audio = load_audio(media)
     duration = len(audio) / 16000
     for _ in range(2):
@@ -1081,7 +1086,7 @@ def make_subtitles(media, lang, notify, cancelled, fetch=None, model_name=WHISPE
         notify("log", t("subs_translating"))
         try:
             texts = translate_lines([text for _, _, text in cues], spoken, lang)
-            cues = [(start, end, text) for (start, end, _), text in zip(cues, texts)]
+            cues = [(start, end, text) for (start, end, _), text in zip(cues, texts, strict=False)]
         except Exception as exc:
             notify("log", t("subs_no_translation") + str(exc)[-200:])
     write_srt(target, cues)
@@ -1166,8 +1171,8 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
                                 continue
                             done.add(media)
                             make_subtitles(media, subtitles, notify, cancelled,
-                                           fetch=lambda page=page, media=media: fetch_site_subtitles(
-                                               page or url, media, subtitles, options, logger),
+                                           fetch=lambda page=page, media=media, options=options, logger=logger:
+                                           fetch_site_subtitles(page or url, media, subtitles, options, logger),
                                            model_name=subtitle_model)
                     return True
         except Exception as exc:
@@ -1309,7 +1314,6 @@ def main():
         set_language(args.lang)
     if args.update:
         return update()
-    import yt_dlp
     if args.check:
         for line in tool_status():
             print(line)

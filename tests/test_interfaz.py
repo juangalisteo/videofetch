@@ -59,6 +59,9 @@ class TestInterfazHelpers(unittest.TestCase):
             empty = Path(temp) / "empty.txt"
             empty.write_text("sin enlaces", encoding="utf-8")
             self.assertEqual(interfaz.links_from_file(empty), [])
+            utf16 = Path(temp) / "utf16.txt"
+            utf16.write_text("https://example.com/utf16\n", encoding="utf-16")
+            self.assertEqual(interfaz.links_from_file(utf16), ["https://example.com/utf16"])
 
     def test_unique_link_lines(self):
         lines = ["youtube.com/watch?v=1", "https://youtube.com/watch?v=1",

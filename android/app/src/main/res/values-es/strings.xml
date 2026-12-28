@@ -7,8 +7,8 @@
     <string name="paste">Pegar</string>
     <string name="clear">Limpiar</string>
     <string name="format_title">Formato</string>
-    <string name="format_mp4">MP4  Vídeo</string>
-    <string name="format_mp3">MP3  Audio</string>
+    <string name="format_mp4">MP4 · Vídeo</string>
+    <string name="format_mp3">MP3 · Audio</string>
     <string name="quality_title">Calidad</string>
     <string name="quality_720">720p</string>
     <string name="quality_1080">1080p</string>
@@ -37,11 +37,34 @@
     <string name="editor_ready_note">MP4 H.264 + AAC si existe · 720p/1080p/Máxima · Vídeos verticales</string>
     <string name="privacy_note">Sin cuentas · Sin anuncios · Sin telemetría</string>
     <string name="downloading_notification">Descargando en segundo plano</string>
-    <string name="playlist_toggle">Lista</string>
+    <string name="playlist_toggle">Lista completa</string>
     <string name="playlist_hint">Descargar todos los vídeos de una lista</string>
     <string name="theme_title">Tema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
     <string name="theme_amoled">AMOLED</string>
     <string name="theme_dynamic">Dinámico</string>
+    <string name="nav_download">Descargar</string>
+    <string name="nav_playlists">Listas</string>
+    <string name="nav_history">Historial</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="settings_download">Descarga</string>
+    <string name="appearance_title">Apariencia</string>
+    <string name="settings_engine">Motor y actualizaciones</string>
+    <string name="auto_update_ytdlp">Actualizar yt-dlp al abrir</string>
+    <string name="auto_update_summary">En segundo plano, sin interrupciones</string>
+    <string name="playlists_description">Pega el enlace de una lista para descargar todos sus vídeos.</string>
+    <string name="playlists_hint">https://www.youtube.com/playlist?list=…</string>
+    <string name="playlists_note">El formato y la calidad se toman de Ajustes.</string>
+    <string name="playlists_action">Descargar lista</string>
+    <string name="history_empty">Aún no hay actividad. Aquí aparecerán las descargas y actualizaciones.</string>
+    <string name="clear_log">Limpiar historial</string>
+    <string name="about_title">Acerca de</string>
+    <string name="update_now">Actualizar</string>
+    <string name="update_now_summary">Comprobar e instalar la última versión</string>
+    <string name="quality_mp4_only">Solo para vídeo MP4</string>
+    <string name="subtitles_off">Desactivados</string>
+    <string name="subtitle_language_title">Idioma de subtítulos</string>
+    <string name="language_es">Español</string>
+    <string name="language_en">English</string>
 </resources>

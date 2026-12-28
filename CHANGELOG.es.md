@@ -15,13 +15,14 @@ y versiones según [Semantic Versioning](https://semver.org/lang/es/).
   guardado en MediaStore sin sobrescribir, reintentar fallidos y actualizar yt-dlp.
 - Las releases Android incluyen **APK debug (debuggable)** y **APK release firmada no debuggable**.
 - **Selector de tema: Claro / Oscuro (el original) / AMOLED** en Windows y Android, guardado en ajustes; Android añade **Dinámico** (colores del fondo de pantalla de Material You en Android 12+).
-- Interfaz Android reimaginada con Material 3: LargeTopAppBar, tarjetas tonales, tipografía/roles Material, chips de tema con FlowRow y controles estándar.
+- Interfaz Android reimaginada con Material 3: navegación inferior flotante con Descargar, Listas, Historial y Ajustes; pantalla principal centrada en enlaces, resumen y botón de descarga; tarjetas tonales y tipografía/roles Material.
+- Ajustes Android rehecho como lista Material agrupada con selectores en hoja inferior para formato, calidad, idioma de subtítulos y tema; sección Motor con actualización automática silenciosa al abrir (activada por defecto) y actualización manual de yt-dlp; historial de actividad persistente.
 - Windows: foco de teclado al estilo Fluent y anillo de foco visible en botones, selectores y toggles;
   mejor contraste del texto secundario.
 - Android: `SegmentedButton` y `FilterChip` Material 3, objetivos táctiles de 48 dp, estado accesible,
   ancho máximo centrado para tablets/plegables e iconos de barras según el tema.
 - Listas en Android, recibir otro enlace compartido con la app abierta y emparejar SRT por vídeo.
-- Aviso **Toast** al pulsar **Actualizar yt-dlp** en Android (y diálogo en Windows) indicando si se ha instalado una versión nueva o si ya estaba al día.
+- Aviso **Toast** al pulsar **Actualizar yt-dlp** en Android (y diálogo en Windows) indicando si se ha instalado una versión nueva o si ya estaba al día; Android además actualiza yt-dlp automáticamente al abrir, en silencio y por defecto.
 
 ### Cambiado
 - Versión 2.0.0 en escritorio, Android y documentación.

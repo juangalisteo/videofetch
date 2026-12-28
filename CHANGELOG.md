@@ -15,13 +15,14 @@ and this project follows [Semantic Versioning](https://semver.org/).
   unique names, failed-link retry and in-app yt-dlp update.
 - Android releases include both **debuggable debug APK** and **signed non-debuggable release APK**.
 - **Theme selector: Light / Dark (original) / AMOLED** on Windows and Android, remembered in settings; Android adds **Dynamic** (Material You wallpaper colors on Android 12+).
-- Android UI reimagined with Material 3: LargeTopAppBar, tonal cards, Material typography/roles, FlowRow theme chips and standard Material controls.
+- Android UI reimagined with Material 3: floating bottom navigation with Download, Playlists, History and Settings; focused home screen with only links, summary and download action; tonal cards and Material typography/roles.
+- Android Settings rebuilt as a grouped Material list with bottom-sheet pickers for format, quality, subtitle language and theme; engine section holds silent auto-update on launch (default on) and manual yt-dlp update; persistent activity history.
 - Windows: Fluent-inspired keyboard focus and visible focus rings on buttons, segmented selectors
   and toggles; improved contrast for secondary text.
 - Android: Material 3 `SegmentedButton`, `FilterChip`, 48 dp touch targets, live-region status,
   center max-width layout for tablets/foldables and light/dark system bar icons.
 - Android playlist support, share-again into the running app and SRT pairing per downloaded video.
-- Toast after **Update yt-dlp** on Android (and Windows dialog) saying whether a new version was installed or it was already up to date.
+- Toast after **Update yt-dlp** on Android (and Windows dialog) saying whether a new version was installed or it was already up to date; Android also auto-updates yt-dlp silently on launch by default.
 
 ### Changed
 - Version 2.0.0 across desktop, Android and documentation.

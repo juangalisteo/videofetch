@@ -17,7 +17,8 @@ Native Android app (Kotlin + Jetpack Compose + Material 3) for VideoFetch.
 - Saves to `Movies/VideoFetch`, `Music/VideoFetch` or `Download/VideoFetch` (SRT) with unique names, never overwrites.
 - Retries or keeps only failed links after a batch with errors.
 - `Update yt-dlp` button inside the app.
-- Themes: Light / Dark (original) / AMOLED / Dynamic (Material You wallpaper colors on Android 12+), persisted. Full Material 3 redesign with LargeTopAppBar, tonal cards, Material typography/roles, 48 dp targets, status live region, adaptive max width and system bar appearance.
+- Themes: Light / Dark (original) / AMOLED / Dynamic (Material You wallpaper colors on Android 12+), persisted. Material 3 redesign with floating bottom navigation (Download, Playlists, History, Settings), grouped Settings list with bottom-sheet pickers, tonal cards, Material typography/roles, 48 dp targets, live status and system bar appearance.
+- Silent yt-dlp auto-update on launch (on by default), manual update action, and persistent activity history.
 - Spanish and English UI; no accounts, ads or telemetry.
 - Dark graphite + orange `#FF5A1F` theme and the VideoFetch icon.
 

@@ -172,7 +172,7 @@ VIDEOFETCH
 
 ## Android
 
-App nativa en Kotlin + Jetpack Compose + Material 3 con `youtubedl-android` y FFmpeg incluidos (v2.0.0). Incluye compartir/pegar enlaces, MP4 listo para editar (H.264 + AAC), MP3, 720p/1080p/Máxima, listas, subtítulos SRT ES/EN, descarga en segundo plano, nombres sin sobrescribir, reintentar fallidos, actualizar yt-dlp y temas Claro/Oscuro/AMOLED/Dinámico (Material You) con rediseño Material 3 completo. En cada release hay APK debug (debuggable) y APK release firmada no debuggable. Sin Whisper IA local todavía.
+App nativa en Kotlin + Jetpack Compose + Material 3 con `youtubedl-android` y FFmpeg incluidos (v2.0.0). Incluye compartir/pegar enlaces, MP4 listo para editar (H.264 + AAC), MP3, 720p/1080p/Máxima, listas, subtítulos SRT ES/EN, descarga en segundo plano, nombres sin sobrescribir, reintentar fallidos, actualizar yt-dlp y temas Claro/Oscuro/AMOLED/Dinámico (Material You) con rediseño Material 3 completo, navegación inferior flotante, Ajustes agrupados, actualización automática de yt-dlp al abrir e historial. En cada release hay APK debug (debuggable) y APK release firmada no debuggable. Sin Whisper IA local todavía.
 
 Código, estado y compilación: [`android/README.md`](android/README.md).
 

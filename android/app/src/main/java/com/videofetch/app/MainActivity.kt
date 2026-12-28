@@ -11,53 +11,84 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -66,6 +97,71 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+private enum class HomeTab { DOWNLOAD, PLAYLISTS, HISTORY, SETTINGS }
+
+private val DownloadIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Download",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(5f, 20f)
+            horizontalLineTo(19f)
+            verticalLineTo(18f)
+            horizontalLineTo(5f)
+            close()
+            moveTo(19f, 9f)
+            horizontalLineTo(15f)
+            verticalLineTo(3f)
+            horizontalLineTo(9f)
+            verticalLineTo(9f)
+            horizontalLineTo(5f)
+            lineTo(12f, 16f)
+            close()
+        }
+    }.build()
+}
+
+private val HistoryIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "History",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(13f, 3f)
+            curveTo(8.03f, 3f, 4f, 7.03f, 4f, 12f)
+            horizontalLineTo(1f)
+            lineTo(4.89f, 15.89f)
+            lineTo(4.96f, 16.03f)
+            lineTo(9f, 12f)
+            horizontalLineTo(6f)
+            curveTo(6f, 8.13f, 9.13f, 5f, 13f, 5f)
+            reflectiveCurveTo(20f, 8.13f, 20f, 12f)
+            reflectiveCurveTo(16.87f, 19f, 13f, 19f)
+            curveTo(11.07f, 19f, 9.32f, 18.21f, 8.06f, 16.94f)
+            lineTo(6.64f, 18.36f)
+            curveTo(8.27f, 19.99f, 10.51f, 21f, 13f, 21f)
+            curveTo(17.97f, 21f, 22f, 16.97f, 22f, 12f)
+            reflectiveCurveTo(17.97f, 3f, 13f, 3f)
+            close()
+            moveTo(12f, 8f)
+            verticalLineTo(13f)
+            lineTo(16.28f, 15.54f)
+            lineTo(17f, 14.33f)
+            lineTo(13.5f, 12.25f)
+            verticalLineTo(8f)
+            horizontalLineTo(12f)
+            close()
+        }
+    }.build()
+}
 
 class MainActivity : ComponentActivity() {
     private lateinit var viewModel: DownloadViewModel
@@ -104,7 +200,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    var tab by rememberSaveable { mutableStateOf(HomeTab.DOWNLOAD) }
     LaunchedEffect(sharedText) {
         if (!sharedText.isNullOrBlank()) viewModel.consumeInitialShare(sharedText)
     }
@@ -112,89 +208,436 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
         val colors = MaterialTheme.colorScheme
         val typography = MaterialTheme.typography
         val busy = state.downloading || state.updating
-        Scaffold(
-            containerColor = colors.background,
-            topBar = {
-                LargeTopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = "VideoFetch",
-                                style = typography.headlineMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = stringResource(R.string.tagline),
-                                style = typography.bodyMedium,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    actions = {
-                        TextButton(
-                            onClick = viewModel::updateYtDlp,
-                            enabled = !busy,
-                            modifier = Modifier.heightIn(min = 48.dp).padding(end = 6.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.update_ytdlp),
-                                style = typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.largeTopAppBarColors(
-                        containerColor = colors.background,
-                        scrolledContainerColor = colors.surfaceContainer,
-                        titleContentColor = colors.onBackground,
-                    ),
-                )
-            },
-        ) { padding ->
-            Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                LazyColumn(
-                    modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                containerColor = colors.background,
+                topBar = {
+                    TopAppBar(
+                        title = {
+                            if (tab == HomeTab.DOWNLOAD) {
+                                Column {
+                                    Text(
+                                        text = "VideoFetch",
+                                        style = typography.titleLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.tagline),
+                                        style = typography.bodySmall,
+                                        color = colors.onSurfaceVariant,
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(
+                                        when (tab) {
+                                            HomeTab.PLAYLISTS -> R.string.nav_playlists
+                                            HomeTab.HISTORY -> R.string.nav_history
+                                            else -> R.string.nav_settings
+                                        }
+                                    ),
+                                    style = typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = colors.background,
+                            scrolledContainerColor = colors.surfaceContainer,
+                            titleContentColor = colors.onBackground,
+                        ),
+                    )
+                },
+            ) { padding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
-                    item {
-                        LinksCard(
+                    when (tab) {
+                        HomeTab.DOWNLOAD -> DownloadTab(
                             state = state,
                             onLinksChange = viewModel::updateLinks,
                             onAppend = viewModel::appendLinks,
                             onClear = viewModel::clearLinks,
-                        )
-                    }
-                    item {
-                        FormatCard(
-                            state = state,
-                            onFormat = viewModel::setFormat,
-                            onQuality = viewModel::setQuality,
-                            onPlaylist = viewModel::setPlaylist,
-                        )
-                    }
-                    item {
-                        SubtitlesCard(
-                            state = state,
-                            onSubtitles = viewModel::setSubtitles,
-                            onLanguage = viewModel::setSubtitleLanguage,
-                        )
-                    }
-                    item {
-                        AppearanceCard(
-                            state = state,
-                            onTheme = viewModel::setTheme,
-                        )
-                    }
-                    item {
-                        ActionCard(
-                            state = state,
                             onStart = viewModel::startDownload,
                             onCancel = viewModel::cancelDownload,
+                        )
+                        HomeTab.PLAYLISTS -> PlaylistsTab(
+                            state = state,
+                            busy = busy,
+                            onLinksChange = viewModel::updateLinks,
+                            onAppend = viewModel::appendLinks,
+                            onClear = viewModel::clearLinks,
+                            onPlaylist = viewModel::setPlaylist,
+                            onStart = viewModel::startDownload,
+                            onCancel = viewModel::cancelDownload,
+                        )
+                        HomeTab.HISTORY -> HistoryTab(
+                            state = state,
+                            onClearLog = viewModel::clearLog,
+                        )
+                        HomeTab.SETTINGS -> SettingsTab(
+                            state = state,
+                            busy = busy,
+                            onFormat = viewModel::setFormat,
+                            onQuality = viewModel::setQuality,
+                            onSubtitles = viewModel::setSubtitles,
+                            onSubtitleLanguage = viewModel::setSubtitleLanguage,
+                            onTheme = viewModel::setTheme,
+                            onAutoUpdate = viewModel::setAutoUpdateYtDlp,
+                            onUpdate = viewModel::updateYtDlp,
+                        )
+                    }
+                }
+            }
+            FloatingNavBar(
+                selected = tab,
+                onSelect = { tab = it },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FloatingNavBar(
+    selected: HomeTab,
+    onSelect: (HomeTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = colors.onSecondaryContainer,
+        selectedTextColor = colors.onSurface,
+        indicatorColor = colors.secondaryContainer,
+        unselectedIconColor = colors.onSurfaceVariant,
+        unselectedTextColor = colors.onSurfaceVariant,
+    )
+    Surface(
+        modifier = modifier
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .fillMaxWidth(),
+        shape = RoundedCornerShape(32.dp),
+        color = colors.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+        shadowElevation = 8.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NavItem(
+                selected = selected == HomeTab.DOWNLOAD,
+                onClick = { onSelect(HomeTab.DOWNLOAD) },
+                icon = DownloadIcon,
+                label = stringResource(R.string.nav_download),
+                colors = itemColors,
+                modifier = Modifier.weight(1f),
+            )
+            NavItem(
+                selected = selected == HomeTab.PLAYLISTS,
+                onClick = { onSelect(HomeTab.PLAYLISTS) },
+                icon = Icons.AutoMirrored.Filled.List,
+                label = stringResource(R.string.nav_playlists),
+                colors = itemColors,
+                modifier = Modifier.weight(1f),
+            )
+            NavItem(
+                selected = selected == HomeTab.HISTORY,
+                onClick = { onSelect(HomeTab.HISTORY) },
+                icon = HistoryIcon,
+                label = stringResource(R.string.nav_history),
+                colors = itemColors,
+                modifier = Modifier.weight(1f),
+            )
+            NavItem(
+                selected = selected == HomeTab.SETTINGS,
+                onClick = { onSelect(HomeTab.SETTINGS) },
+                icon = Icons.Filled.Settings,
+                label = stringResource(R.string.nav_settings),
+                colors = itemColors,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.NavItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector,
+    label: String,
+    colors: androidx.compose.material3.NavigationBarItemColors,
+    modifier: Modifier = Modifier,
+) {
+    NavigationBarItem(
+        selected = selected,
+        onClick = onClick,
+        icon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+        },
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
+        },
+        modifier = modifier.height(64.dp),
+        colors = colors,
+    )
+}
+
+@Composable
+private fun DownloadTab(
+    state: DownloadUiState,
+    onLinksChange: (String) -> Unit,
+    onAppend: (String) -> Unit,
+    onClear: () -> Unit,
+    onStart: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier
+            .widthIn(max = 720.dp)
+            .fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            SectionCard(stringResource(R.string.links_title)) {
+                LinksFields(
+                    state = state,
+                    onLinksChange = onLinksChange,
+                    onAppend = onAppend,
+                    onClear = onClear,
+                )
+            }
+        }
+        item {
+            ActionCard(
+                state = state,
+                onStart = onStart,
+                onCancel = onCancel,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlaylistsTab(
+    state: DownloadUiState,
+    busy: Boolean,
+    onLinksChange: (String) -> Unit,
+    onAppend: (String) -> Unit,
+    onClear: () -> Unit,
+    onPlaylist: (Boolean) -> Unit,
+    onStart: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    LazyColumn(
+        modifier = Modifier
+            .widthIn(max = 720.dp)
+            .fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            SectionCard(stringResource(R.string.nav_playlists)) {
+                Text(
+                    text = stringResource(R.string.playlists_description),
+                    style = typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = state.linksInput,
+                    onValueChange = onLinksChange,
+                    enabled = !busy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 120.dp),
+                    minLines = 3,
+                    shape = RoundedCornerShape(16.dp),
+                    textStyle = typography.bodyLarge,
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.playlists_hint),
+                            style = typography.bodyMedium,
+                            color = colors.onSurfaceVariant.copy(alpha = 0.75f),
+                        )
+                    },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilterChip(
+                        selected = state.playlist,
+                        onClick = { onPlaylist(!state.playlist) },
+                        enabled = !busy,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        label = {
+                            Text(
+                                text = stringResource(R.string.playlist_toggle),
+                                style = typography.labelLarge,
+                            )
+                        },
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().trim()
+                            if (text.isNotEmpty()) onAppend(text)
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.paste), style = typography.labelLarge) }
+                    TextButton(
+                        onClick = onClear,
+                        enabled = !busy && state.linksInput.isNotEmpty(),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.clear), style = typography.labelLarge) }
+                }
+                Text(
+                    text = stringResource(R.string.playlists_note),
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
+        item {
+            if (state.downloading) {
+                ElevatedCard(
+                    colors = CardDefaults.elevatedCardColors(containerColor = colors.surfaceContainerLow),
+                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { state.progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp),
+                            color = colors.primary,
+                            trackColor = colors.surfaceVariant,
+                        )
+                        Text(
+                            text = state.status,
+                            style = typography.bodyLarge,
+                            color = colors.onSurface,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        OutlinedButton(
+                            onClick = onCancel,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp),
+                            shape = RoundedCornerShape(18.dp),
+                        ) { Text(stringResource(R.string.cancel), style = typography.labelLarge) }
+                    }
+                }
+            } else {
+                Button(
+                    onClick = {
+                        onPlaylist(true)
+                        onStart()
+                    },
+                    enabled = !busy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary,
+                        disabledContainerColor = colors.surfaceVariant,
+                        disabledContentColor = colors.onSurfaceVariant,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = DownloadIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.playlists_action),
+                        style = typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryTab(
+    state: DownloadUiState,
+    onClearLog: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    LazyColumn(
+        modifier = Modifier
+            .widthIn(max = 720.dp)
+            .fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            SectionCard(stringResource(R.string.nav_history)) {
+                if (state.log.isBlank()) {
+                    Text(
+                        text = stringResource(R.string.history_empty),
+                        style = typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                } else {
+                    Surface(
+                        color = colors.surfaceContainerHighest,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        SelectionContainer {
+                            Text(
+                                text = state.log,
+                                color = colors.onSurfaceVariant,
+                                style = typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.padding(14.dp),
+                            )
+                        }
+                    }
+                    TextButton(
+                        onClick = onClearLog,
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.clear_log),
+                            style = typography.labelLarge,
                         )
                     }
                 }
@@ -203,34 +646,509 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
     }
 }
 
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
-}
+private enum class SettingsSheet { FORMAT, QUALITY, SUBTITLE_LANGUAGE, THEME }
 
 @Composable
-private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth(),
+private fun SettingsTab(
+    state: DownloadUiState,
+    busy: Boolean,
+    onFormat: (VideoFormat) -> Unit,
+    onQuality: (Quality) -> Unit,
+    onSubtitles: (Boolean) -> Unit,
+    onSubtitleLanguage: (SubtitleLanguage) -> Unit,
+    onTheme: (AppTheme) -> Unit,
+    onAutoUpdate: (Boolean) -> Unit,
+    onUpdate: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val formatLabel = stringResource(
+        if (state.format == VideoFormat.MP4) R.string.format_mp4 else R.string.format_mp3
+    )
+    val qualityLabel = stringResource(
+        when (state.quality) {
+            Quality.P720 -> R.string.quality_720
+            Quality.P1080 -> R.string.quality_1080
+            Quality.BEST -> R.string.quality_best
+        }
+    )
+    val languageLabel = stringResource(
+        if (state.subtitleLanguage == SubtitleLanguage.ES) R.string.language_es else R.string.language_en
+    )
+    val themeLabel = stringResource(
+        when (state.theme) {
+            AppTheme.LIGHT -> R.string.theme_light
+            AppTheme.DARK -> R.string.theme_dark
+            AppTheme.AMOLED -> R.string.theme_amoled
+            AppTheme.DYNAMIC -> R.string.theme_dynamic
+        }
+    )
+    var activeSheet by remember { mutableStateOf<SettingsSheet?>(null) }
+
+    LazyColumn(
+        modifier = Modifier
+            .widthIn(max = 720.dp)
+            .fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
+        item { SettingsSectionHeader(stringResource(R.string.settings_download)) }
+        item {
+            SettingsGroup {
+                SettingClickRow(
+                    icon = Icons.Filled.PlayArrow,
+                    title = stringResource(R.string.format_title),
+                    value = formatLabel,
+                    enabled = !busy,
+                    onClick = { activeSheet = SettingsSheet.FORMAT },
+                )
+                GroupDivider()
+                SettingClickRow(
+                    icon = Icons.Filled.Star,
+                    title = stringResource(R.string.quality_title),
+                    value = if (state.format == VideoFormat.MP4) {
+                        qualityLabel
+                    } else {
+                        stringResource(R.string.quality_mp4_only)
+                    },
+                    enabled = !busy && state.format == VideoFormat.MP4,
+                    onClick = { activeSheet = SettingsSheet.QUALITY },
+                )
+                GroupDivider()
+                SettingSwitchRow(
+                    icon = Icons.AutoMirrored.Filled.List,
+                    title = stringResource(R.string.subtitles_title),
+                    supporting = if (state.subtitles) {
+                        languageLabel
+                    } else {
+                        stringResource(R.string.subtitles_off)
+                    },
+                    checked = state.subtitles,
+                    enabled = !busy,
+                    onCheckedChange = onSubtitles,
+                )
+                if (state.subtitles) {
+                    GroupDivider()
+                    SettingClickRow(
+                        icon = null,
+                        leadingText = state.subtitleLanguage.name,
+                        title = stringResource(R.string.subtitle_language_title),
+                        value = languageLabel,
+                        enabled = !busy,
+                        onClick = { activeSheet = SettingsSheet.SUBTITLE_LANGUAGE },
+                    )
+                }
+            }
+        }
+        item { SettingsSectionHeader(stringResource(R.string.appearance_title)) }
+        item {
+            SettingsGroup {
+                SettingClickRow(
+                    icon = null,
+                    leadingSwatch = true,
+                    title = stringResource(R.string.theme_title),
+                    value = themeLabel,
+                    enabled = !busy,
+                    onClick = { activeSheet = SettingsSheet.THEME },
+                )
+            }
+        }
+        item { SettingsSectionHeader(stringResource(R.string.settings_engine)) }
+        item {
+            SettingsGroup {
+                SettingSwitchRow(
+                    icon = Icons.Filled.Refresh,
+                    title = stringResource(R.string.auto_update_ytdlp),
+                    supporting = stringResource(R.string.auto_update_summary),
+                    checked = state.autoUpdateYtDlp,
+                    enabled = !busy,
+                    onCheckedChange = onAutoUpdate,
+                )
+                GroupDivider()
+                SettingUpdateRow(
+                    title = stringResource(R.string.update_ytdlp),
+                    supporting = if (state.updating) {
+                        stringResource(R.string.updating_ytdlp)
+                    } else {
+                        stringResource(R.string.update_now_summary)
+                    },
+                    loading = state.updating,
+                    enabled = !busy,
+                    onUpdate = onUpdate,
+                )
+            }
+        }
+        item { SettingsSectionHeader(stringResource(R.string.about_title)) }
+        item {
+            SettingsGroup {
+                ListItem(
+                    headlineContent = {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurface,
+                        )
+                    },
+                    supportingContent = {
+                        Column {
+                            Text(
+                                text = stringResource(R.string.privacy_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                            Text(
+                                text = stringResource(R.string.version_label),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    leadingContent = {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.heightIn(min = 64.dp),
+                )
+            }
+        }
+    }
+
+    activeSheet?.let { sheet ->
+        when (sheet) {
+            SettingsSheet.FORMAT -> ChoiceSheet(
+                title = stringResource(R.string.format_title),
+                options = listOf(
+                    stringResource(R.string.format_mp4) to VideoFormat.MP4,
+                    stringResource(R.string.format_mp3) to VideoFormat.MP3,
+                ),
+                selected = state.format,
+                onSelect = {
+                    onFormat(it)
+                    activeSheet = null
+                },
+                onDismiss = { activeSheet = null },
+            )
+            SettingsSheet.QUALITY -> ChoiceSheet(
+                title = stringResource(R.string.quality_title),
+                options = listOf(
+                    stringResource(R.string.quality_720) to Quality.P720,
+                    stringResource(R.string.quality_1080) to Quality.P1080,
+                    stringResource(R.string.quality_best) to Quality.BEST,
+                ),
+                selected = state.quality,
+                onSelect = {
+                    onQuality(it)
+                    activeSheet = null
+                },
+                onDismiss = { activeSheet = null },
+            )
+            SettingsSheet.SUBTITLE_LANGUAGE -> ChoiceSheet(
+                title = stringResource(R.string.subtitle_language_title),
+                options = listOf(
+                    stringResource(R.string.language_es) to SubtitleLanguage.ES,
+                    stringResource(R.string.language_en) to SubtitleLanguage.EN,
+                ),
+                selected = state.subtitleLanguage,
+                onSelect = {
+                    onSubtitleLanguage(it)
+                    activeSheet = null
+                },
+                onDismiss = { activeSheet = null },
+            )
+            SettingsSheet.THEME -> ChoiceSheet(
+                title = stringResource(R.string.theme_title),
+                options = listOf(
+                    stringResource(R.string.theme_light) to AppTheme.LIGHT,
+                    stringResource(R.string.theme_dark) to AppTheme.DARK,
+                    stringResource(R.string.theme_amoled) to AppTheme.AMOLED,
+                    stringResource(R.string.theme_dynamic) to AppTheme.DYNAMIC,
+                ),
+                selected = state.theme,
+                onSelect = {
+                    onTheme(it)
+                    activeSheet = null
+                },
+                onDismiss = { activeSheet = null },
+            )
+        }
     }
 }
 
 @Composable
-private fun LinksCard(
+private fun SettingsSectionHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+private fun GroupDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 56.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+    )
+}
+
+@Composable
+private fun SettingClickRow(
+    icon: ImageVector?,
+    title: String,
+    value: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    leadingText: String? = null,
+    leadingSwatch: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    val leading: @Composable (() -> Unit)? = when {
+        leadingSwatch -> {
+            {
+                Surface(
+                    shape = CircleShape,
+                    color = colors.primary,
+                    border = BorderStroke(1.dp, colors.outlineVariant),
+                    modifier = Modifier.size(24.dp),
+                ) {}
+            }
+        }
+        leadingText != null -> {
+            {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = colors.surfaceContainerHighest,
+                    modifier = Modifier.size(24.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = leadingText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        icon != null -> {
+            {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                )
+            }
+        }
+        else -> null
+    }
+    ListItem(
+        headlineContent = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f),
+            )
+        },
+        supportingContent = {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (enabled) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.5f),
+            )
+        },
+        leadingContent = leading,
+        trailingContent = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = if (enabled) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.5f),
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clickable(enabled = enabled, onClick = onClick),
+    )
+}
+
+@Composable
+private fun SettingSwitchRow(
+    icon: ImageVector,
+    title: String,
+    supporting: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    ListItem(
+        headlineContent = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f),
+            )
+        },
+        supportingContent = {
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        },
+        leadingContent = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+            )
+        },
+        trailingContent = {
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                enabled = enabled,
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
+    )
+}
+
+@Composable
+private fun SettingUpdateRow(
+    title: String,
+    supporting: String,
+    loading: Boolean,
+    enabled: Boolean,
+    onUpdate: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    ListItem(
+        headlineContent = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurface,
+            )
+        },
+        supportingContent = {
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        leadingContent = {
+            Icon(
+                imageVector = Icons.Filled.Refresh,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+            )
+        },
+        trailingContent = {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                TextButton(
+                    onClick = onUpdate,
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.update_now),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.heightIn(min = 64.dp),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> ChoiceSheet(
+    title: String,
+    options: List<Pair<String, T>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 12.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
+            )
+            options.forEach { (label, value) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clickable { onSelect(value) }
+                        .padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    RadioButton(
+                        selected = value == selected,
+                        onClick = null,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinksFields(
     state: DownloadUiState,
     onLinksChange: (String) -> Unit,
     onAppend: (String) -> Unit,
@@ -240,184 +1158,47 @@ private fun LinksCard(
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val busy = state.downloading || state.updating
-    SectionCard {
-        SectionTitle(stringResource(R.string.links_title))
-        Text(
-            text = stringResource(R.string.links_hint),
-            style = typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-        )
-        OutlinedTextField(
-            value = state.linksInput,
-            onValueChange = onLinksChange,
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp),
-            minLines = 4,
-            shape = RoundedCornerShape(16.dp),
-            textStyle = typography.bodyLarge,
-            placeholder = {
-                Text(
-                    text = stringResource(R.string.links_hint),
-                    style = typography.bodyMedium,
-                    color = colors.onSurfaceVariant.copy(alpha = 0.75f),
-                )
-            },
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(
-                onClick = {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().trim()
-                    if (text.isNotEmpty()) {
-                        val links = UrlUtils.extractLinks(text)
-                        onAppend(if (links.isNotEmpty()) links.joinToString("\n") else text)
-                    }
-                },
-                enabled = !busy,
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.paste)) }
-            OutlinedButton(
-                onClick = onClear,
-                enabled = !busy && state.linksInput.isNotEmpty(),
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.clear)) }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FormatCard(
-    state: DownloadUiState,
-    onFormat: (VideoFormat) -> Unit,
-    onQuality: (Quality) -> Unit,
-    onPlaylist: (Boolean) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    val busy = state.downloading || state.updating
-    SectionCard {
-        SectionTitle(stringResource(R.string.format_title))
-        SegmentedChoice(
-            options = listOf(
-                stringResource(R.string.format_mp4) to VideoFormat.MP4,
-                stringResource(R.string.format_mp3) to VideoFormat.MP3,
-            ),
-            selected = state.format,
-            enabled = !busy,
-            onSelect = onFormat,
-        )
-        Text(
-            text = stringResource(R.string.editor_ready_note),
-            style = typography.bodySmall,
-            color = colors.onSurfaceVariant,
-        )
-        HorizontalDivider(color = colors.outlineVariant)
-        SectionTitle(stringResource(R.string.quality_title))
-        SegmentedChoice(
-            options = listOf(
-                stringResource(R.string.quality_720) to Quality.P720,
-                stringResource(R.string.quality_1080) to Quality.P1080,
-                stringResource(R.string.quality_best) to Quality.BEST,
-            ),
-            selected = state.quality,
-            enabled = !busy && state.format == VideoFormat.MP4,
-            onSelect = onQuality,
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            FilterChip(
-                selected = state.playlist,
-                onClick = { onPlaylist(!state.playlist) },
-                enabled = !busy,
-                modifier = Modifier.heightIn(min = 48.dp),
-                label = {
-                    Text(
-                        text = stringResource(R.string.playlist_toggle),
-                        style = typography.labelLarge,
-                    )
-                },
-            )
+    Text(
+        text = stringResource(R.string.links_hint),
+        style = typography.bodySmall,
+        color = colors.onSurfaceVariant,
+    )
+    OutlinedTextField(
+        value = state.linksInput,
+        onValueChange = onLinksChange,
+        enabled = !busy,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 150.dp),
+        minLines = 4,
+        shape = RoundedCornerShape(16.dp),
+        textStyle = typography.bodyLarge,
+        placeholder = {
             Text(
-                text = stringResource(R.string.playlist_hint),
-                style = typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp),
+                text = stringResource(R.string.links_hint),
+                style = typography.bodyMedium,
+                color = colors.onSurfaceVariant.copy(alpha = 0.75f),
             )
-        }
-    }
-}
-
-@Composable
-private fun SubtitlesCard(
-    state: DownloadUiState,
-    onSubtitles: (Boolean) -> Unit,
-    onLanguage: (SubtitleLanguage) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    val busy = state.downloading || state.updating
-    SectionCard {
-        SectionTitle(stringResource(R.string.subtitles_title))
-        Text(
-            text = stringResource(R.string.subtitles_note),
-            style = typography.bodySmall,
-            color = colors.onSurfaceVariant,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilterChip(
-                selected = state.subtitles,
-                onClick = { onSubtitles(!state.subtitles) },
-                enabled = !busy,
-                modifier = Modifier.heightIn(min = 48.dp),
-                label = { Text("SRT", style = typography.labelLarge, fontWeight = FontWeight.Bold) },
-                colors = FilterChipDefaults.filterChipColors(labelColor = colors.error),
-            )
-            SegmentedChoice(
-                options = listOf("ES" to SubtitleLanguage.ES, "EN" to SubtitleLanguage.EN),
-                selected = state.subtitleLanguage,
-                enabled = !busy && state.subtitles,
-                onSelect = onLanguage,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AppearanceCard(state: DownloadUiState, onTheme: (AppTheme) -> Unit) {
-    val typography = MaterialTheme.typography
-    val busy = state.downloading || state.updating
-    SectionCard {
-        SectionTitle(stringResource(R.string.theme_title))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            AppTheme.entries.forEach { theme ->
-                val label = when (theme) {
-                    AppTheme.LIGHT -> stringResource(R.string.theme_light)
-                    AppTheme.DARK -> stringResource(R.string.theme_dark)
-                    AppTheme.AMOLED -> stringResource(R.string.theme_amoled)
-                    AppTheme.DYNAMIC -> stringResource(R.string.theme_dynamic)
+        },
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(
+            onClick = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().trim()
+                if (text.isNotEmpty()) {
+                    val links = UrlUtils.extractLinks(text)
+                    onAppend(if (links.isNotEmpty()) links.joinToString("\n") else text)
                 }
-                FilterChip(
-                    selected = state.theme == theme,
-                    onClick = { onTheme(theme) },
-                    enabled = !busy,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    label = { Text(label, style = typography.labelLarge) },
-                )
-            }
-        }
+            },
+            enabled = !busy,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text(stringResource(R.string.paste), style = typography.labelLarge) }
+        OutlinedButton(
+            onClick = onClear,
+            enabled = !busy && state.linksInput.isNotEmpty(),
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text(stringResource(R.string.clear), style = typography.labelLarge) }
     }
 }
 
@@ -430,75 +1211,122 @@ private fun ActionCard(
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val busy = state.downloading || state.updating
-    SectionCard {
-        if (state.downloading) {
-            LinearProgressIndicator(
-                progress = { state.progress },
-                modifier = Modifier.fillMaxWidth().height(6.dp),
-                color = colors.primary,
-                trackColor = colors.surfaceVariant,
-            )
+    val formatText = stringResource(
+        if (state.format == VideoFormat.MP4) R.string.format_mp4 else R.string.format_mp3
+    )
+    val qualityText = stringResource(
+        when (state.quality) {
+            Quality.P720 -> R.string.quality_720
+            Quality.P1080 -> R.string.quality_1080
+            Quality.BEST -> R.string.quality_best
         }
-        Text(
-            text = state.status.ifBlank { stringResource(R.string.ready_status) },
-            style = typography.bodyLarge,
-            color = colors.onSurface,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        if (state.downloading) {
-            OutlinedButton(
-                onClick = onCancel,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shape = RoundedCornerShape(18.dp),
-            ) { Text(stringResource(R.string.cancel), style = typography.labelLarge) }
-        } else {
-            Button(
-                onClick = onStart,
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.primary,
-                    contentColor = colors.onPrimary,
-                    disabledContainerColor = colors.surfaceVariant,
-                    disabledContentColor = colors.onSurfaceVariant,
-                ),
-            ) {
-                Text(
-                    text = stringResource(R.string.download),
-                    style = typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+    )
+    val playlistText = if (state.playlist) stringResource(R.string.playlist_toggle) else null
+    val summary = buildList {
+        add(formatText)
+        if (state.format == VideoFormat.MP4) add(qualityText)
+        if (state.subtitles) add("SRT ${state.subtitleLanguage.name}")
+        if (playlistText != null) add(playlistText)
+    }.joinToString(" · ")
+    ElevatedCard(
+        colors = CardDefaults.elevatedCardColors(containerColor = colors.surfaceContainerLow),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (state.downloading) {
+                LinearProgressIndicator(
+                    progress = { state.progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp),
+                    color = colors.primary,
+                    trackColor = colors.surfaceVariant,
                 )
             }
-        }
-        if (state.log.isNotBlank()) {
-            Surface(
-                color = colors.surfaceContainerHighest,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                SelectionContainer {
+            Text(
+                text = state.status.ifBlank { stringResource(R.string.ready_status) },
+                style = typography.bodyLarge,
+                color = colors.onSurface,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Text(
+                text = summary,
+                style = typography.labelLarge,
+                color = colors.primary,
+            )
+            if (state.downloading) {
+                OutlinedButton(
+                    onClick = onCancel,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(18.dp),
+                ) { Text(stringResource(R.string.cancel), style = typography.labelLarge) }
+            } else {
+                Button(
+                    onClick = onStart,
+                    enabled = !busy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary,
+                        disabledContainerColor = colors.surfaceVariant,
+                        disabledContentColor = colors.onSurfaceVariant,
+                    ),
+                ) {
                     Text(
-                        text = state.log,
-                        color = colors.onSurfaceVariant,
-                        style = typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.padding(14.dp),
+                        text = stringResource(R.string.download),
+                        style = typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
-        Text(
-            text = stringResource(R.string.privacy_note),
-            style = typography.bodySmall,
-            color = colors.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(R.string.version_label),
-            style = typography.labelSmall,
-            color = colors.onSurfaceVariant.copy(alpha = 0.8f),
-        )
     }
+}
+
+@Composable
+private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    ElevatedCard(
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -511,7 +1339,9 @@ private fun <T> SegmentedChoice(
     modifier: Modifier = Modifier,
 ) {
     SingleChoiceSegmentedButtonRow(
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
     ) {
         options.forEachIndexed { index, (label, value) ->
             SegmentedButton(

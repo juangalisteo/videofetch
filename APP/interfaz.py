@@ -645,6 +645,19 @@ def extract_links(text):
     return [fix_link(link.rstrip(".,;:)]}>\"'")) for link in links]
 
 
+def unique_link_lines(lines):
+    """Removes lines that point to the same link after adding https:// or lowering the scheme."""
+    seen = set()
+    unique = []
+    for line in lines:
+        key = fix_link(line) or line
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(line)
+    return unique
+
+
 def links_from_file(path):
     """Reads links from a text file: full URLs or bare domains, one per line."""
     try:
@@ -1911,9 +1924,10 @@ class App(ReduceScreen):
         if not self.urls.edit_modified():
             return
         content = self.urls.get("1.0", "end")
-        lines = [line.strip() for line in content.splitlines() if line.strip()]
-        count = len(set(lines))
-        repeated = len(lines) - count
+        raw_lines = [line.strip() for line in content.splitlines() if line.strip()]
+        lines = unique_link_lines(raw_lines)
+        count = len(lines)
+        repeated = len(raw_lines) - count
         text = t("videos", n=count)
         if repeated:
             text += " · " + t("repeated", n=repeated)
@@ -1924,7 +1938,7 @@ class App(ReduceScreen):
             self.placeholder.place(x=px(10), y=px(8))
         self.urls.edit_modified(False)
         self.urls.see("insert")  # like a word processor: always show the line being typed
-        self.build_names(list(dict.fromkeys(lines)))
+        self.build_names(lines)
 
     def name_var(self, key):
         if key not in self.name_vars:
@@ -2153,7 +2167,8 @@ class App(ReduceScreen):
     def start(self):
         if self.running or self.updating or self.checking_updates:
             return
-        lines = list(dict.fromkeys(line.strip() for line in self.urls.get("1.0", "end").splitlines() if line.strip()))
+        lines = unique_link_lines(
+            [line.strip() for line in self.urls.get("1.0", "end").splitlines() if line.strip()])
         if not lines:
             messagebox.showinfo(t("no_links_title"), t("no_links"))
             return

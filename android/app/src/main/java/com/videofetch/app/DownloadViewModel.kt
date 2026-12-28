@@ -44,9 +44,13 @@ private const val PREF_TIKTOK_SEARCH = "tiktok_search_enabled"
 private const val COOKIES_FILE = "cookies.txt"
 private const val MAX_COOKIES_SIZE = 2L * 1024 * 1024
 private const val MAX_SHARED_TEXT = 50_000
-private val YOUTUBE_ALTERNATIVE_CLIENTS = listOf(
-    "tv", "mweb", "web_embedded", "tv_downgraded", "android_vr",
+private const val YOUTUBE_DOWNLOAD_CLIENTS = "default,ios_producer"
+private const val YOUTUBE_RATE_LIMIT_FALLBACK_CLIENTS = "web_embedded,ios_producer"
+private val YOUTUBE_PLAYBACK_FALLBACK_CLIENTS = listOf(
+    YOUTUBE_RATE_LIMIT_FALLBACK_CLIENTS,
+    "tv,mweb",
 )
+private data class StreamSelection(val urls: List<String>, val fallback: Boolean)
 
 @Immutable
 data class SearchResult(
@@ -85,6 +89,7 @@ data class DownloadUiState(
     val playbackQuality: String = "auto",
     val playbackLoading: Boolean = false,
     val playbackUrls: List<String> = emptyList(),
+    val playbackFallback: Boolean = false,
     val playbackError: String? = null,
 )
 
@@ -112,8 +117,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private var playbackJob: Job? = null
     private var prefetchJob: Job? = null
     private var prefetchKey: String? = null
-    private val streamCache = mutableMapOf<String, Pair<List<String>, Long>>()
+    private val streamCache = mutableMapOf<String, Pair<StreamSelection, Long>>()
     @Volatile private var lastNotifiedProgress = -1
+    @Volatile private var fallbackNoticeFor: String? = null
     @Volatile private var lastProgressStateAt = 0L
     private var currentProcessId: String? = null
     @Volatile private var cancelRequested = false
@@ -549,7 +555,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     private fun streamKey(result: SearchResult, quality: String): String = "${result.id}:$quality"
 
-    private fun cachedStreams(key: String): List<String>? {
+    private fun cachedStreams(key: String): StreamSelection? {
         val entry = streamCache[key] ?: return null
         if (System.currentTimeMillis() - entry.second > 60 * 60 * 1000L) {
             streamCache.remove(key)
@@ -558,25 +564,29 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         return entry.first
     }
 
-    private fun isBotCheckError(message: String): Boolean {
+    private fun isRetryableYouTubeError(message: String): Boolean {
         val text = message.lowercase()
-        return "sign in to confirm" in text || "not a bot" in text ||
+        return "http error 429" in text || "too many requests" in text ||
+            "rate limit" in text || "rate-limit" in text ||
+            "sign in to confirm" in text || "not a bot" in text ||
             "use --cookies" in text || "cookies-from-browser" in text
     }
 
-    private fun resolveStreamUrls(result: SearchResult, quality: String): List<String> {
-        val clients = if (UrlUtils.isYouTubeUrl(result.url)) {
-            listOf<String?>(null) + YOUTUBE_ALTERNATIVE_CLIENTS
+    private fun resolveStreamUrls(result: SearchResult, quality: String): StreamSelection {
+        val fallbackClients = if (UrlUtils.isYouTubeUrl(result.url)) {
+            YOUTUBE_PLAYBACK_FALLBACK_CLIENTS
         } else {
-            listOf<String?>(null)
+            emptyList()
         }
+        val attempts: List<String?> = listOf(null) + fallbackClients
         var firstError = ""
         var lastError = ""
-        for ((index, client) in clients.withIndex()) {
+        for ((index, client) in attempts.withIndex()) {
             val request = YoutubeDLRequest(result.url)
             request.addOption("--no-warnings")
             request.addOption("--no-playlist")
             request.addOption("--no-check-formats")
+            request.addOption("--socket-timeout", "15")
             request.addOption("--cache-dir", File(app.cacheDir, "yt-dlp-cache").apply { mkdirs() }.absolutePath)
             val snapshot = _state.value
             if (snapshot.cookiesEnabled && snapshot.cookiesAvailable) {
@@ -589,12 +599,14 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             request.addOption("-g")
             val response = YoutubeDL.getInstance().execute(request)
             val urls = response.out.lines().map { it.trim() }.filter { it.startsWith("https://") }
-            if (response.exitCode == 0 && urls.isNotEmpty()) return urls
+            if (response.exitCode == 0 && urls.isNotEmpty()) {
+                return StreamSelection(urls, fallback = index > 0)
+            }
             val error = response.err.ifBlank { response.out }.takeLast(300)
                 .ifBlank { "yt-dlp exit code ${response.exitCode}" }
             if (index == 0) {
                 firstError = error
-                if (!isBotCheckError(error)) break
+                if (!isRetryableYouTubeError(error)) break
             } else {
                 lastError = error
             }
@@ -611,8 +623,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         prefetchKey = key
         prefetchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val urls = resolveStreamUrls(result, quality)
-                streamCache[key] = urls to System.currentTimeMillis()
+                val selection = resolveStreamUrls(result, quality)
+                streamCache[key] = selection to System.currentTimeMillis()
                 if (streamCache.size > 12) {
                     streamCache.entries.sortedBy { it.value.second }.take(streamCache.size - 12)
                         .forEach { streamCache.remove(it.key) }
@@ -633,10 +645,12 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                     playingResult = result,
                     playbackQuality = quality,
                     playbackLoading = false,
-                    playbackUrls = cached,
+                    playbackUrls = cached.urls,
+                    playbackFallback = cached.fallback,
                     playbackError = null,
                 )
             }
+            notifyPlaybackFallback(result, cached.fallback)
             return
         }
         val pendingPrefetch = if (prefetchKey == key) prefetchJob else null
@@ -651,18 +665,25 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 playbackQuality = quality,
                 playbackLoading = true,
                 playbackUrls = emptyList(),
+                playbackFallback = false,
                 playbackError = null,
             )
         }
         playbackJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 pendingPrefetch?.join()
-                val urls = cachedStreams(key) ?: resolveStreamUrls(result, quality).also {
+                val selection = cachedStreams(key) ?: resolveStreamUrls(result, quality).also {
                     streamCache[key] = it to System.currentTimeMillis()
                 }
                 _state.update {
-                    it.copy(playbackLoading = false, playbackUrls = urls, playbackError = null)
+                    it.copy(
+                        playbackLoading = false,
+                        playbackUrls = selection.urls,
+                        playbackFallback = selection.fallback,
+                        playbackError = null,
+                    )
                 }
+                notifyPlaybackFallback(result, selection.fallback)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -670,11 +691,18 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                     it.copy(
                         playbackLoading = false,
                         playbackUrls = emptyList(),
+                        playbackFallback = false,
                         playbackError = app.getString(R.string.playback_failed, e.message ?: e.javaClass.simpleName),
                     )
                 }
             }
         }
+    }
+
+    private fun notifyPlaybackFallback(result: SearchResult, used: Boolean) {
+        if (!used || fallbackNoticeFor == result.id) return
+        fallbackNoticeFor = result.id
+        showToast(app.getString(R.string.playback_fallback_notice))
     }
 
     fun closePlayer() {
@@ -684,6 +712,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 playingResult = null,
                 playbackLoading = false,
                 playbackUrls = emptyList(),
+                playbackFallback = false,
                 playbackError = null,
             )
         }
@@ -891,7 +920,11 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         val cacheKey = UUID.nameUUIDFromBytes(url.toByteArray()).toString()
         val cacheRoot = File(app.cacheDir, "video_fetch_tmp/$cacheKey").apply { mkdirs() }
         val clients = if (UrlUtils.isYouTubeUrl(url)) {
-            listOf<String?>(null) + YOUTUBE_ALTERNATIVE_CLIENTS
+            listOf<String?>(
+                YOUTUBE_DOWNLOAD_CLIENTS,
+                YOUTUBE_RATE_LIMIT_FALLBACK_CLIENTS,
+                "tv,mweb",
+            )
         } else {
             listOf<String?>(null)
         }
@@ -899,7 +932,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         var lastError = ""
         try {
             for ((index, client) in clients.withIndex()) {
-                if (client != null || index > 0) {
+                if (index > 0) {
                     cacheRoot.listFiles()?.forEach { it.deleteRecursively() }
                     _state.update { it.copy(progress = 0f) }
                     lastNotifiedProgress = -1
@@ -935,7 +968,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                         .ifBlank { "yt-dlp exit code ${response.exitCode}" }
                     if (index == 0) {
                         firstError = detail
-                        if (!isBotCheckError(detail)) throw RuntimeException(detail)
+                        if (!isRetryableYouTubeError(detail)) throw RuntimeException(detail)
                     } else {
                         lastError = detail
                     }

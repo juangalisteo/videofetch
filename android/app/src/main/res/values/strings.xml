@@ -91,6 +91,7 @@
     <string name="search_play">Play</string>
     <string name="search_idle">Type a search or paste a YouTube or TikTok link.</string>
     <string name="playback_loading">Loading video…</string>
+    <string name="playback_fallback_notice">YouTube is limiting the connection; using alternate clients, quality may drop.</string>
     <string name="playback_failed">Could not play: %1$s</string>
     <string name="close">Close</string>
     <string name="player_add_download">Add to download</string>

@@ -91,6 +91,7 @@
     <string name="search_play">Reproducir</string>
     <string name="search_idle">Escribe una búsqueda o pega un enlace de YouTube o TikTok.</string>
     <string name="playback_loading">Cargando vídeo…</string>
+    <string name="playback_fallback_notice">YouTube está limitando la conexión; usando clientes alternativos, puede bajar la calidad.</string>
     <string name="playback_failed">No se pudo reproducir: %1$s</string>
     <string name="close">Cerrar</string>
     <string name="player_add_download">Añadir a descarga</string>

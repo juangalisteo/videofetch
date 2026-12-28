@@ -3,7 +3,7 @@
 Every text the user sees lives here. To change a sentence, change it only in
 this file. t("key") returns the text in the chosen language.
 
-Project:   VideoFetch v1.4.0
+Project:   VideoFetch v2.0.0
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -72,9 +72,13 @@ TEXTS = {
                            "Cannot use the destination folder:\n\n{path}\n\n"
                            "Choose another folder with \"Change folder\"."),
 
-    # ── Small line: cookies ──
+    # ── Small line: cookies and theme ──
     "cookies_firefox": ("Cookies de Firefox", "Firefox cookies"),
     "cookies_chrome": ("Cookies de Chrome", "Chrome cookies"),
+    "theme": ("Tema", "Theme"),
+    "theme_light": ("Claro", "Light"),
+    "theme_dark": ("Oscuro", "Dark"),
+    "theme_amoled": ("AMOLED", "AMOLED"),
 
     # ── Status, buttons and activity ──
     "ready": ("Todo listo · Añade tus enlaces para comenzar", "All set · Add your links to get started"),

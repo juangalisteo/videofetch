@@ -1,6 +1,6 @@
 """VideoFetch · download window (shares its options with the console launcher).
 
-Project:   VideoFetch v1.4.0
+Project:   VideoFetch v2.0.0
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -30,7 +30,7 @@ ROOT, DOWNLOADS = core.ROOT, core.DOWNLOADS
 import yt_dlp
 from idiomas import t, get_language, set_language, LANGUAGES  # texts in Spanish and English
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "2.0.0"
 
 # Sharp text on scaled displays (Windows).
 if sys.platform == "win32":
@@ -45,23 +45,79 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-# ── Palette: monochrome graphite with a single signal colour ─────────────
-BG = "#0B0B0C"
-SURFACE = "#121214"
-FIELD = "#18181B"
-RAISED = "#202024"
-BORDER = "#26262B"
-BORDER_STRONG = "#3A3A41"
-TEXT = "#F4F4F5"
-MUTED = "#A1A1AA"
-FAINT = "#5E5E66"
-ACCENT = "#FF5A1F"
-ACCENT_SOFT = "#3A1A0E"
-ACCENT_PRESS = "#E04A12"
-ACCENT_HOVER = "#FF7A45"
-SUCCESS = "#34D399"
-WARNING = "#FBBF24"
-DANGER = "#F87171"
+# ── Palettes: graphite, light and true-black AMOLED with the orange signal ──
+THEMES = {
+    "light": {
+        "BG": "#F4F4F5", "SURFACE": "#FFFFFF", "FIELD": "#FFFFFF", "RAISED": "#E9E9EE",
+        "BORDER": "#D4D4D8", "BORDER_STRONG": "#A1A1AA", "TEXT": "#18181B",
+        "MUTED": "#52525B", "FAINT": "#686873",
+        "ACCENT": "#FF5A1F", "ACCENT_TEXT": "#B93A0B", "ACCENT_SOFT": "#FFE8DE",
+        "ACCENT_PRESS": "#D9460F", "ACCENT_HOVER": "#E8561C", "ON_ACCENT": "#0B0B0C",
+        "SUCCESS": "#15803D", "WARNING": "#B45309", "DANGER": "#B91C1C",
+        "DISABLED_BG": "#E4E4E7", "DISABLED_FG": "#71717A", "PRESS_BG": "#D4D4D8",
+        "TOGGLE_OFF_FILL": "#FEE2E2", "TOGGLE_OFF_OUTLINE": "#FCA5A5",
+        "TOGGLE_OFF_TEXT": "#B91C1C", "TOGGLE_OFF_HOVER": "#7F1D1D",
+        "TOGGLE_ON_FILL": "#DCFCE7", "TOGGLE_ON_OUTLINE": "#86EFAC",
+        "TOGGLE_ON_TEXT": "#15803D", "TOGGLE_ON_HOVER": "#166534",
+    },
+    "dark": {
+        "BG": "#0B0B0C", "SURFACE": "#121214", "FIELD": "#18181B", "RAISED": "#202024",
+        "BORDER": "#26262B", "BORDER_STRONG": "#3A3A41", "TEXT": "#F4F4F5",
+        "MUTED": "#A1A1AA", "FAINT": "#8A8A95",
+        "ACCENT": "#FF5A1F", "ACCENT_TEXT": "#FF5A1F", "ACCENT_SOFT": "#3A1A0E",
+        "ACCENT_PRESS": "#E04A12", "ACCENT_HOVER": "#FF7A45", "ON_ACCENT": "#0B0B0C",
+        "SUCCESS": "#34D399", "WARNING": "#FBBF24", "DANGER": "#F87171",
+        "DISABLED_BG": "#1C1C20", "DISABLED_FG": "#55555C", "PRESS_BG": "#2A2A2F",
+        "TOGGLE_OFF_FILL": "#2A1315", "TOGGLE_OFF_OUTLINE": "#5C1F24",
+        "TOGGLE_OFF_TEXT": "#F87171", "TOGGLE_OFF_HOVER": "#FCA5A5",
+        "TOGGLE_ON_FILL": "#0E2A20", "TOGGLE_ON_OUTLINE": "#34D399",
+        "TOGGLE_ON_TEXT": "#34D399", "TOGGLE_ON_HOVER": "#6EE7B7",
+    },
+    "amoled": {
+        "BG": "#000000", "SURFACE": "#070708", "FIELD": "#0C0C0E", "RAISED": "#151518",
+        "BORDER": "#242429", "BORDER_STRONG": "#3A3A42", "TEXT": "#F4F4F5",
+        "MUTED": "#A1A1AA", "FAINT": "#8A8A95",
+        "ACCENT": "#FF5A1F", "ACCENT_TEXT": "#FF5A1F", "ACCENT_SOFT": "#35170C",
+        "ACCENT_PRESS": "#E04A12", "ACCENT_HOVER": "#FF7A45", "ON_ACCENT": "#000000",
+        "SUCCESS": "#34D399", "WARNING": "#FBBF24", "DANGER": "#F87171",
+        "DISABLED_BG": "#0F0F12", "DISABLED_FG": "#666670", "PRESS_BG": "#1A1A1E",
+        "TOGGLE_OFF_FILL": "#2A1315", "TOGGLE_OFF_OUTLINE": "#5C1F24",
+        "TOGGLE_OFF_TEXT": "#F87171", "TOGGLE_OFF_HOVER": "#FCA5A5",
+        "TOGGLE_ON_FILL": "#0E2A20", "TOGGLE_ON_OUTLINE": "#34D399",
+        "TOGGLE_ON_TEXT": "#34D399", "TOGGLE_ON_HOVER": "#6EE7B7",
+    },
+}
+THEME_KEYS = ["light", "dark", "amoled"]
+
+
+def saved_theme(value):
+    """Returns a valid saved theme key, or the original dark one."""
+    return value if value in THEMES else "dark"
+
+
+def apply_theme(mode):
+    """Changes the module palette and refreshes widget classes using it."""
+    globals().update(THEMES.get(mode, THEMES["dark"]))
+    button_cls = globals().get("Button")
+    if button_cls is not None:
+        button_cls.KINDS = {
+            "primary": dict(bg=ACCENT, hover=ACCENT_HOVER, press=ACCENT_PRESS,
+                            fg=ON_ACCENT, fg_hover=ON_ACCENT, border=None,
+                            off_bg=DISABLED_BG, off_fg=DISABLED_FG),
+            "secondary": dict(bg=FIELD, hover=RAISED, press=PRESS_BG, fg=TEXT,
+                              fg_hover=TEXT, border=BORDER, off_bg=FIELD, off_fg=FAINT),
+            "ghost": dict(bg=None, hover=FIELD, press=RAISED, fg=MUTED, fg_hover=TEXT,
+                          border=None, off_bg=None, off_fg=FAINT),
+        }
+    toggle_cls = globals().get("Toggle")
+    if toggle_cls is not None:
+        toggle_cls.OFF = dict(fill=TOGGLE_OFF_FILL, outline=TOGGLE_OFF_OUTLINE,
+                              text=TOGGLE_OFF_TEXT, hover=TOGGLE_OFF_HOVER)
+        toggle_cls.ON = dict(fill=TOGGLE_ON_FILL, outline=TOGGLE_ON_OUTLINE,
+                             text=TOGGLE_ON_TEXT, hover=TOGGLE_ON_HOVER)
+
+
+globals().update(THEMES["dark"])
 
 SCALE = 1.0
 UI_ZOOM = 0.8
@@ -125,30 +181,48 @@ class Button(tk.Canvas):
 
     KINDS = {
         # The main button is orange; the others only lighten on hover.
-        "primary": dict(bg=ACCENT, hover=ACCENT_HOVER, press=ACCENT_PRESS, fg=BG, fg_hover=BG,
-                        border=None, off_bg="#1C1C20", off_fg="#55555C"),
-        "secondary": dict(bg=FIELD, hover=RAISED, press="#2A2A2F", fg=TEXT, fg_hover=TEXT,
-                          border=BORDER, off_bg=FIELD, off_fg=FAINT),
+        "primary": dict(bg=ACCENT, hover=ACCENT_HOVER, press=ACCENT_PRESS,
+                        fg=ON_ACCENT, fg_hover=ON_ACCENT, border=None,
+                        off_bg=DISABLED_BG, off_fg=DISABLED_FG),
+        "secondary": dict(bg=FIELD, hover=RAISED, press=PRESS_BG, fg=TEXT,
+                          fg_hover=TEXT, border=BORDER, off_bg=FIELD, off_fg=FAINT),
         "ghost": dict(bg=None, hover=FIELD, press=RAISED, fg=MUTED, fg_hover=TEXT,
                       border=None, off_bg=None, off_fg=FAINT),
     }
 
     def __init__(self, parent, text, command, kind="secondary", height=40, padx=18):
         self.parent_bg = parent["bg"]
-        super().__init__(parent, bg=self.parent_bg, highlightthickness=0, bd=0, cursor="hand2")
+        super().__init__(parent, bg=self.parent_bg, highlightthickness=0, bd=0, cursor="hand2",
+                         takefocus=1)
         self.text, self.command, self.kind = text, command, self.KINDS[kind]
         self.h, self.padx = px(height), px(padx)
-        self.state, self.hover, self.pressed = "normal", False, False
+        self.state, self.hover, self.pressed, self.focused = "normal", False, False, False
         self.bind("<Enter>", lambda e: self._set(hover=True))
         self.bind("<Leave>", lambda e: self._set(hover=False, pressed=False))
-        self.bind("<ButtonPress-1>", lambda e: self._set(pressed=True))
+        self.bind("<ButtonPress-1>", self._press)
         self.bind("<ButtonRelease-1>", self._release)
+        self.bind("<FocusIn>", lambda e: self._set(focused=True))
+        self.bind("<FocusOut>", lambda e: self._set(focused=False))
+        self.bind("<Return>", self._activate)
+        self.bind("<space>", self._activate)
         self._draw()
 
     def _set(self, **values):
         for key, value in values.items():
             setattr(self, key, value)
         self._draw()
+
+    def _press(self, event):
+        try:
+            self.focus_set()
+        except tk.TclError:
+            pass
+        self._set(pressed=True)
+
+    def _activate(self, event=None):
+        if self.state == "normal" and self.command:
+            self.command()
+        return "break"
 
     def _release(self, event):
         fire = self.pressed and self.hover and self.state == "normal"
@@ -172,6 +246,9 @@ class Button(tk.Canvas):
         bg = bg or self.parent_bg
         outline = k["border"] if k["border"] and self.state != "disabled" and not self.hover else bg
         rounded_rect(self, 1, 1, w - 1, self.h - 1, px(9), fill=bg, outline=outline)
+        if self.focused and self.state == "normal":
+            rounded_rect(self, 2, 2, w - 3, self.h - 3, px(8), fill="", outline=ACCENT_TEXT,
+                         width=max(1, px(1.5)))
         self.create_text(w / 2, self.h / 2, text=self.text, fill=fg, font=F["button"])
 
     def configure(self, **kw):
@@ -194,7 +271,9 @@ class Button(tk.Canvas):
 class Panel(tk.Canvas):
     """Container with a rounded background and thin border. Children go in .inner."""
 
-    def __init__(self, parent, bg=SURFACE, border=BORDER, radius=16, pad=24):
+    def __init__(self, parent, bg=None, border=None, radius=16, pad=24):
+        bg = bg or SURFACE
+        border = border or BORDER
         super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0, width=1, height=1)
         self.fill, self.border, self.radius, self.pad = bg, border, px(radius), px(pad)
         self.inner = tk.Frame(self, bg=bg)
@@ -223,7 +302,9 @@ class Panel(tk.Canvas):
 class Chip(tk.Canvas):
     """Pill-shaped label."""
 
-    def __init__(self, parent, text, fg=MUTED, bg=None, border=BORDER, font=None):
+    def __init__(self, parent, text, fg=None, bg=None, border=None, font=None):
+        fg = fg or MUTED
+        border = border or BORDER
         super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0)
         self.fg, self.fill, self.border = fg, bg or parent["bg"], border
         self.font = font or F["chip"]
@@ -242,9 +323,10 @@ class Segmented(tk.Canvas):
     """Segmented selector: the chosen option is highlighted in orange."""
 
     def __init__(self, parent, options, index=0, command=None, min_width=0, compact=False):
-        super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0, cursor="hand2")
+        super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0, cursor="hand2",
+                         takefocus=1)
         self.options, self.index, self.command = options, index, command
-        self.state, self.hovered = "normal", None
+        self.state, self.hovered, self.focused = "normal", None, False
         self.font = F["tiny"] if compact else F["button"]
         self.inset, self.h = (px(2), px(22)) if compact else (px(4), px(40))
         self.radius = px(8) if compact else px(11)
@@ -258,6 +340,10 @@ class Segmented(tk.Canvas):
         self.bind("<Motion>", self._motion)
         self.bind("<Leave>", lambda e: self._hover(None))
         self.bind("<Button-1>", self._click)
+        self.bind("<FocusIn>", lambda e: self._focus(True))
+        self.bind("<FocusOut>", lambda e: self._focus(False))
+        self.bind("<Left>", lambda e: self._move(-1))
+        self.bind("<Right>", lambda e: self._move(1))
         self._draw()
 
     def _hit(self, x):
@@ -276,13 +362,32 @@ class Segmented(tk.Canvas):
     def _motion(self, event):
         self._hover(self._hit(event.x) if self.state == "normal" else None)
 
+    def _focus(self, value):
+        self.focused = value
+        self._draw()
+
     def _click(self, event):
+        try:
+            self.focus_set()
+        except tk.TclError:
+            pass
         index = self._hit(event.x)
         if self.state == "normal" and index is not None and index != self.index:
             self.index = index
             self._draw()
             if self.command:
                 self.command(index)
+
+    def _move(self, step):
+        if self.state != "normal":
+            return "break"
+        index = max(0, min(len(self.options) - 1, self.index + step))
+        if index != self.index:
+            self.index = index
+            self._draw()
+            if self.command:
+                self.command(index)
+        return "break"
 
     def _draw(self):
         self.delete("all")
@@ -293,11 +398,14 @@ class Segmented(tk.Canvas):
             if i == self.index:
                 rounded_rect(self, left, self.inset, left + width, self.h - self.inset, self.radius - px(3),
                              fill=RAISED if off else ACCENT, outline=RAISED if off else ACCENT)
-                color = FAINT if off else BG
+                color = FAINT if off else ON_ACCENT
             else:
                 color = FAINT if off else (TEXT if i == self.hovered else MUTED)
             self.create_text(left + width / 2, self.h / 2, text=text, fill=color, font=self.font)
             left += width
+        if self.focused and self.state == "normal":
+            rounded_rect(self, 1, 1, self.w - 1, self.h - 1, self.radius, fill="", outline=ACCENT_TEXT,
+                         width=max(1, px(1.5)))
 
     def current(self):
         return self.index
@@ -317,32 +425,51 @@ class Segmented(tk.Canvas):
 class Toggle(tk.Canvas):
     """Small on/off button: translucent red when off, green when on."""
 
-    OFF = dict(fill="#2A1315", outline="#5C1F24", text="#F87171", hover="#FCA5A5")
-    ON = dict(fill="#0E2A20", outline="#34D399", text="#34D399", hover="#6EE7B7")
+    OFF = dict(fill=TOGGLE_OFF_FILL, outline=TOGGLE_OFF_OUTLINE,
+               text=TOGGLE_OFF_TEXT, hover=TOGGLE_OFF_HOVER)
+    ON = dict(fill=TOGGLE_ON_FILL, outline=TOGGLE_ON_OUTLINE,
+              text=TOGGLE_ON_TEXT, hover=TOGGLE_ON_HOVER)
 
     def __init__(self, parent, text, value=False, command=None):
-        super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0, cursor="hand2")
+        super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0, cursor="hand2",
+                         takefocus=1)
         self.text, self.value, self.command = text, value, command
-        self.state, self.hover = "normal", False
+        self.state, self.hover, self.focused = "normal", False, False
         self.font = F["chip"]
         self.w, self.h = self.font.measure(text) + px(26), px(28)  # smaller than the 720p / 1080p buttons
         tk.Canvas.configure(self, width=self.w, height=self.h)
         self.bind("<Enter>", lambda e: self._set_hover(True))
         self.bind("<Leave>", lambda e: self._set_hover(False))
         self.bind("<Button-1>", self._click)
+        self.bind("<FocusIn>", lambda e: self._focus(True))
+        self.bind("<FocusOut>", lambda e: self._focus(False))
+        self.bind("<Return>", self._activate)
+        self.bind("<space>", self._activate)
         self._draw()
 
     def _set_hover(self, value):
         self.hover = value
         self._draw()
 
-    def _click(self, event):
+    def _focus(self, value):
+        self.focused = value
+        self._draw()
+
+    def _activate(self, event=None):
         if self.state != "normal":
-            return
+            return "break"
         self.value = not self.value
         self._draw()
         if self.command:
             self.command(self.value)
+        return "break"
+
+    def _click(self, event):
+        try:
+            self.focus_set()
+        except tk.TclError:
+            pass
+        self._activate()
 
     def _draw(self):
         self.delete("all")
@@ -353,6 +480,9 @@ class Toggle(tk.Canvas):
             fill, outline = look["fill"], look["outline"]
             color = look["hover"] if self.hover else look["text"]
         rounded_rect(self, 1, 1, self.w - 1, self.h - 1, px(8), fill=fill, outline=outline)
+        if self.focused and self.state == "normal":
+            rounded_rect(self, 2, 2, self.w - 3, self.h - 3, px(7), fill="", outline=ACCENT_TEXT,
+                         width=max(1, px(1.5)))
         self.create_text(self.w / 2, self.h / 2, text=self.text, fill=color, font=self.font)
 
     def configure(self, **kw):
@@ -484,7 +614,7 @@ class SlimScrollbar(tk.Canvas):
         self.delete("all")
         h, w = self.winfo_height(), px(12)
         top, bottom = self.span[0] * h, self.span[1] * h
-        color = ACCENT if self.hover or self.grab is not None else BORDER_STRONG
+        color = ACCENT_TEXT if self.hover or self.grab is not None else BORDER_STRONG
         rounded_rect(self, px(3), top + px(2), w - px(3), max(top + px(20), bottom - px(2)), px(3),
                      fill=color, outline=color)
 
@@ -511,17 +641,17 @@ class NameField(tk.Frame):
         self.panel.pack(fill="x")
         row = tk.Frame(self.panel.inner, bg=FIELD)
         row.pack(fill="x")
-        self.entry = tk.Entry(row, textvariable=variable, font=F["input"], bg=FIELD, fg=ACCENT,
+        self.entry = tk.Entry(row, textvariable=variable, font=F["input"], bg=FIELD, fg=ACCENT_TEXT,
                               disabledbackground=FIELD, disabledforeground=ACCENT_PRESS,
-                              insertbackground=ACCENT, insertwidth=px(2), relief="flat", bd=0,
+                              insertbackground=ACCENT_TEXT, insertwidth=px(2), relief="flat", bd=0,
                               highlightthickness=0, selectbackground=ACCENT_SOFT, selectforeground=TEXT)
         self.entry.pack(side="left", fill="x", expand=True, padx=(px(8), 0), pady=px(4))
         self.clear = tk.Label(row, text="×", width=2, font=F["brand"], fg=FAINT, bg=FIELD, cursor="hand2")
         self.clear.pack(side="right", padx=(px(2), px(4)))
-        self.clear.bind("<Enter>", lambda e: self.clear.configure(fg=ACCENT))
+        self.clear.bind("<Enter>", lambda e: self.clear.configure(fg=ACCENT_TEXT))
         self.clear.bind("<Leave>", lambda e: self.clear.configure(fg=FAINT))
         self.clear.bind("<Button-1>", self._clear)
-        self.entry.bind("<FocusIn>", lambda e: self.panel.set_border(ACCENT))
+        self.entry.bind("<FocusIn>", lambda e: self.panel.set_border(ACCENT_TEXT))
         self.entry.bind("<FocusOut>", lambda e: self.panel.set_border(BORDER))
         self.entry.bind("<Return>", on_return)
         self.trace = variable.trace_add("write", lambda *a: self._refresh())
@@ -561,7 +691,7 @@ class IconButton(tk.Canvas):
                          cursor="hand2")
         self.kind, self.command, self.confirm = kind, command, confirm
         self.size, self.color, self.done, self.state = size, FAINT, False, "normal"
-        self.bind("<Enter>", lambda e: self._paint(ACCENT if self.state == "normal" else FAINT))
+        self.bind("<Enter>", lambda e: self._paint(ACCENT_TEXT if self.state == "normal" else FAINT))
         self.bind("<Leave>", lambda e: self._paint(FAINT))
         self.bind("<Button-1>", self._click)
         self._draw()
@@ -694,7 +824,7 @@ class Progress(tk.Canvas):
 
     def __init__(self, parent):
         super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0, height=px(4), width=1)
-        self.value, self.color = 0, ACCENT
+        self.value, self.color = 0, ACCENT_TEXT
         self.bind("<Configure>", lambda e: self._draw())
 
     def set(self, value, color=None):
@@ -719,24 +849,24 @@ def make_logo(parent, kind="download"):
     if kind == "reduce":
         # Two arrows pointing inwards: "smaller".
         shape = (px(6), px(6), px(4))
-        c.create_line(size * 0.78, size * 0.22, size * 0.55, size * 0.45, fill=BG, width=w,
+        c.create_line(size * 0.78, size * 0.22, size * 0.55, size * 0.45, fill=ON_ACCENT, width=w,
                       arrow="last", arrowshape=shape, capstyle="round")
-        c.create_line(size * 0.22, size * 0.78, size * 0.45, size * 0.55, fill=BG, width=w,
+        c.create_line(size * 0.22, size * 0.78, size * 0.45, size * 0.55, fill=ON_ACCENT, width=w,
                       arrow="last", arrowshape=shape, capstyle="round")
         return c
-    c.create_line(mid, size * 0.24, mid, size * 0.62, fill=BG, width=w,
+    c.create_line(mid, size * 0.24, mid, size * 0.62, fill=ON_ACCENT, width=w,
                   arrow="last", arrowshape=(px(7), px(7), px(5)), capstyle="round")
-    c.create_line(size * 0.30, size * 0.76, size * 0.70, size * 0.76, fill=BG, width=w, capstyle="round")
+    c.create_line(size * 0.30, size * 0.76, size * 0.70, size * 0.76, fill=ON_ACCENT, width=w, capstyle="round")
     return c
 
 
 def window_icon(root):
     icon = tk.PhotoImage(width=32, height=32)
     icon.put(ACCENT, to=(0, 0, 32, 32))
-    icon.put(BG, to=(14, 6, 18, 18))
+    icon.put(ON_ACCENT, to=(14, 6, 18, 18))
     for i in range(6):
-        icon.put(BG, to=(9 + i, 16 + i, 23 - i, 17 + i))
-    icon.put(BG, to=(9, 25, 23, 27))
+        icon.put(ON_ACCENT, to=(9 + i, 16 + i, 23 - i, 17 + i))
+    icon.put(ON_ACCENT, to=(9, 25, 23, 27))
     root.iconphoto(True, icon)
     root._icon = icon
     ico = APP / "videofetch.ico"
@@ -787,19 +917,20 @@ def dark_title_bar(root):
         root.update_idletasks()
         hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
         dwm = ctypes.windll.dwmapi
-        dark = ctypes.c_int(1)
+        r, g, b = (int(BG[i:i + 2], 16) for i in (1, 3, 5))
+        light = (0.299 * r + 0.587 * g + 0.114 * b) > 127
+        dark = ctypes.c_int(0 if light else 1)
         for attribute in (20, 19):
             if dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(dark), ctypes.sizeof(dark)) == 0:
                 break
-        r, g, b = (int(BG[i:i + 2], 16) for i in (1, 3, 5))
         color = ctypes.c_int(r | (g << 8) | (b << 16))
         dwm.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(color), ctypes.sizeof(color))
     except Exception:
         pass
 
 
-def label(parent, text="", font="body", fg=TEXT, **kw):
-    return tk.Label(parent, text=text, font=F[font], fg=fg, bg=parent["bg"], **kw)
+def label(parent, text="", font="body", fg=None, **kw):
+    return tk.Label(parent, text=text, font=F[font], fg=fg or TEXT, bg=parent["bg"], **kw)
 
 
 def eyebrow(parent, number, text):
@@ -1106,7 +1237,7 @@ class ReduceScreen:
     def r_drop_hover(self, inside):
         zone = getattr(self, "r_zone", None)
         if zone is not None and zone.winfo_exists():
-            zone.set_border(ACCENT if inside else BORDER_STRONG)
+            zone.set_border(ACCENT_TEXT if inside else BORDER_STRONG)
         return "copy"
 
     def r_dropped(self, *data):
@@ -1448,7 +1579,7 @@ class ReduceScreen:
         saved = before - after
         pct = round(saved / before * 100) if before else 0
         cells = [(t("before"), core.size_text(before), MUTED, BORDER),
-                 (t("after"), core.size_text(after), TEXT, ACCENT),
+                 (t("after"), core.size_text(after), TEXT, ACCENT_TEXT),
                  (t("saving"), f"{core.size_text(saved)} · {pct} %", SUCCESS, BORDER)]
         for column, (title, value, color, border) in enumerate(cells):
             boxes.columnconfigure(column, weight=1, uniform="box")
@@ -1501,6 +1632,8 @@ class App(ReduceScreen):
         self.checking_updates = False
         self.note = None
         self.cancel = threading.Event()
+        self.theme_name = saved_theme(load_settings().get("theme"))
+        apply_theme(self.theme_name)
         setup_fonts(root)
         root.title("VideoFetch")
         root.configure(bg=BG)
@@ -1581,7 +1714,7 @@ class App(ReduceScreen):
         self.placeholder.place(x=px(10), y=px(8))
         self.placeholder.bind("<Button-1>", lambda e: self.urls.focus_set())
         self.urls.bind("<<Modified>>", self.update_count)
-        self.urls.bind("<FocusIn>", lambda e: self.field.set_border(ACCENT))
+        self.urls.bind("<FocusIn>", lambda e: self.field.set_border(ACCENT_TEXT))
         self.urls.bind("<FocusOut>", lambda e: self.field.set_border(BORDER))
         self.urls.bind("<Control-Return>", self.shortcut)
         self.urls.bind("<Control-a>", self.select_all_links)
@@ -1682,6 +1815,14 @@ class App(ReduceScreen):
         self.browser = Segmented(row, ["Firefox", "Chrome"], index=browser_index,
                                  command=self.on_browser, compact=True)
         self.browser.pack(side="right")
+        # Theme: light, original dark or true-black AMOLED.
+        row = tk.Frame(body, bg=SURFACE)
+        row.pack(fill="x", pady=(px(10), 0))
+        label(row, t("theme"), "tiny", FAINT).pack(side="left")
+        theme_index = THEME_KEYS.index(saved_theme(load_settings().get("theme")))
+        self.theme = Segmented(row, [t("theme_light"), t("theme_dark"), t("theme_amoled")],
+                               index=theme_index, command=self.on_theme, compact=True)
+        self.theme.pack(side="right")
 
         # Status and progress
         status_row = tk.Frame(frame, bg=BG)
@@ -1805,11 +1946,8 @@ class App(ReduceScreen):
             text += " · " + t("hint_playlist")
         self.quality_hint.set(text)
 
-    def on_language(self, index):
-        """Switches the language and redraws the window without losing what was typed."""
-        if self.running or self.updating:
-            return
-        keep = dict(
+    def _capture_view(self):
+        return dict(
             lines=int(self.urls.cget("height")),
             links=self.urls.get("1.0", "end-1c"),
             media=self.media.current(),
@@ -1817,11 +1955,13 @@ class App(ReduceScreen):
             details=bool(self.details.winfo_manager()),
             log=self.log.get("1.0", "end-1c"),
         )
-        set_language(LANGUAGES[index])
-        save_settings(language=LANGUAGES[index])
+
+    def _rebuild_view(self, keep):
         self.area.destroy()
         self.forget_reduce()
         self.build_ui()
+        self.root.configure(bg=BG)
+        dark_title_bar(self.root)
         self.urls.configure(height=keep["lines"])
         if keep["links"]:
             self.urls.insert("1.0", keep["links"])
@@ -1842,6 +1982,25 @@ class App(ReduceScreen):
         if keep["details"]:
             self.toggle_details()
         self.relayout()
+
+    def on_language(self, index):
+        """Switches the language and redraws the window without losing what was typed."""
+        if self.running or self.updating:
+            return
+        keep = self._capture_view()
+        set_language(LANGUAGES[index])
+        save_settings(language=LANGUAGES[index])
+        self._rebuild_view(keep)
+
+    def on_theme(self, index):
+        """Switches between light, dark (original) and AMOLED without losing state."""
+        if self.running or self.updating:
+            return
+        keep = self._capture_view()
+        self.theme_name = THEME_KEYS[index]
+        save_settings(theme=self.theme_name)
+        apply_theme(self.theme_name)
+        self._rebuild_view(keep)
 
     def audio(self):
         return self.media.current() == 1
@@ -2055,6 +2214,7 @@ class App(ReduceScreen):
         self.media.configure(state=state)
         self.browser.configure(state=state)
         self.language.configure(state=state)
+        self.theme.configure(state=state)
         self.srt.configure(state=state)
         subtitle_state = "normal" if enabled and self.srt.value else "disabled"
         self.subtitle_lang.configure(state=subtitle_state)

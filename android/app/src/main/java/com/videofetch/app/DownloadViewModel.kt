@@ -1,7 +1,7 @@
 package com.videofetch.app
 
 import android.app.Application
-import android.os.Environment
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.yausername.youtubedl_android.YoutubeDL
@@ -29,6 +29,7 @@ data class DownloadUiState(
     val subtitles: Boolean = false,
     val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.ES,
     val playlist: Boolean = false,
+    val theme: AppTheme = AppTheme.DARK,
     val downloading: Boolean = false,
     val updating: Boolean = false,
     val progress: Float = 0f,
@@ -38,7 +39,10 @@ data class DownloadUiState(
 
 class DownloadViewModel(application: Application) : AndroidViewModel(application) {
     private val app: Application get() = getApplication()
-    private val _state = MutableStateFlow(DownloadUiState())
+    private val prefs by lazy { app.getSharedPreferences("videofetch", Context.MODE_PRIVATE) }
+    private val _state = MutableStateFlow(
+        DownloadUiState(theme = AppTheme.fromStorage(prefs.getString("theme", null)))
+    )
     val state: StateFlow<DownloadUiState> = _state.asStateFlow()
 
     private var downloadJob: Job? = null
@@ -98,6 +102,11 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     fun setPlaylist(value: Boolean) {
         if (_state.value.downloading || _state.value.updating) return
         _state.update { it.copy(playlist = value) }
+    }
+
+    fun setTheme(value: AppTheme) {
+        prefs.edit().putString("theme", AppTheme.storageKey(value)).apply()
+        _state.update { it.copy(theme = value) }
     }
 
     fun clearLog() {

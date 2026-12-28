@@ -2,9 +2,9 @@
 
 Native Android app (Kotlin + Jetpack Compose + Material 3) for VideoFetch.
 
-## Current MVP
+## Current MVP (v2.0.0)
 
-- Package: `com.videofetch.app` · version `1.4.0` · `minSdk 24`, `targetSdk 36`.
+- Package: `com.videofetch.app` · version `2.0.0` (`versionCode 2`) · `minSdk 24`, `targetSdk 36`.
 - Engine: `io.github.junkfood02.youtubedl-android:library` + `ffmpeg` `0.18.1` (yt-dlp, Python and FFmpeg bundled).
 - Share links from YouTube/TikTok/Instagram/... (share sheet) or paste them from the clipboard.
 - MP4 or MP3; quality 720p / 1080p / Best, using the short side (vertical videos included).
@@ -17,6 +17,7 @@ Native Android app (Kotlin + Jetpack Compose + Material 3) for VideoFetch.
 - Saves to `Movies/VideoFetch`, `Music/VideoFetch` or `Download/VideoFetch` (SRT) with unique names, never overwrites.
 - Retries or keeps only failed links after a batch with errors.
 - `Update yt-dlp` button inside the app.
+- Themes: Light / Dark (original) / AMOLED, persisted; Material 3 components, 48 dp targets, status live region, adaptive max width and system bar appearance.
 - Spanish and English UI; no accounts, ads or telemetry.
 - Dark graphite + orange `#FF5A1F` theme and the VideoFetch icon.
 
@@ -27,6 +28,7 @@ Native Android app (Kotlin + Jetpack Compose + Material 3) for VideoFetch.
 - Browser cookies / WebView login.
 - Release signing and AAB; current workflow builds a debug APK.
 - Only `arm64-v8a` and `x86_64` ABIs in debug builds.
+- Whisper AI local, Reduce-size screen and browser cookies remain future work.
 
 ## Build
 

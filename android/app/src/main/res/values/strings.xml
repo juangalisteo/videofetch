@@ -30,7 +30,7 @@
     <string name="ytdlp_failed">Could not update yt-dlp: %1$s</string>
     <string name="engine_failed">Could not start the download engine: %1$s</string>
     <string name="saved_in">Saved in %1$s</string>
-    <string name="version_label">v1.4.0 · Android</string>
+    <string name="version_label">v2.0.0 · Android</string>
     <string name="subtitles_title">04 · SUBTITLES</string>
     <string name="subtitles_note">SRT from the site in Spanish or English · AI Whisper coming later</string>
     <string name="no_subtitles">No subtitles found on the site.</string>
@@ -39,4 +39,8 @@
     <string name="downloading_notification">Downloading in background</string>
     <string name="playlist_toggle">Playlist</string>
     <string name="playlist_hint">Download every video in a playlist</string>
+    <string name="theme_title">05 · THEME</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_amoled">AMOLED</string>
 </resources>

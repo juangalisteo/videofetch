@@ -6,6 +6,32 @@ Todos los cambios importantes de VideoFetch se apuntan aquí.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versiones según [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.0.0] · 28-12-2026
+
+### Añadido
+- **App nativa Android** en `android/`: Kotlin, Jetpack Compose y Material 3 con `youtubedl-android`
+  y FFmpeg incluidos. Compartir/pegar enlaces, MP4 listo para editar (H.264 + AAC), MP3,
+  720p/1080p/Máxima, listas, subtítulos SRT ES/EN, descarga en segundo plano con notificación,
+  guardado en MediaStore sin sobrescribir, reintentar fallidos y actualizar yt-dlp.
+- Las releases Android incluyen **APK debug (debuggable)** y **APK release firmada no debuggable**.
+- **Selector de tema: Claro / Oscuro (el original) / AMOLED** en Windows y Android, guardado en ajustes.
+- Windows: foco de teclado al estilo Fluent y anillo de foco visible en botones, selectores y toggles;
+  mejor contraste del texto secundario.
+- Android: `SegmentedButton` y `FilterChip` Material 3, objetivos táctiles de 48 dp, estado accesible,
+  ancho máximo centrado para tablets/plegables e iconos de barras según el tema.
+- Listas en Android, recibir otro enlace compartido con la app abierta y emparejar SRT por vídeo.
+
+### Cambiado
+- Versión 2.0.0 en escritorio, Android y documentación.
+- El tema claro usa un naranja más oscuro accesible para texto/foco; el naranja de marca queda para rellenos.
+- El layout Android sustituye los botones personalizados que se estiraban por `FilterChip` Material,
+  corrigiendo el botón **Lista** gigante en pantallas pequeñas.
+
+### Corregido
+- El botón **Lista** de Android ya no se estira por todo el ancho dentro del scroll.
+- Menos ruido visual y mejor accesibilidad táctil en Android.
+- `versionCode` de Android sube a 2 para la nueva línea de releases.
+
 ## [1.4.0] · 28-12-2026
 
 ### Añadido

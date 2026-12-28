@@ -22,9 +22,10 @@ jobs:
       - name: Install Android SDK packages
         shell: bash
         run: |
+          set +o pipefail
           SDKMANAGER=$(find "${ANDROID_HOME}/cmdline-tools" -name sdkmanager -type f | head -1)
-          yes | "${SDKMANAGER}" --licenses >/dev/null || true
-          yes | "${SDKMANAGER}" "platforms;android-36" "build-tools;36.0.0" >/dev/null
+          yes 2>/dev/null | "${SDKMANAGER}" --licenses >/dev/null || true
+          yes 2>/dev/null | "${SDKMANAGER}" "platforms;android-36" "build-tools;36.0.0" >/dev/null
       - name: Make Gradle wrapper executable
         working-directory: android
         run: chmod +x gradlew

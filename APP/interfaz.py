@@ -2182,7 +2182,7 @@ class App(ReduceScreen):
     def run_search(self):
         if getattr(self, "searching", False):
             return
-        query = self.search_query_var.get().strip()
+        query = self.search_query_var.get().strip()[:120]
         if not query:
             return
         self.searching = True
@@ -2205,7 +2205,7 @@ class App(ReduceScreen):
                 for entry in entries:
                     vid = entry.get("id")
                     title = (entry.get("title") or "").strip()
-                    if not isinstance(vid, str) or len(vid) != 11 or not title:
+                    if not isinstance(vid, str) or not re.fullmatch(r"[A-Za-z0-9_-]{11}", vid) or not title:
                         continue
                     channel = (entry.get("channel") or entry.get("uploader") or "").strip()
                     seconds = entry.get("duration")
@@ -2220,7 +2220,8 @@ class App(ReduceScreen):
                             f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
                             headers={"User-Agent": "Mozilla/5.0"},
                         )
-                        thumbnail = urllib.request.urlopen(request, timeout=6).read()
+                        data = urllib.request.urlopen(request, timeout=6).read(2_000_001)
+                        thumbnail = data if len(data) <= 2_000_000 else None
                     except Exception:
                         thumbnail = None
                     results.append({

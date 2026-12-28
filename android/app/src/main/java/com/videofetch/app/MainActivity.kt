@@ -18,6 +18,7 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebResourceRequest
 import android.webkit.WebViewClient
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -34,7 +35,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -230,11 +230,13 @@ class TikTokBridge {
 
     @JavascriptInterface
     fun postResults(json: String) {
+        if (json.length > 200_000) return
         Handler(Looper.getMainLooper()).post { onResults(json) }
     }
 
     @JavascriptInterface
     fun postStatus(status: String) {
+        if (status != "captcha" && status != "login") return
         Handler(Looper.getMainLooper()).post { onStatus(status) }
     }
 }
@@ -261,9 +263,9 @@ private const val TIKTOK_EXTRACT_JS = """
       var hasCaptcha = !!document.querySelector('iframe[src*="captcha"], [class*="captcha"], [id*="captcha"], [class*="verify"]') ||
         body.indexOf('captcha') >= 0 || body.indexOf('verify') >= 0;
       if (hasCaptcha) {
-        window.vfBridge && window.vfBridge.postStatus('captcha');
+        window.vfBridge && window.vfBridge.postStatus && window.vfBridge.postStatus('captcha');
       } else if (location.pathname.indexOf('/login') === 0 || body.indexOf('log in to tiktok') >= 0) {
-        window.vfBridge && window.vfBridge.postStatus('login');
+        window.vfBridge && window.vfBridge.postStatus && window.vfBridge.postStatus('login');
       }
     } catch (e) {}
   }
@@ -877,10 +879,11 @@ private fun SearchTab(
                                 try {
                                     val array = JSONArray(raw)
                                     val parsed = buildList {
-                                        for (i in 0 until array.length()) {
+                                        val count = minOf(array.length(), 20)
+                                        for (i in 0 until count) {
                                             val item = array.optJSONObject(i) ?: continue
                                             val link = item.optString("url").trim()
-                                            if (!link.contains("/video/")) continue
+                                            if (link.length > 2048 || !link.contains("/video/") || !UrlUtils.isTikTokUrl(link)) continue
                                             val title = item.optString("title").trim().ifBlank { tiktokFallbackTitle }
                                             val thumb = item.optString("thumbnail").trim()
                                             add(
@@ -1029,17 +1032,33 @@ private fun TikTokWebView(
         factory = { ctx ->
             WebView(ctx).apply webView@ {
                 settings.javaScriptEnabled = true
+                settings.javaScriptCanOpenWindowsAutomatically = false
+                settings.setSupportMultipleWindows(false)
                 settings.domStorageEnabled = true
                 settings.cacheMode = WebSettings.LOAD_DEFAULT
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    settings.safeBrowsingEnabled = true
+                }
                 CookieManager.getInstance().apply {
                     setAcceptCookie(true)
                     setAcceptThirdPartyCookies(this@webView, true)
                 }
                 addJavascriptInterface(bridge, "vfBridge")
                 webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView,
+                        request: WebResourceRequest,
+                    ): Boolean {
+                        val uri = request.url
+                        val host = uri.host?.lowercase().orEmpty()
+                        val allowed = uri.scheme == "https" &&
+                            (host == "tiktok.com" || host.endsWith(".tiktok.com"))
+                        return !allowed
+                    }
+
                     override fun onPageFinished(view: WebView, pageUrl: String) {
                         CookieManager.getInstance().flush()
                         view.evaluateJavascript(TIKTOK_EXTRACT_JS, null)

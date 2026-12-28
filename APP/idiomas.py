@@ -94,7 +94,6 @@ TEXTS = {
     "search_nav": ("Buscar", "Search"),
     "search_subtitle": ("Busca en YouTube y añade a la cola", "Search YouTube and add to the queue"),
     "search_hint": ("Busca vídeos por título, tema o canal", "Search videos by title, topic or channel"),
-    "search_placeholder": ("Título, tema o canal…", "Title, topic or channel…"),
     "search_action": ("Buscar", "Search"),
     "searching": ("Buscando…", "Searching…"),
     "search_empty": ("No se encontraron vídeos.", "No videos found."),

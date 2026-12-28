@@ -251,12 +251,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         _previewLink.value = null
     }
 
-    fun setSearchQuery(value: String) {
-        _state.update { it.copy(searchQuery = value) }
-    }
-
     fun searchYouTube(queryOverride: String? = null) {
-        val query = (queryOverride ?: _state.value.searchQuery).trim()
+        val query = (queryOverride ?: _state.value.searchQuery).trim().take(200)
         if (query.isEmpty() || _state.value.searching) return
         searchJob?.cancel()
         prefetchJob?.cancel()

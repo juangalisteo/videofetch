@@ -243,12 +243,17 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
         searchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val direct = try {
-                    searchYouTubeDirect(query)
-                } catch (e: Exception) {
-                    emptyList()
+                val videoId = UrlUtils.youtubeVideoId(query)
+                val results = if (videoId != null) {
+                    listOf(fetchYouTubeLinkResult(videoId))
+                } else {
+                    val direct = try {
+                        searchYouTubeDirect(query)
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                    if (direct.isNotEmpty()) direct else searchYouTubeWithYtDlp(query)
                 }
-                val results = if (direct.isNotEmpty()) direct else searchYouTubeWithYtDlp(query)
                 _state.update {
                     it.copy(
                         searching = false,
@@ -267,6 +272,40 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 }
             }
         }
+    }
+
+    private fun fetchYouTubeLinkResult(videoId: String): SearchResult {
+        var title = app.getString(R.string.youtube_link_title)
+        var channel = ""
+        var thumbnail = "https://i.ytimg.com/vi/$videoId/mqdefault.jpg"
+        try {
+            val url = URL(
+                "https://www.youtube.com/oembed?url=" +
+                    URLEncoder.encode("https://www.youtube.com/watch?v=$videoId", "UTF-8") +
+                    "&format=json"
+            )
+            val connection = url.openConnection() as HttpURLConnection
+            connection.connectTimeout = 6000
+            connection.readTimeout = 6000
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)")
+            if (connection.responseCode in 200..299) {
+                val json = JSONObject(
+                    connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                )
+                title = json.optString("title").trim().ifBlank { title }
+                channel = json.optString("author_name").trim()
+                thumbnail = json.optString("thumbnail_url").trim().ifBlank { thumbnail }
+            }
+        } catch (_: Exception) {
+        }
+        return SearchResult(
+            id = videoId,
+            title = title,
+            channel = channel,
+            duration = "",
+            url = "https://www.youtube.com/watch?v=$videoId",
+            thumbnailUrl = thumbnail,
+        )
     }
 
     private fun searchYouTubeDirect(query: String): List<SearchResult> {

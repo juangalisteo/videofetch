@@ -30,7 +30,7 @@
     <string name="ytdlp_failed">Could not update yt-dlp: %1$s</string>
     <string name="engine_failed">Could not start the download engine: %1$s</string>
     <string name="saved_in">Saved in %1$s</string>
-    <string name="version_label">v2.1.2 · Android</string>
+    <string name="version_label">v2.1.3 · Android</string>
     <string name="subtitles_title">Subtitles</string>
     <string name="subtitles_note">SRT from the site in Spanish or English. AI Whisper coming later.</string>
     <string name="no_subtitles">No subtitles found on the site.</string>

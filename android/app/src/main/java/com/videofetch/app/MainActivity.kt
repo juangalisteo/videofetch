@@ -87,8 +87,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -350,14 +352,17 @@ private fun FloatingNavBar(
         unselectedTextColor = colors.onSurfaceVariant,
     )
     val blurEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val dark = colors.background.luminance() < 0.5f
+    val glassAlpha = if (dark) 0.72f else 0.84f
+    val tintAlpha = if (dark) 0.36f else 0.2f
     val glassModifier = if (blurEnabled) {
         Modifier.hazeEffect(
             state = hazeState,
             style = HazeStyle(
-                backgroundColor = colors.surfaceContainerHigh.copy(alpha = 0.72f),
-                tints = listOf(HazeTint(colors.surfaceContainerHigh.copy(alpha = 0.36f))),
+                backgroundColor = colors.surfaceContainerHigh.copy(alpha = glassAlpha),
+                tints = listOf(HazeTint(colors.surfaceContainerHigh.copy(alpha = tintAlpha))),
                 blurRadius = 22.dp,
-                noiseFactor = 0.04f,
+                noiseFactor = 0f,
             ),
         )
     } else {
@@ -368,12 +373,13 @@ private fun FloatingNavBar(
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .fillMaxWidth()
+            .shadow(8.dp, RoundedCornerShape(32.dp), clip = false)
             .clip(RoundedCornerShape(32.dp))
             .then(glassModifier),
         shape = RoundedCornerShape(32.dp),
         color = if (blurEnabled) Color.Transparent else colors.surfaceContainerHigh,
         tonalElevation = if (blurEnabled) 0.dp else 3.dp,
-        shadowElevation = 8.dp,
+        shadowElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier

@@ -5,12 +5,14 @@ on:
   pull_request:
     paths:
       - "APP/**"
+      - "windows/**"
       - "requirements.txt"
       - ".github/workflows/windows-exe.yml"
   push:
     branches: [main]
     paths:
       - "APP/**"
+      - "windows/**"
       - "requirements.txt"
       - ".github/workflows/windows-exe.yml"
   release:
@@ -67,9 +69,7 @@ jobs:
           mkdir -p package/VideoFetch
           cp -r dist/VideoFetch/. package/VideoFetch/
           cp 00_LEEME.txt 00_README_EN.txt LICENSE package/VideoFetch/
-          cd package
-          powershell -NoProfile -Command "Compress-Archive -Path 'VideoFetch' -DestinationPath '../dist/VideoFetch-$VERSION-windows-x64.zip' -Force"
-          cd ..
+          python windows/make_zip.py package/VideoFetch "dist/VideoFetch-$VERSION-windows-x64.zip"
           ls -lh dist/*windows-x64.zip
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4

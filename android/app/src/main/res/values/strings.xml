@@ -28,6 +28,7 @@
     <string name="ytdlp_updated">yt-dlp updated to %1$s.</string>
     <string name="ytdlp_latest">yt-dlp is already up to date (%1$s).</string>
     <string name="ytdlp_failed">Could not update yt-dlp: %1$s</string>
+    <string name="preparing_engine">Preparing the download engine…</string>
     <string name="engine_failed">Could not start the download engine: %1$s</string>
     <string name="saved_in">Saved in %1$s</string>
     <string name="version_label">v2.1.3 · Android</string>

@@ -482,7 +482,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         return results
     }
 
-    private fun searchYouTubeWithYtDlp(query: String): List<SearchResult> {
+    private suspend fun searchYouTubeWithYtDlp(query: String): List<SearchResult> {
+        requireEngine()
         val request = YoutubeDLRequest(
             "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8")
         )
@@ -556,7 +557,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         return entry.first
     }
 
-    private fun resolveStreamUrls(result: SearchResult, quality: String): StreamSelection {
+    private suspend fun resolveStreamUrls(result: SearchResult, quality: String): StreamSelection {
+        requireEngine()
         val fallbackClients = if (UrlUtils.isYouTubeUrl(result.url)) {
             YOUTUBE_PLAYBACK_FALLBACK_CLIENTS
         } else {
@@ -832,8 +834,13 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private suspend fun requireEngine() {
+        VideoFetchApp.awaitEngine()?.let { throw RuntimeException(it) }
+    }
+
     private suspend fun performUpdate(silent: Boolean) {
         try {
+            requireEngine()
             val result = YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE)
             val version = YoutubeDL.getInstance().versionName(app) ?: ""
             val text = if (result == YoutubeDL.UpdateStatus.DONE) {

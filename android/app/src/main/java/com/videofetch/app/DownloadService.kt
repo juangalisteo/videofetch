@@ -91,7 +91,13 @@ class DownloadService : Service() {
         var completed = 0
         val failedUrls = mutableListOf<String>()
         var interrupted = false
+        var engineError: String? = null
         try {
+            if (!VideoFetchApp.engineReady) {
+                DownloadTracker.report(status = getString(R.string.preparing_engine))
+            }
+            engineError = VideoFetchApp.awaitEngine()
+            if (engineError != null) return
             DownloadTracker.updateJob?.join()
             val queue = ActiveDownload.load(this) ?: return
             val cookiesPath = cookiesFile(this).takeIf {
@@ -133,17 +139,24 @@ class DownloadService : Service() {
             throw e
         } finally {
             withContext(NonCancellable + Dispatchers.Main) {
-                finishQueue(completed, failedUrls, interrupted)
+                finishQueue(completed, failedUrls, interrupted, engineError)
             }
         }
     }
 
-    private fun finishQueue(completed: Int, failedUrls: List<String>, interrupted: Boolean) {
+    private fun finishQueue(
+        completed: Int,
+        failedUrls: List<String>,
+        interrupted: Boolean,
+        engineError: String?,
+    ) {
         currentProcessId = null
         downloadJob = null
-        if (!interrupted || cancelRequested) ActiveDownload.clear(this)
+        // If the engine did not start, the queue is kept for the next time the app opens.
+        if (cancelRequested || (!interrupted && engineError == null)) ActiveDownload.clear(this)
         val status = when {
             interrupted -> getString(R.string.cancelled)
+            engineError != null -> getString(R.string.engine_failed, engineError)
             failedUrls.isEmpty() -> getString(R.string.done_status, completed, 0)
             else -> getString(R.string.failed_status, completed, failedUrls.size)
         }

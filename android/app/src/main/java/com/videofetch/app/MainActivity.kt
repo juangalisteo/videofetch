@@ -285,6 +285,7 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
         }
         viewModel = ViewModelProvider(this)[DownloadViewModel::class.java]
+        viewLink(intent)?.let { viewModel.requestPreview(it) }
         val sharedText = sharedText(intent)
         setContent {
             VideoFetchScreen(viewModel, sharedText)
@@ -294,17 +295,22 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        sharedText(intent)?.let { viewModel.addSharedText(it) }
+        viewLink(intent)?.let { viewModel.requestPreview(it) }
+            ?: sharedText(intent)?.let { viewModel.addSharedText(it) }
     }
 
     private fun sharedText(intent: Intent?): String? =
         if (intent?.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT) else null
+
+    private fun viewLink(intent: Intent?): String? =
+        if (intent?.action == Intent.ACTION_VIEW) intent.dataString else null
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val previewLink by viewModel.previewLink.collectAsStateWithLifecycle()
     val tabs = HomeTab.entries
     var tab by rememberSaveable { mutableStateOf(HomeTab.DOWNLOAD) }
     val pagerState = rememberPagerState(
@@ -334,6 +340,12 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
             if (tab == target && pagerState.currentPage == index) return
             tab = target
             scope.launch { pagerState.animateScrollToPage(index) }
+        }
+        LaunchedEffect(previewLink) {
+            val link = previewLink ?: return@LaunchedEffect
+            viewModel.clearPreviewRequest()
+            selectTab(HomeTab.SEARCH)
+            viewModel.searchYouTube(link)
         }
         PredictiveBackHandler(enabled = state.playingResult != null) { backEvents ->
             try {

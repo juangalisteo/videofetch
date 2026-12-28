@@ -94,6 +94,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         )
     )
     val state: StateFlow<DownloadUiState> = _state.asStateFlow()
+    private val _previewLink = MutableStateFlow<String?>(null)
+    val previewLink: StateFlow<String?> = _previewLink.asStateFlow()
 
     private var downloadJob: Job? = null
     private var updateJob: Job? = null
@@ -226,6 +228,19 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         val text = app.getString(R.string.cookies_removed)
         appendLog(text)
         showToast(text)
+    }
+
+    fun requestPreview(link: String) {
+        val url = UrlUtils.extractLinks(link).firstOrNull() ?: link.trim()
+        if (UrlUtils.youtubeVideoId(url) != null) {
+            _previewLink.value = url
+        } else if (url.isNotEmpty()) {
+            addSharedText(link)
+        }
+    }
+
+    fun clearPreviewRequest() {
+        _previewLink.value = null
     }
 
     fun setSearchQuery(value: String) {

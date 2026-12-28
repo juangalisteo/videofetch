@@ -3,7 +3,7 @@
 Every text the user sees lives here. To change a sentence, change it only in
 this file. t("key") returns the text in the chosen language.
 
-Project:   VideoFetch v2.1.0
+Project:   VideoFetch v2.1.1
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)

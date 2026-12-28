@@ -23,6 +23,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -298,8 +299,12 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
         val typography = MaterialTheme.typography
         val busy = state.downloading || state.updating
         val hazeState = remember { HazeState() }
+        val activity = LocalContext.current.findActivity()
         BackHandler(enabled = state.playingResult != null) { viewModel.closePlayer() }
         BackHandler(enabled = state.playingResult == null && tab != HomeTab.DOWNLOAD) { tab = HomeTab.DOWNLOAD }
+        BackHandler(enabled = state.playingResult == null && tab == HomeTab.DOWNLOAD && state.downloading) {
+            activity?.moveTaskToBack(true)
+        }
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
@@ -815,11 +820,22 @@ private fun VideoPlayerOverlay(
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
+    val blockerInteraction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black),
     ) {
+        // Swallow touches that no player control handles, so the screen below never receives them.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable(
+                    interactionSource = blockerInteraction,
+                    indication = null,
+                    onClick = {},
+                ),
+        )
         when {
             loading -> Box(
                 modifier = Modifier.fillMaxSize(),
@@ -1010,7 +1026,7 @@ private fun PlayerSurface(
                     )
                     view.setOnTouchListener { _, event ->
                         gestures.onTouchEvent(event)
-                        false
+                        true
                     }
                     view
                 },

@@ -36,6 +36,7 @@ enum class SubtitleLanguage { ES, EN }
 private const val PREF_AUTO_UPDATE = "auto_update_ytdlp"
 private const val PREF_ACTIVITY_LOG = "activity_log"
 private const val PREF_COOKIES_ENABLED = "cookies_enabled"
+private const val PREF_ACTIVE_DOWNLOAD = "active_download"
 private const val COOKIES_FILE = "cookies.txt"
 private const val MAX_COOKIES_SIZE = 2L * 1024 * 1024
 
@@ -100,6 +101,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     init {
         if (_state.value.autoUpdateYtDlp) autoUpdateYtDlp()
+        restoreActiveDownload()
     }
 
     fun updateLinks(value: String) {
@@ -465,6 +467,61 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         prefs.edit().putString(PREF_ACTIVITY_LOG, "").apply()
     }
 
+    private fun saveActiveDownload(links: List<String>) {
+        val snapshot = _state.value
+        val json = JSONObject().apply {
+            put("links", JSONArray(links))
+            put("format", snapshot.format.name)
+            put("quality", snapshot.quality.name)
+            put("subtitles", snapshot.subtitles)
+            put("subtitle_language", snapshot.subtitleLanguage.name)
+            put("playlist", snapshot.playlist)
+        }
+        prefs.edit().putString(PREF_ACTIVE_DOWNLOAD, json.toString()).apply()
+    }
+
+    private fun clearActiveDownload() {
+        prefs.edit().remove(PREF_ACTIVE_DOWNLOAD).apply()
+    }
+
+    private fun restoreActiveDownload() {
+        val raw = prefs.getString(PREF_ACTIVE_DOWNLOAD, null) ?: return
+        try {
+            val json = JSONObject(raw)
+            val array = json.optJSONArray("links") ?: JSONArray()
+            val links = buildList {
+                for (i in 0 until array.length()) {
+                    val link = array.optString(i).trim()
+                    if (link.isNotEmpty()) add(link)
+                }
+            }
+            if (links.isEmpty()) {
+                clearActiveDownload()
+                return
+            }
+            val format = runCatching { VideoFormat.valueOf(json.optString("format")) }
+                .getOrDefault(VideoFormat.MP4)
+            val quality = runCatching { Quality.valueOf(json.optString("quality")) }
+                .getOrDefault(Quality.BEST)
+            val language = runCatching { SubtitleLanguage.valueOf(json.optString("subtitle_language")) }
+                .getOrDefault(SubtitleLanguage.ES)
+            _state.update {
+                it.copy(
+                    linksInput = links.joinToString("\n"),
+                    format = format,
+                    quality = quality,
+                    subtitles = json.optBoolean("subtitles", false),
+                    subtitleLanguage = language,
+                    playlist = json.optBoolean("playlist", false),
+                    status = app.getString(R.string.resuming_download),
+                )
+            }
+            startDownload()
+        } catch (_: Exception) {
+            clearActiveDownload()
+        }
+    }
+
     fun startDownload() {
         val snapshot = _state.value
         if (snapshot.downloading || snapshot.updating) return
@@ -491,6 +548,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             return
         }
         cancelRequested = false
+        saveActiveDownload(links)
         _state.update {
             it.copy(
                 downloading = true,
@@ -509,6 +567,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             var completed = 0
             var failures = 0
             val failedUrls = mutableListOf<String>()
+            val remaining = links.toMutableList()
             var wasCancelled = false
             try {
                 updateJob?.join()
@@ -534,6 +593,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                             cookiesPath,
                         )
                         completed++
+                        remaining.remove(url)
+                        saveActiveDownload(remaining)
                         appendLog(app.getString(R.string.saved_in, saved.joinToString(", ")))
                     } catch (e: YoutubeDL.CanceledException) {
                         wasCancelled = true
@@ -550,6 +611,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             } finally {
                 currentProcessId = null
                 DownloadService.stop(app)
+                if (!wasCancelled || cancelRequested) clearActiveDownload()
                 val status = when {
                     wasCancelled -> app.getString(R.string.cancelled)
                     failures == 0 -> app.getString(R.string.done_status, completed, failures)
@@ -588,8 +650,10 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         playlist: Boolean,
         cookiesPath: String?,
     ): List<String> {
-        val cacheRoot = File(app.cacheDir, "video_fetch_tmp/${UUID.randomUUID()}").apply { mkdirs() }
+        val cacheKey = UUID.nameUUIDFromBytes(url.toByteArray()).toString()
+        val cacheRoot = File(app.cacheDir, "video_fetch_tmp/$cacheKey").apply { mkdirs() }
         val request = YoutubeDLRequest(url)
+        request.addOption("--continue")
         request.addOption("-o", File(cacheRoot, "%(title)s.%(ext)s").absolutePath)
         for ((flag, value) in DownloadOptions.build(format, quality, subtitles, subtitleLanguage, playlist, cookiesPath)) {
             if (value == null) request.addOption(flag) else request.addOption(flag, value)

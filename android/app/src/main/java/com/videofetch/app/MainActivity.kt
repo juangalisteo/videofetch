@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +43,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -126,6 +129,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -305,67 +309,30 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
         BackHandler(enabled = state.playingResult == null && tab == HomeTab.DOWNLOAD && state.downloading) {
             activity?.moveTaskToBack(true)
         }
-        Box(modifier = Modifier.fillMaxSize()) {
+        val contentTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
+        val topBlurEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val dark = colors.background.luminance() < 0.5f
+        val topGlass = if (topBlurEnabled) {
+            Modifier.hazeEffect(
+                state = hazeState,
+                style = HazeStyle(
+                    backgroundColor = colors.background.copy(alpha = if (dark) 0.72f else 0.84f),
+                    tints = listOf(HazeTint(colors.surface.copy(alpha = if (dark) 0.18f else 0.3f))),
+                    blurRadius = 24.dp,
+                    noiseFactor = 0f,
+                ),
+            )
+        } else {
+            Modifier.background(colors.background)
+        }
+        Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .hazeSource(hazeState),
             ) {
-                Scaffold(
-                containerColor = colors.background,
-                topBar = {
-                    TopAppBar(
-                        title = {
-                            if (tab == HomeTab.DOWNLOAD) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Image(
-                                        painter = painterResource(R.drawable.ic_videofetch_mark),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(40.dp),
-                                    )
-                                    Column {
-                                        Text(
-                                            text = "VideoFetch",
-                                            style = typography.titleLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.tagline),
-                                            style = typography.bodySmall,
-                                            color = colors.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            } else {
-                                Text(
-                                    text = stringResource(
-                                        when (tab) {
-                                            HomeTab.SEARCH -> R.string.nav_search
-                                            HomeTab.PLAYLISTS -> R.string.nav_playlists
-                                            HomeTab.HISTORY -> R.string.nav_history
-                                            else -> R.string.nav_settings
-                                        }
-                                    ),
-                                    style = typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = colors.background,
-                            scrolledContainerColor = colors.surfaceContainer,
-                            titleContentColor = colors.onBackground,
-                        ),
-                    )
-                },
-            ) { padding ->
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding),
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     when (tab) {
@@ -376,6 +343,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             onClear = viewModel::clearLinks,
                             onStart = viewModel::startDownload,
                             onCancel = viewModel::cancelDownload,
+                            topPadding = contentTopPadding,
                         )
                         HomeTab.SEARCH -> SearchTab(
                             state = state,
@@ -383,6 +351,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             onSearch = viewModel::searchYouTube,
                             onPlay = viewModel::playSearchResult,
                             onAdd = viewModel::addSearchResultToLinks,
+                            topPadding = contentTopPadding,
                         )
                         HomeTab.PLAYLISTS -> PlaylistsTab(
                             state = state,
@@ -393,10 +362,12 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             onPlaylist = viewModel::setPlaylist,
                             onStart = viewModel::startDownload,
                             onCancel = viewModel::cancelDownload,
+                            topPadding = contentTopPadding,
                         )
                         HomeTab.HISTORY -> HistoryTab(
                             state = state,
                             onClearLog = viewModel::clearLog,
+                            topPadding = contentTopPadding,
                         )
                         HomeTab.SETTINGS -> SettingsTab(
                             state = state,
@@ -411,11 +382,61 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                             onImportCookies = viewModel::importCookies,
                             onCookiesEnabled = viewModel::setCookiesEnabled,
                             onRemoveCookies = viewModel::removeCookies,
+                            topPadding = contentTopPadding,
                         )
                     }
                 }
-                }
             }
+            TopAppBar(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .then(topGlass),
+                title = {
+                    if (tab == HomeTab.DOWNLOAD) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_videofetch_mark),
+                                contentDescription = null,
+                                modifier = Modifier.size(40.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = "VideoFetch",
+                                    style = typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = stringResource(R.string.tagline),
+                                    style = typography.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(
+                                when (tab) {
+                                    HomeTab.SEARCH -> R.string.nav_search
+                                    HomeTab.PLAYLISTS -> R.string.nav_playlists
+                                    HomeTab.HISTORY -> R.string.nav_history
+                                    else -> R.string.nav_settings
+                                }
+                            ),
+                            style = typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
+                    titleContentColor = colors.onBackground,
+                ),
+            )
             FloatingNavBar(
                 selected = tab,
                 onSelect = { tab = it },
@@ -567,6 +588,7 @@ private fun RowScope.NavItem(
 
 @Composable
 private fun DownloadTab(
+    topPadding: Dp,
     state: DownloadUiState,
     onLinksChange: (String) -> Unit,
     onAppend: (String) -> Unit,
@@ -578,7 +600,7 @@ private fun DownloadTab(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -603,6 +625,7 @@ private fun DownloadTab(
 
 @Composable
 private fun SearchTab(
+    topPadding: Dp,
     state: DownloadUiState,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
@@ -615,7 +638,7 @@ private fun SearchTab(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -1162,6 +1185,7 @@ private fun PlayerSurface(
 
 @Composable
 private fun PlaylistsTab(
+    topPadding: Dp,
     state: DownloadUiState,
     busy: Boolean,
     onLinksChange: (String) -> Unit,
@@ -1178,7 +1202,7 @@ private fun PlaylistsTab(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -1319,6 +1343,7 @@ private fun PlaylistsTab(
 
 @Composable
 private fun HistoryTab(
+    topPadding: Dp,
     state: DownloadUiState,
     onClearLog: () -> Unit,
 ) {
@@ -1328,7 +1353,7 @@ private fun HistoryTab(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -1376,6 +1401,7 @@ private enum class SettingsSheet { FORMAT, QUALITY, SUBTITLE_LANGUAGE, THEME }
 
 @Composable
 private fun SettingsTab(
+    topPadding: Dp,
     state: DownloadUiState,
     busy: Boolean,
     onFormat: (VideoFormat) -> Unit,
@@ -1420,7 +1446,7 @@ private fun SettingsTab(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 128.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item { SettingsSectionHeader(stringResource(R.string.settings_download)) }

@@ -469,8 +469,7 @@ private fun VideoFetchScreen(viewModel: DownloadViewModel, sharedText: String?) 
                 tiktokSearchEnabled = state.tiktokSearchEnabled,
             )
         }
-        val blurActive = state.blurEnabled && state.theme != AppTheme.AMOLED &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val blurActive = state.blurEnabled && blurAvailable(state.theme)
         val dark = colors.background.luminance() < 0.5f
         val topGlass = if (blurActive) {
             Modifier.hazeEffect(
@@ -1809,6 +1808,10 @@ private fun HistoryTab(
 
 private enum class SettingsSheet { FORMAT, QUALITY, SUBTITLE_LANGUAGE, THEME }
 
+/** Blur needs Android 12, and the AMOLED theme keeps its bars pure black. */
+private fun blurAvailable(theme: AppTheme): Boolean =
+    theme != AppTheme.AMOLED && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
 @Immutable
 private data class SettingsUiState(
     val format: VideoFormat,
@@ -2020,9 +2023,15 @@ private fun SettingsTab(
                 SettingSwitchRow(
                     icon = Icons.AutoMirrored.Filled.List,
                     title = stringResource(R.string.blur_title),
-                    supporting = stringResource(R.string.blur_summary),
-                    checked = state.blurEnabled,
-                    enabled = !busy,
+                    supporting = stringResource(
+                        when {
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> R.string.blur_needs_android_12
+                            !blurAvailable(state.theme) -> R.string.blur_unavailable_amoled
+                            else -> R.string.blur_summary
+                        }
+                    ),
+                    checked = state.blurEnabled && blurAvailable(state.theme),
+                    enabled = !busy && blurAvailable(state.theme),
                     onCheckedChange = viewModel::setBlurEnabled,
                 )
             }

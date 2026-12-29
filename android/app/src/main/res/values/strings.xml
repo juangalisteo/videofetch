@@ -104,6 +104,8 @@
     <string name="resuming_download">Resuming interrupted download…</string>
     <string name="blur_title">Bar blur</string>
     <string name="blur_summary">Frosted glass on the top bar and navigation</string>
+    <string name="blur_unavailable_amoled">Not available with the AMOLED theme</string>
+    <string name="blur_needs_android_12">Requires Android 12 or later</string>
     <string name="youtube_link_title">YouTube video</string>
     <string name="tiktok_link_title">TikTok video</string>
     <string name="settings_experimental">Experimental</string>

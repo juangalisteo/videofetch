@@ -104,6 +104,8 @@
     <string name="resuming_download">Reanudando descarga interrumpida…</string>
     <string name="blur_title">Desenfoque de barras</string>
     <string name="blur_summary">Cristal difuminado en la barra superior y la navegación</string>
+    <string name="blur_unavailable_amoled">No disponible con el tema AMOLED</string>
+    <string name="blur_needs_android_12">Necesita Android 12 o posterior</string>
     <string name="youtube_link_title">Vídeo de YouTube</string>
     <string name="tiktok_link_title">Vídeo de TikTok</string>
     <string name="settings_experimental">Experimental</string>

@@ -312,7 +312,7 @@ TEXTS = {
     "reduce_resolution": ("Resolución", "Resolution"),
     "hint_res_original": ("Mantener la resolución original", "Keep the original resolution"),
     "hint_res_1080": ("Hasta 1080p · Menos peso", "Up to 1080p · Less space"),
-    "hint_res_720": ("Hasta 720p · Mucho menos peso", "Up to 720p · Much more space"),
+    "hint_res_720": ("Hasta 720p · Mucho menos peso", "Up to 720p · Much less space"),
     "estimate": ("Peso estimado", "Estimated size"),
     "estimate_line": ("{before}  →  ≈ {after} · ahorras ≈ {pct} %", "{before}  →  ≈ {after} · you save ≈ {pct} %"),
     "estimate_note": ("Es una estimación: el peso final depende del vídeo. La calidad se mantiene a simple vista.",

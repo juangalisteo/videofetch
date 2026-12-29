@@ -462,6 +462,37 @@ class TestHistory(TempDirMixin, unittest.TestCase):
         self.assertEqual(d.clear_history(history), [])
         self.assertEqual(d.load_history(history), [])
 
+    def test_rename_history(self):
+        base = self.make_dir()
+        history = base / "history.json"
+        d.add_history([base / "a_01.mp4"], "stale", time="t0", path=history)
+        d.add_history([base / "a.mp4"], "u1", time="t1", path=history)
+        d.add_history([base / "b.mp4"], "u2", time="t2", path=history)
+        d.rename_history(base / "a.mp4", base / "a_01.mp4", history)
+        self.assertEqual(d.load_history(history), [
+            {"file": str(base / "b.mp4"), "url": "u2", "time": "t2"},
+            {"file": str(base / "a_01.mp4"), "url": "u1", "time": "t1"},
+        ])
+        before = d.load_history(history)
+        self.assertEqual(d.rename_history(base / "other.mp4", base / "x.mp4", history), before)
+
+    def test_history_follows_video_renamed_by_new_download(self):
+        output = self.make_dir()
+        history = output / "history.json"
+        old = output / "@user.mp4"
+        old.write_text("old", encoding="utf-8")
+        names = d.NameBook()
+        with mock.patch.object(d, "HISTORY_FILE", history), \
+                mock.patch.object(d, "base_name", return_value="@user"):
+            d.add_history([old], "u1", time="t1")
+            info = {"extractor_key": "X", "id": "2"}
+            d.make_options(output, "original", names=names)["match_filter"](info)
+            entries = d.load_history()
+        self.assertEqual(info["videofetch_name"], "@user_02")
+        self.assertEqual([entry["file"] for entry in entries], [str(output / "@user_01.mp4")])
+        self.assertTrue(Path(entries[0]["file"]).exists())
+        self.assertEqual(names.renamed, {old: output / "@user_01.mp4"})
+
     def test_add_empty_files_returns_current(self):
         base = self.make_dir()
         history = base / "history.json"

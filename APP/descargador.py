@@ -142,6 +142,23 @@ def remove_history(file, path=None):
     return entries
 
 
+def rename_history(old, new, path=None):
+    """Updates the history after a downloaded file gets a new name."""
+    def key(file):
+        return os.path.normcase(os.path.abspath(file))
+
+    old_key, new_key = key(old), key(new)
+    entries = load_history(path)
+    if not any(key(entry["file"]) == old_key for entry in entries):
+        return entries
+    entries = [entry for entry in entries if key(entry["file"]) != new_key]
+    for entry in entries:
+        if key(entry["file"]) == old_key:
+            entry["file"] = str(new)
+    save_history(entries, path)
+    return entries
+
+
 def clear_history(path=None):
     """Clears the whole download history."""
     save_history([], path)
@@ -283,12 +300,13 @@ def clean_name(text):
     return safe_stem(yt_dlp.utils.sanitize_filename(text, restricted=False)[:120])
 
 
-def choose_name(output, base, audio, reserved):
+def choose_name(output, base, audio, reserved, renamed=None):
     """Returns a free name.
 
     First file with that name: "name". If another one arrives, the existing one becomes
     "name_01" and the new one is saved as "name_02", then "name_03"...
     The MP3 and the MP4 of the same video can share a name.
+    If given, "renamed" receives the old and new path of the existing file.
     """
     want = "audio" if audio else "video"
     occupied = set(reserved)
@@ -317,6 +335,8 @@ def choose_name(output, base, audio, reserved):
                     path.rename(target)
                 except OSError:
                     continue
+                if renamed is not None:
+                    renamed[path] = target
                 # Its .srt subtitles (name.srt) follow it: name_01.srt
                 old_stem = path.name[:stem_end]
                 subs = list(output.glob(glob_escape(old_stem) + ".srt"))
@@ -342,6 +362,7 @@ class NameBook:
     def __init__(self):
         self.assigned = {}
         self.reserved = set()
+        self.renamed = {}  # old path -> new path of files that gave up their name
 
 
 # ── Download options ──────────────────────────────────────────────────────
@@ -366,7 +387,11 @@ def make_options(output, quality, audio=False, names=None, incognito=False, cust
         identity = (info.get("extractor_key"), info.get("id"))
         if identity not in names.assigned:
             base = clean_name(custom_name) if custom_name else base_name(info)
-            name = choose_name(output, base, audio, names.reserved)
+            renamed = {}
+            name = choose_name(output, base, audio, names.reserved, renamed)
+            for old, new in renamed.items():
+                rename_history(old, new)
+            names.renamed.update(renamed)
             names.assigned[identity] = name
             names.reserved.add(name.casefold())
         info["videofetch_name"] = names.assigned[identity]
@@ -1272,6 +1297,8 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
                                                   when="post_process")
                 downloader.add_post_processor(make_recorder(downloader, files), when="after_move")
                 if not downloader.download([url]):
+                    # In a playlist, a later video may have renamed an earlier one.
+                    files = [(names.renamed.get(media, media), page) for media, page in files]
                     if downloaded is not None:
                         downloaded.extend(media for media, _ in files)
                     if subtitles and files and not cancelled():

@@ -42,15 +42,6 @@ internal const val YOUTUBE_RATE_LIMIT_FALLBACK_CLIENTS = "web_embedded,ios_produ
 private val YOUTUBE_PLAYBACK_FALLBACK_CLIENTS = listOf(YOUTUBE_RATE_LIMIT_FALLBACK_CLIENTS)
 private data class StreamSelection(val urls: List<String>, val fallback: Boolean)
 
-internal fun isRetryableYouTubeError(message: String): Boolean {
-    val text = message.lowercase()
-    return "http error 429" in text || "too many requests" in text ||
-        "rate limit" in text || "rate-limit" in text ||
-        "sign in to confirm" in text || "not a bot" in text ||
-        "use --cookies" in text || "cookies-from-browser" in text ||
-        "cookies for the authentication" in text || "cookie" in text
-}
-
 @Immutable
 data class SearchResult(
     val id: String,
@@ -315,7 +306,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                 _state.update {
                     it.copy(
                         searching = false,
-                        searchError = app.getString(R.string.search_failed, e.message ?: e.javaClass.simpleName),
+                        searchError = errorText(R.string.search_failed, e),
                     )
                 }
             }
@@ -497,7 +488,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         request.addOption("--socket-timeout", 15)
         val response = YoutubeDL.getInstance().execute(request)
         if (response.exitCode != 0) {
-            throw RuntimeException(response.err.ifBlank { response.out }.takeLast(300))
+            throw ytDlpError(response.err.ifBlank { response.out }, youTube = true, maxLength = 300)
         }
         val entries = JSONObject(response.out).optJSONArray("entries") ?: JSONArray()
         return buildList {
@@ -560,7 +551,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         }
         val attempts: List<String?> = listOf(null) + fallbackClients
         var firstError = ""
-        var lastError = ""
         for ((index, client) in attempts.withIndex()) {
             val request = YoutubeDLRequest(result.url)
             request.addOption("--no-warnings")
@@ -594,15 +584,12 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             } catch (e: Exception) {
                 fullError = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
             }
-            val error = fullError.takeLast(300)
             if (index == 0) {
-                firstError = error
+                firstError = fullError
                 if (!isRetryableYouTubeError(fullError)) break
-            } else {
-                lastError = error
             }
         }
-        throw RuntimeException(firstError.ifBlank { lastError })
+        throw ytDlpError(firstError, UrlUtils.isYouTubeUrl(result.url), maxLength = 300)
     }
 
     private fun prefetchStream(result: SearchResult, quality: String) {
@@ -678,12 +665,19 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                         playbackLoading = false,
                         playbackUrls = emptyList(),
                         playbackFallback = false,
-                        playbackError = app.getString(R.string.playback_failed, e.message ?: e.javaClass.simpleName),
+                        playbackError = errorText(R.string.playback_failed, e),
                     )
                 }
             }
         }
     }
+
+    private fun errorText(textId: Int, error: Exception): String =
+        if (error is YouTubeBlockedException) {
+            app.getString(R.string.youtube_blocked)
+        } else {
+            app.getString(textId, error.message ?: error.javaClass.simpleName)
+        }
 
     private fun notifyPlaybackFallback(result: SearchResult, used: Boolean) {
         if (!used || fallbackNoticeFor == result.id) return

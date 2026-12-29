@@ -94,6 +94,7 @@
     <string name="playback_loading">Cargando vídeo…</string>
     <string name="playback_fallback_notice">YouTube está limitando la conexión; usando clientes alternativos, puede bajar la calidad.</string>
     <string name="playback_failed">No se pudo reproducir: %1$s</string>
+    <string name="youtube_blocked">YouTube limita tu conexión o pide confirmar que no eres un robot. Prueba sin VPN, espera un rato o importa tus cookies en Ajustes.</string>
     <string name="close">Cerrar</string>
     <string name="player_add_download">Añadir a descarga</string>
     <string name="quality_auto">Auto (480p)</string>

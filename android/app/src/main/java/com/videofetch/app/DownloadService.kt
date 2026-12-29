@@ -40,6 +40,7 @@ class DownloadService : Service(), DownloadBackend {
     @Volatile private var lastProgressStateAt = 0L
     @Volatile private var currentProcessId: String? = null
     @Volatile private var cookiesPath: String? = null
+    @Volatile private var youTubeBlocked = false
 
     override fun onCreate() {
         super.onCreate()
@@ -113,6 +114,7 @@ class DownloadService : Service(), DownloadBackend {
     }
 
     override fun load(): ActiveDownload? {
+        youTubeBlocked = false
         cookiesPath = cookiesFile(this).takeIf {
             it.isFile && appPrefs(this).getBoolean(PREF_COOKIES_ENABLED, true)
         }?.absolutePath
@@ -131,8 +133,15 @@ class DownloadService : Service(), DownloadBackend {
     override fun onSaved(url: String, files: List<String>) =
         ActivityLog.append(this, getString(R.string.saved_in, files.joinToString(", ")))
 
-    override fun onFailed(url: String, error: Exception) =
-        ActivityLog.append(this, "$url: ${error.message ?: error.javaClass.simpleName}")
+    override fun onFailed(url: String, error: Exception) {
+        val text = if (error is YouTubeBlockedException) {
+            youTubeBlocked = true
+            getString(R.string.youtube_blocked)
+        } else {
+            error.message ?: error.javaClass.simpleName
+        }
+        ActivityLog.append(this, "$url: $text")
+    }
 
     private fun finishQueue(result: QueueResult) {
         currentProcessId = null
@@ -144,7 +153,8 @@ class DownloadService : Service(), DownloadBackend {
             result.interrupted -> getString(R.string.cancelled)
             result.engineError != null -> getString(R.string.engine_failed, result.engineError)
             failures == 0 -> getString(R.string.done_status, result.completed, 0)
-            else -> getString(R.string.failed_status, result.completed, failures)
+            else -> getString(R.string.failed_status, result.completed, failures) +
+                if (youTubeBlocked) "\n\n" + getString(R.string.youtube_blocked) else ""
         }
         DownloadTracker.finish(
             status, result.completed, result.failedUrls, result.interrupted, result.paused,
@@ -203,7 +213,8 @@ class DownloadService : Service(), DownloadBackend {
     override fun download(url: String, queue: ActiveDownload): List<String> {
         val cacheKey = UUID.nameUUIDFromBytes(url.toByteArray()).toString()
         val cacheRoot = File(cacheDir, "video_fetch_tmp/$cacheKey").apply { mkdirs() }
-        val clients = if (UrlUtils.isYouTubeUrl(url)) {
+        val youTube = UrlUtils.isYouTubeUrl(url)
+        val clients = if (youTube) {
             listOf<String?>(
                 YOUTUBE_DOWNLOAD_CLIENTS,
                 YOUTUBE_RATE_LIMIT_FALLBACK_CLIENTS,
@@ -219,7 +230,7 @@ class DownloadService : Service(), DownloadBackend {
         }
         var downloaded = false
         try {
-            tryClients(clients, onRetry) { client -> runYtDlp(url, queue, cacheRoot, client) }
+            tryClients(clients, youTube, onRetry) { client -> runYtDlp(url, queue, cacheRoot, client) }
             downloaded = true
             return saveDownloadedFiles(cacheRoot, queue.format, queue.subtitles)
         } finally {

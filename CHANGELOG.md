@@ -26,6 +26,7 @@ Also includes everything in 2.1.3, which was only released as a test version.
 ### Fixed
 - Android: closing and reopening the app during a download no longer starts it twice.
 - Android: the app no longer closes with an error when it reaches that 6-hour limit.
+- Android: if YouTube blocks the connection, the app explains it and says what to do, instead of showing a technical error cut short.
 - Android: the blur switch is shown disabled, with the reason, when it has no effect (AMOLED theme, or Android 11 and earlier).
 - Windows: the history finds files that are renamed when another video with the same name is downloaded.
 - Windows: the window no longer freezes when loading a video in **Reduce size**.

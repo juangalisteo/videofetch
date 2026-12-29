@@ -94,6 +94,7 @@
     <string name="playback_loading">Loading video…</string>
     <string name="playback_fallback_notice">YouTube is limiting the connection; using alternate clients, quality may drop.</string>
     <string name="playback_failed">Could not play: %1$s</string>
+    <string name="youtube_blocked">YouTube is limiting your connection or asking to confirm you are not a bot. Try without a VPN, wait a while or import your cookies in Settings.</string>
     <string name="close">Close</string>
     <string name="player_add_download">Add to download</string>
     <string name="quality_auto">Auto (480p)</string>

@@ -26,6 +26,7 @@ Incluye también todo lo de la 2.1.3, que solo salió como versión de prueba.
 ### Corregido
 - Android: cerrar y volver a abrir la app durante una descarga ya no la empieza por duplicado.
 - Android: la app ya no se cierra con un error al llegar a ese límite de 6 horas.
+- Android: si YouTube bloquea la conexión, la app lo explica y dice qué hacer, en vez de mostrar un error técnico cortado.
 - Android: el botón de desenfoque aparece desactivado, y explica por qué, cuando no tiene efecto (tema AMOLED o Android 11 y anteriores).
 - Windows: el historial encuentra los archivos que cambian de nombre al descargar otro vídeo que se llama igual.
 - Windows: la ventana ya no se congela al cargar un vídeo en **Reducir peso**.

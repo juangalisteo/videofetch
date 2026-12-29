@@ -92,6 +92,7 @@ android/
     VideoFetchApp.kt         engine initialization
     BundledYtDlp.kt          replaces an older yt-dlp after updating the app
     UrlUtils.kt              link cleaning and normalization
+    YouTubeErrors.kt         errors to retry and blocked connections
   app/src/test/...           unit tests
 ```
 

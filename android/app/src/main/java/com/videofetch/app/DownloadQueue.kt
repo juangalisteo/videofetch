@@ -109,19 +109,20 @@ class DownloadQueue(private val backend: DownloadBackend) {
  * Tries a download with each yt-dlp client until one works. [attempt] returns null if it worked,
  * or the error. The other clients are only tried if the first error is one they can avoid.
  */
-internal fun tryClients(clients: List<String?>, onRetry: () -> Unit, attempt: (String?) -> String?) {
+internal fun tryClients(
+    clients: List<String?>,
+    youTube: Boolean,
+    onRetry: () -> Unit,
+    attempt: (String?) -> String?,
+) {
     var firstError = ""
-    var lastError = ""
     for ((index, client) in clients.withIndex()) {
         if (index > 0) onRetry()
         val error = attempt(client) ?: return
-        val detail = error.takeLast(400)
         if (index == 0) {
-            firstError = detail
-            if (!isRetryableYouTubeError(error)) throw RuntimeException(detail)
-        } else {
-            lastError = detail
+            firstError = error
+            if (!isRetryableYouTubeError(error)) break
         }
     }
-    throw RuntimeException(firstError.ifBlank { lastError })
+    throw ytDlpError(firstError, youTube, maxLength = 400)
 }

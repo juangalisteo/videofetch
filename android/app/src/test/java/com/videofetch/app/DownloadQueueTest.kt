@@ -261,7 +261,7 @@ class DownloadQueueTest {
         val tried = mutableListOf<String?>()
         var retries = 0
         val message = try {
-            tryClients(listOf("main", "backup"), { retries++ }) { client ->
+            tryClients(listOf("main", "backup"), true, { retries++ }) { client ->
                 tried += client
                 errors[tried.size - 1]
             }
@@ -297,7 +297,7 @@ class DownloadQueueTest {
     fun aStoppedDownloadDoesNotTryTheBackupClient() {
         var calls = 0
         try {
-            tryClients(listOf("main", "backup"), {}) {
+            tryClients(listOf("main", "backup"), true, {}) {
                 calls++
                 throw DownloadStoppedException()
             }

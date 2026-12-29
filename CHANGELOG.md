@@ -6,6 +6,31 @@ All notable changes to VideoFetch are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [2.1.4] · 2026-12-29
+
+Also includes everything in 2.1.3, which was only released as a test version.
+
+### Added
+- Windows: **Don't use cookies** option in **Settings → Cookies**, so VideoFetch never uses your browser session. Firefox is still the default.
+- Windows and Android: if YouTube limits downloads or asks to confirm you are not a bot, VideoFetch retries on its own in a different way and tells you.
+- Android: if a download reaches the limit of 6 hours a day that Android 15 and later set while the app is closed, it is paused and you are notified. Opening the app continues from the same point.
+
+### Changed
+- Android: the APK is less than half the size (from 119 to 57 MB). There is now one per architecture: `arm64-v8a` for almost every phone and `x86_64` for emulators and Intel/AMD devices.
+- Android: bundles yt-dlp 2026.12.12 and, after updating the app, replaces the one on the phone if it is older.
+- Android: the first launch no longer freezes for about 13 seconds. The download engine is prepared in the background.
+- Android: Settings and lists scroll more smoothly.
+- Windows and Android: more security checks on updates, links, temporary files and the web pages the app opens.
+- Version 2.1.4 across desktop, Android and documentation; Android `versionCode` 7.
+
+### Fixed
+- Android: closing and reopening the app during a download no longer starts it twice.
+- Android: the app no longer closes with an error when it reaches that 6-hour limit.
+- Android: the blur switch is shown disabled, with the reason, when it has no effect (AMOLED theme, or Android 11 and earlier).
+- Windows: the history finds files that are renamed when another video with the same name is downloaded.
+- Windows: the window no longer freezes when loading a video in **Reduce size**.
+- Windows: the English 720p text said it takes up much more space, when it is the opposite.
+
 ## [2.1.3] · 2026-12-28
 
 ### Added

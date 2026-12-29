@@ -1,6 +1,6 @@
 """VideoFetch · download window (shares its options with the console launcher).
 
-Project:   VideoFetch v2.1.3
+Project:   VideoFetch v2.1.4
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -40,7 +40,7 @@ if not ICO_FILE.exists():
 import yt_dlp
 from idiomas import t, get_language, set_language, LANGUAGES  # texts in Spanish and English
 
-APP_VERSION = "2.1.3"
+APP_VERSION = "2.1.4"
 
 # Sharp text on scaled displays (Windows).
 if sys.platform == "win32":

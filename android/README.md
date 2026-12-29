@@ -2,9 +2,9 @@
 
 Native Android app (Kotlin + Jetpack Compose + Material 3) for VideoFetch.
 
-## Current version (v2.1.3)
+## Current version (v2.1.4)
 
-- Package: `com.videofetch.app` · version `2.1.3` (`versionCode 6`) · `minSdk 24`, `targetSdk 36`.
+- Package: `com.videofetch.app` · version `2.1.4` (`versionCode 7`) · `minSdk 24`, `targetSdk 36`.
 - Engine: `io.github.junkfood02.youtubedl-android:library` + `ffmpeg` `0.18.1` (Python and FFmpeg bundled) with our own, newer yt-dlp (see *Bundled yt-dlp*).
 - Share links from YouTube/TikTok/Instagram/... (share sheet) or paste them from the clipboard.
 - MP4 or MP3; quality 720p / 1080p / Best, using the short side (vertical videos included).

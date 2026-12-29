@@ -2,7 +2,7 @@
 
 Portable launcher: paths come from this file, never from the folder it is started from.
 
-Project:   VideoFetch v2.1.3
+Project:   VideoFetch v2.1.4
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)

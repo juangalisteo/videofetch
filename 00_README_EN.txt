@@ -1,4 +1,4 @@
-VIDEOFETCH v2.1.3 - VIDEO DOWNLOADER
+VIDEOFETCH v2.1.4 - VIDEO DOWNLOADER
 (Espanol: lee 00_LEEME.txt)
 
 HOW TO USE IT
@@ -98,7 +98,9 @@ BROWSER COOKIES (automatic)
 - Every video is tried first WITHOUT cookies.
 - If it fails (age-restricted, members only, live streams that just ended,
   "The downloaded file is empty"...), it retries with your session from the
-  browser chosen at the bottom of the card: Firefox or Chrome.
+  browser chosen in Settings, Cookies: Firefox or Chrome.
+- If you never want it to use your browser, choose "Don't use cookies" there.
+  Videos that need your session will fail.
 - Recommended: Firefox. Chrome must be fully closed before downloading.
 - It never stores or sends your passwords.
 

@@ -1,4 +1,4 @@
-VIDEOFETCH v2.1.3 - DESCARGADOR DE VIDEOS
+VIDEOFETCH v2.1.4 - DESCARGADOR DE VIDEOS
 (English: read 00_README_EN.txt)
 
 COMO USARLO
@@ -116,7 +116,9 @@ COOKIES DEL NAVEGADOR (automatico)
 - Cada video se intenta primero SIN cookies.
 - Si falla (video con edad, solo para miembros, directos recien terminados,
   "The downloaded file is empty"...), se reintenta solo con tu sesion del
-  navegador elegido abajo del todo de la tarjeta: Firefox o Chrome.
+  navegador elegido en Ajustes, Cookies: Firefox o Chrome.
+- Si no quieres que use nunca tu navegador, elige ahi "No usar cookies". Los
+  videos que necesiten tu sesion fallaran.
 - Elige el navegador donde tengas abierta tu cuenta de YouTube. Recomendado:
   Firefox. Chrome hay que cerrarlo del todo antes de descargar.
 - La eleccion se recuerda para la proxima vez.

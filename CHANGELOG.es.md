@@ -6,6 +6,31 @@ Todos los cambios importantes de VideoFetch se apuntan aquí.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versiones según [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.1.4] · 29-12-2026
+
+Incluye también todo lo de la 2.1.3, que solo salió como versión de prueba.
+
+### Añadido
+- Windows: opción **No usar cookies** en **Ajustes → Cookies**, para que VideoFetch no use nunca la sesión de tu navegador. Firefox sigue siendo la opción inicial.
+- Windows y Android: si YouTube limita las descargas o pide comprobar que no eres un robot, VideoFetch lo reintenta solo de otra manera y te avisa.
+- Android: si una descarga llega al límite de 6 horas al día que pone Android 15 o posterior con la app cerrada, queda en pausa y te avisa. Al abrir la app sigue por donde iba.
+
+### Cambiado
+- Android: el APK pesa menos de la mitad (de 119 a 57 MB). Ahora hay uno por arquitectura: `arm64-v8a` para casi todos los móviles y `x86_64` para emuladores y equipos Intel/AMD.
+- Android: trae yt-dlp 2026.12.12 y, al actualizar la app, sustituye el del móvil si es más antiguo.
+- Android: la primera apertura ya no se queda bloqueada unos 13 segundos. El motor de descarga se prepara en segundo plano.
+- Android: los ajustes y las listas se desplazan con más fluidez.
+- Windows y Android: más comprobaciones de seguridad en las actualizaciones, los enlaces, los archivos temporales y las páginas web que abre la app.
+- Versión 2.1.4 en escritorio, Android y documentación; `versionCode` Android 7.
+
+### Corregido
+- Android: cerrar y volver a abrir la app durante una descarga ya no la empieza por duplicado.
+- Android: la app ya no se cierra con un error al llegar a ese límite de 6 horas.
+- Android: el botón de desenfoque aparece desactivado, y explica por qué, cuando no tiene efecto (tema AMOLED o Android 11 y anteriores).
+- Windows: el historial encuentra los archivos que cambian de nombre al descargar otro vídeo que se llama igual.
+- Windows: la ventana ya no se congela al cargar un vídeo en **Reducir peso**.
+- Windows: el texto en inglés de 720p decía que ocupaba mucho más espacio, y es al revés.
+
 ## [2.1.3] · 28-12-2026
 
 ### Añadido

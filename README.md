@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="VideoFetch · Your videos, on your computer" width="100%">
+  <img src="docs/banner.svg" alt="VideoFetch · Your videos, on your device" width="100%">
 </p>
 
 <p align="center">
@@ -7,228 +7,243 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.1.4-FF5A1F?style=flat-square&labelColor=121214" alt="Version 2.1.4">
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/version-2.1.4-FF5A1F?style=flat-square&labelColor=121214" alt="Version 2.1.4"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-FF5A1F?style=flat-square&labelColor=121214" alt="Windows 10 and 11">
-  <img src="https://img.shields.io/badge/Python-3.13-FF5A1F?style=flat-square&labelColor=121214" alt="Python 3.13">
-  <img src="https://img.shields.io/badge/license-GPL--3.0-FF5A1F?style=flat-square&labelColor=121214" alt="GPL-3.0 license">
+  <img src="https://img.shields.io/badge/Android-7%20or%20later-FF5A1F?style=flat-square&labelColor=121214" alt="Android 7 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-FF5A1F?style=flat-square&labelColor=121214" alt="GPL-3.0 license"></a>
 </p>
 
 <p align="center">
-  <b>A desktop video downloader for Windows, with its own window.</b><br>
+  <b>A video downloader for Windows and Android.</b><br>
   Paste your links, pick a format and quality, and press <b>Download</b>.<br>
-  No ads and no sign-ups: files are saved straight to your computer.
+  Free, with no ads and no sign-ups: files are saved straight to your device.
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="VideoFetch window" width="420">
-  <img src="docs/screenshot-reduce.png" alt="VideoFetch Reduce size screen" width="420">
+  <a href="../../releases/download/v2.1.4/VideoFetch-2.1.4-windows-x64.zip"><img src="https://img.shields.io/badge/Download%20for-Windows-FF5A1F?style=for-the-badge&labelColor=121214" alt="Download for Windows"></a>
+  <a href="../../releases/download/v2.1.4/VideoFetch-2.1.4-android-arm64-v8a-release.apk"><img src="https://img.shields.io/badge/Download%20for-Android-FF5A1F?style=for-the-badge&labelColor=121214" alt="Download for Android"></a>
 </p>
 
----
+<p align="center">
+  <img src="docs/screenshot.png" alt="VideoFetch Download page" width="48%">&nbsp;
+  <img src="docs/screenshot-reduce.png" alt="VideoFetch Reduce size page" width="48%">
+</p>
 
 ## Contents
 
-- [Features](#features)
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Tests](#tests)
-- [How to use it](#how-to-use-it)
-- [File names](#file-names)
-- [If a download fails](#if-a-download-fails)
-- [Project structure](#project-structure)
-- [Tech stack](#tech-stack)
-- [Design](#design)
-- [Roadmap](#roadmap)
-- [Responsible use](#responsible-use)
-- [Authors](#authors)
-- [License](#license)
-
----
-
-## Features
-
-| | |
-|---|---|
-| **Sites** | YouTube, TikTok, Instagram, X, Facebook, Vimeo, Twitch and every site supported by [yt-dlp](https://github.com/yt-dlp/yt-dlp). |
-| **Several links at once** | One link per line. Duplicates are downloaded only once. |
-| **Playlists** | **Playlist** toggle next to quality: downloads every video in a playlist. Off (default), only the linked video is downloaded. |
-| **Format** | **MP4** (video with audio) or **MP3** (audio only, with the thumbnail as cover art). |
-| **Quality** | **720p**, **1080p** or **Best** (4K if the video has it). Works the same for horizontal and vertical videos. |
-| **Ready to edit** | MP4 files always come out as **H.264 + AAC**, the format Sony Vegas, Premiere and DaVinci Resolve open, and the one Windows shows thumbnails for. If the site serves another format, it is converted at the end (using an NVIDIA, Intel or AMD graphics card when available). |
-| **Subtitles (SRT)** | With the **SRT** button on, you also get `name.srt` in the language chosen with the small **ES / EN** selector next to it (the window language by default). The **Fast / Normal / Accurate** selector picks the AI model. It uses the site's subtitles when there are any (YouTube, including its automatic translation, and TikTok); if not (Instagram, X…), it **creates them with AI (Whisper)** on your computer and translates them if needed (the translation uses Google Translate, so only the subtitle text is sent over the Internet). |
-| **Reduce size** | The *Reduce size* button compresses a video you already have, so it takes up less space and looks the same. Drag it in or choose it, pick **Compatible (H.264)** or **Maximum saving (H.265)**, the resolution (**Original**, **1080p** or **720p**) and see the estimated size before starting. It saves `name_reduced.mp4` next to it and **never deletes the original**. |
-| **A single audio track** | If the video has several audio tracks, only the main one is kept. |
-| **Language** | The window comes in **English** or **Spanish**: **ES / EN** buttons at the top, next to the version. On first launch it follows the Windows language, then remembers your choice. |
-| **Themes** | **Light**, **Dark** (the original) and **AMOLED** (true black). Pick it in **Settings**; it is remembered. |
-| **Activity** | The *Show activity* button displays progress, speed, remaining time, the resolution obtained and any warnings. **Tools** writes the versions of yt-dlp, FFmpeg, ffprobe and Node. You can stop at any time. |
-| **Updates** | **Check for updates** and **Update yt-dlp** buttons in the header. The check is manual and only asks GitHub for the latest published version; no computer data is sent. |
-| **Destination folder** | `DOWNLOADS\` by default; use **Change folder** to pick another one, remembered for next time. The **Open when done** toggle opens the folder when it finishes. |
-| **History** | **History** button with the last 50 downloads: open their folder or put the link back in the list. Stored only on your computer. |
-
-## Portable EXE (Windows)
-
-Download **`VideoFetch-2.1.4-windows-x64.zip`** from [Releases](../../releases), unzip the folder and run **`VideoFetch.exe`**.
-
-It includes Python, yt-dlp, FFmpeg/ffprobe and Node: no Python installation or `02_ACTUALIZAR.cmd` needed. Settings, history and activity live in `APP\` beside the exe and downloads go to `DOWNLOADS\`. The exe is not code-signed, so SmartScreen may ask for confirmation (**More info → Run anyway**).
-
-## Requirements
-
-- **Windows 10 or 11**
-- **[Python 3.13](https://www.python.org/downloads/)** (tick *Add Python to PATH* when installing it)
-- **[FFmpeg](https://ffmpeg.org/download.html)** (with `ffprobe`) on the PATH
-- **[Node.js](https://nodejs.org/)** on the PATH (yt-dlp uses it for some YouTube videos)
-- An Internet connection
-- *(SRT button)* `02_ACTUALIZAR.cmd` installs Whisper; the AI model downloads the first time it is used: Fast ~150 MB, Normal ~500 MB, Accurate ~1.5 GB. An NVIDIA card makes it much faster, but it is not required.
+[Installation](#installation) · [Features](#features) · [How to use it](#how-to-use-it) · [File names](#file-names) · [If a download fails](#if-a-download-fails) · [Updating](#updating) · [For developers](#for-developers) · [Roadmap](#roadmap) · [Responsible use](#responsible-use) · [Authors](#authors) · [License](#license)
 
 ## Installation
 
-1. Download the project: green **Code → Download ZIP** button, or the latest version under **[Releases](../../releases)**.
-2. Unzip it wherever you like. The folder can be moved: every path is relative.
-3. Run **`02_ACTUALIZAR.cmd`** once. It installs yt-dlp and its parts into the `SISTEMA\` folder.
-4. Run **`01_DESCARGAR.cmd`** and the window will open.
-5. *(Optional)* Run **`03_CREAR_ACCESO_DIRECTO.cmd`** to get a VideoFetch shortcut with its icon on your desktop.
+There is nothing else to install: Python, yt-dlp and FFmpeg are already included.
 
-> [!TIP]
-> If you skip step 3, `01_DESCARGAR.cmd` notices that yt-dlp is missing and offers to install it for you.
+### Windows
+
+1. Download [`VideoFetch-2.1.4-windows-x64.zip`](../../releases/download/v2.1.4/VideoFetch-2.1.4-windows-x64.zip) (248 MB).
+2. Unzip it wherever you like.
+3. Open **`VideoFetch.exe`**.
+
+You need 64-bit Windows 10 or 11 and about 650 MB of free space.
 
 > [!NOTE]
-> The launcher files and folders keep their original Spanish names (`DESCARGAR` = download, `ACTUALIZAR` = update, `CREAR_ACCESO_DIRECTO` = create shortcut, `SISTEMA` = system) so that existing installations keep working.
+> The program is not code-signed, so Windows may warn you the first time. Press **More info → Run anyway**.
 
-## Tests
+### Android
 
-The tests use only the Python standard library and need `yt-dlp` installed:
+1. Download [`VideoFetch-2.1.4-android-arm64-v8a-release.apk`](../../releases/download/v2.1.4/VideoFetch-2.1.4-android-arm64-v8a-release.apk) (57 MB) on your phone.
+2. Open it and, if Android asks, allow installing apps from that source.
 
-```bat
-python -m pip install yt-dlp
-python -m unittest discover -s tests -v
-```
+You need Android 7 or later and a 64-bit processor, like almost every phone. For emulators and Intel or AMD devices there is an `x86_64` APK in [the latest release](../../releases/latest).
 
-GitHub Actions runs them on Windows and Linux for every change.
+## Features
+
+### On Windows and Android
+
+| | |
+|---|---|
+| **Sites** | YouTube, TikTok, Instagram, X, Facebook, Vimeo, Twitch and the others supported by [yt-dlp](https://github.com/yt-dlp/yt-dlp). |
+| **Several links at once** | One link per line. Duplicates are downloaded only once. |
+| **Playlists** | Download every video in a playlist, or only the linked one. |
+| **Format and quality** | **MP4** in 720p, 1080p or Best (4K if the video has it), or **MP3** with just the audio. |
+| **Search** | Find YouTube videos without leaving VideoFetch and add them to the download. |
+| **Subtitles** | Saves the site's subtitles as an `.srt` file, in Spanish or English. |
+| **History** | What you have downloaded, stored only on your device. |
+| **Look** | In English or Spanish, with Light, Dark and AMOLED themes. |
+
+### Windows only
+
+| | |
+|---|---|
+| **Ready to edit** | MP4 files always come out as **H.264 + AAC**, the format Sony Vegas, Premiere and DaVinci Resolve open. If the site serves another one, VideoFetch converts it, using your graphics card if it is compatible. |
+| **AI subtitles** | If the site has no subtitles, it creates them on your computer with Whisper and translates them if needed. |
+| **Reduce size** | Compresses a video you already have, so it takes up less space and looks the same. You see the estimated size before starting and it **never deletes the original**. |
+| **Your own names** | One box per link to choose the name of each file. |
+
+### Android only
+
+| | |
+|---|---|
+| **Share** | Send a link to VideoFetch from YouTube, TikTok or another app with the Share button. |
+| **Player** | Watch the video before downloading it. |
+| **Background downloads** | The download continues even if you close the app, with its progress in a notification. |
+| **Dynamic theme** | Uses your wallpaper colours on Android 12 or later. |
+
+> [!NOTE]
+> The AI model for subtitles is downloaded the first time you use it: Fast, about 150 MB; Normal, about 500 MB; Accurate, about 1.5 GB. The video never leaves your computer. If a translation is needed, only the text is sent to Google Translate.
 
 ## How to use it
 
-1. **01 · Links**: paste one link per line or press **Load file** to read them from a `.txt`. Inside the box you have the *paste* and *clear* icons.
-2. **02 · Format**: MP4 or MP3.
-3. **03 · Quality**: 720p, 1080p or Best (MP4 only). The small **SRT** button next to it: green = also save subtitles as `.srt`; the **ES / EN** selector picks their language. The **Playlist** toggle downloads every video in a playlist.
-4. **04 · File name** *(optional)*: one box per link. Empty = automatic name.
-5. **05 · Destination**: `DOWNLOADS\` by default; press **Change folder** to choose another one. It is remembered.
-6. Press **Download** (or `Ctrl + Enter`). When it finishes, **Open folder** takes you to the files.
-7. **ES / EN** (top right) switches the language instantly, without losing what you typed. The window remembers its size and position. At the bottom of the card you pick the **Light / Dark / AMOLED** theme.
-8. **History** (bottom) shows the last downloads saved on your computer.
+### Windows
 
-It also works from the console:
+1. In **Download**, paste one link per line, or press **Load file** to read them from a `.txt`.
+2. In **Settings**, choose the format, quality and subtitles. They are remembered for next time.
+3. Press **Download** or `Ctrl + Enter`.
+4. When it finishes, **Open folder** takes you to the files. They are in `DOWNLOADS`, next to the program, unless you choose another folder.
 
-```bat
-python APP\descargador.py --lang en
-python APP\descargador.py --srt --srt-lang en --whisper-model medium
-python APP\descargador.py --playlist
-python APP\descargador.py --output "D:\Videos"
-```
+**Show activity** displays the progress in detail, and **Stop** ends the download whenever you want.
 
-Useful options: `--output FOLDER` (destination), `--srt-lang es|en`, `--whisper-model base|small|medium` and `--playlist`.
+### Android
+
+1. Share a link with VideoFetch, paste it in **Download** or find it in **Search**.
+2. In **Settings**, choose the format, quality and subtitles.
+3. Press **Download**.
+
+Videos are saved in `Movies/VideoFetch`, music in `Music/VideoFetch` and subtitles in `Download/VideoFetch`.
 
 ## File names
+
+On Android, the file is named after the video title. On Windows it depends on the site, unless you type a name yourself:
 
 | Site | Name | Example |
 |---|---|---|
 | YouTube and others | Video title | `My video.mp4` |
 | TikTok, Instagram, X, Facebook | Username with @ | `@username.mp4` |
 
-- **Never overwrites**: if the name already exists, the first file becomes `_01` and new ones are `_02`, `_03`…
-- The MP3 and the MP4 of the same video can share a name.
-- Subtitles use the same name as the video: `My video.mp4` + `My video.srt`.
+VideoFetch **never overwrites** a file. On Windows, if the name already exists, the first file becomes `_01` and new ones are `_02`, `_03`… Subtitles use the same name as the video.
 
 ## If a download fails
 
-VideoFetch retries on its own, in this order:
+VideoFetch retries on its own in other ways. If it still cannot do it, try this:
 
-1. **Normal**, without cookies.
-2. **Incognito mode** (social media): no stored data, and imitating Chrome with `curl_cffi`.
-3. **With your browser session** (Firefox or Chrome, chosen in **Settings → Cookies**): for age-restricted or members-only videos, or live streams that just ended. Choose **Don't use cookies** to skip this step.
+- **YouTube limits the connection or asks to confirm you are not a bot:** this often happens with a VPN. Disconnect it or wait a while.
+- **The video is age-restricted or members-only:** your session is needed.
+  - On Windows, VideoFetch uses the one open in Firefox or Chrome. You choose it in **Settings → Cookies**, and with **Don't use cookies** it never uses it.
+  - On Android, import a `cookies.txt` file in **Settings**.
+- **A site has stopped working:** press **Update yt-dlp** in **Settings**.
 
-VideoFetch never stores or sends passwords: it only uses the session already open on your computer. If YouTube changes something and it stops working, run `02_ACTUALIZAR.cmd`.
+VideoFetch never stores or sends passwords. If some links in a batch fail, only those stay in the list so you can retry them.
 
-If some link in a batch fails, the ones already downloaded are removed from the list and only the failed ones remain so you can retry them.
+Still not working? [Tell us](../../issues) the link and the message you see.
 
-If the window ever hits an error, it is written to `APP\videofetch_errores.log`.
+## Updating
 
-## Project structure
+- **Windows:** in **Settings**, **Check for updates** tells you if there is a new version. Unzip it into another folder and copy the `APP` and `DOWNLOADS` folders from the old one into it to keep your settings and videos.
+- **Android:** install the new APK over the old one. Your settings and history are kept.
+
+The changes in each version are in the [CHANGELOG](CHANGELOG.md).
+
+## For developers
+
+<details>
+<summary><b>Run the Windows program from source</b></summary>
+
+<br>
+
+Only in this case do you need [Python 3.13](https://www.python.org/downloads/), [FFmpeg](https://ffmpeg.org/download.html) (with `ffprobe`) and [Node.js](https://nodejs.org/), all three on the PATH.
+
+1. Download the code: **Code → Download ZIP** or `git clone`.
+2. Run **`02_ACTUALIZAR.cmd`** once. It installs yt-dlp, Whisper and the other parts into `SISTEMA\`.
+3. Run **`01_DESCARGAR.cmd`**.
+4. *(Optional)* **`03_CREAR_ACCESO_DIRECTO.cmd`** creates a desktop shortcut.
+
+The files and folders keep their Spanish names so that existing installations keep working: `DESCARGAR` = download, `ACTUALIZAR` = update, `CREAR_ACCESO_DIRECTO` = create shortcut, `SISTEMA` = system.
+
+</details>
+
+<details>
+<summary><b>Use it from the console</b></summary>
+
+<br>
+
+```bat
+python APP\descargador.py --lang en
+python APP\descargador.py --quality 1080 --output "D:\Videos" LINK
+python APP\descargador.py --mp3 LINK
+python APP\descargador.py --srt --srt-lang en --whisper-model medium LINK
+python APP\descargador.py --playlist LINK
+python APP\descargador.py --help
+```
+
+</details>
+
+<details>
+<summary><b>Tests</b></summary>
+
+<br>
+
+```bat
+python -m pip install yt-dlp
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions runs them on Windows and Linux for every change, and the Android ones when the app changes.
+
+</details>
+
+<details>
+<summary><b>Project structure</b></summary>
+
+<br>
 
 ```
 VIDEOFETCH
-├── 00_LEEME.txt                  Quick guide (Spanish)
-├── 00_README_EN.txt              Quick guide (English)
-├── 01_DESCARGAR.cmd              Opens the window
-├── 02_ACTUALIZAR.cmd             Installs / updates yt-dlp in SISTEMA\
+├── APP\                          Windows program
+│   ├── interfaz.py               Window
+│   ├── descargador.py            Downloads and console mode
+│   └── idiomas.py                Texts in Spanish and English
+├── android\                      Android app
+├── windows\                      Packs the Windows ZIP
+├── tests\                        Tests for the Windows program
+├── docs\                         Images for this page
+├── .github\workflows\            Tests and release builds
+├── 01_DESCARGAR.cmd              Opens the window from source
+├── 02_ACTUALIZAR.cmd             Installs or updates the parts in SISTEMA\
 ├── 03_CREAR_ACCESO_DIRECTO.cmd   Desktop shortcut
-├── APP\
-│   ├── interfaz.py               Window (Tkinter)
-│   ├── descargador.py            Download logic (also console mode)
-│   ├── idiomas.py                Every text in Spanish and English
-│   └── videofetch.ico            Icon
-├── DOWNLOADS\                    Downloaded videos go here
-├── SISTEMA\                      yt-dlp, Whisper and dependencies (created by 02_ACTUALIZAR)
-│   └── modelos_ia\               AI subtitle model (downloaded the first time)
-├── docs\                         README images
-├── tests\                        Automated tests
-├── .github\workflows\tests.yml   Tests in GitHub Actions
-├── README.md / README.es.md      This document (English / Spanish)
-├── CHANGELOG.md / CHANGELOG.es.md
-├── requirements.txt
-└── LICENSE
+└── 00_README_EN.txt              Quick guide
 ```
 
-## Android
+</details>
 
-Native Kotlin + Jetpack Compose + Material 3 app using `youtubedl-android` and bundled FFmpeg (v2.1.4). Includes sharing/pasting links, editor-ready MP4 (H.264 + AAC), MP3, 720p/1080p/Best, playlists, SRT subtitles ES/EN, foreground downloads, unique names, failed-link retry, in-app yt-dlp update and Light/Dark/AMOLED/Dynamic (Material You) themes with a full Material 3 redesign, floating bottom navigation, grouped Settings, cookies.txt import, Outfit/Roboto Mono Google Fonts, silent yt-dlp auto-update on launch and history. Every release includes a signed APK per architecture (`arm64-v8a` for almost every phone, `x86_64` for emulators and Intel/AMD devices) and a debug APK. Local Whisper AI is not available yet.
+<details>
+<summary><b>Tech stack and design</b></summary>
 
-Code, status and build: [`android/README.md`](android/README.md).
+<br>
 
-## Tech stack
+| | Windows | Android |
+|---|---|---|
+| **Language** | Python 3.13 | Kotlin |
+| **Window** | Tkinter, following Fluent 2 | Jetpack Compose, with Material 3 |
+| **Downloads** | yt-dlp and curl_cffi | yt-dlp with `youtubedl-android` |
+| **Video and audio** | FFmpeg | FFmpeg |
+| **AI subtitles** | faster-whisper and deep-translator | — |
 
-| | |
-|---|---|
-| **Python 3.13** | Programming language |
-| **Tkinter** | Desktop window, with a custom design |
-| **yt-dlp** | Downloads from hundreds of sites |
-| **FFmpeg** | Merges, converts and scales video and audio |
-| **curl_cffi** | "Incognito mode" that imitates Chrome |
-| **faster-whisper** | Speech-to-text AI (Whisper) for the subtitles |
-| **deep-translator** | Translation of the subtitles |
+A single signal colour, orange `#FF5A1F`, on a graphite background, `#0B0B0C`.
 
-## Design
+</details>
 
-Windows follows **Microsoft Fluent 2** guidelines inside Tkinter: left NavigationView sidebar, page headers with Segoe UI Variable, 8 px cards, Fluent switches, choice dialogs and visible keyboard focus rings. Android uses Material 3 with Outfit.
-
-Three themes: **Dark** (original graphite), **Light** and **AMOLED** (true black), with a single signal colour, orange `#FF5A1F` (accessible dark variant for light-theme text). AA contrast for text and visible focus rings.
-
-| Colour | Use |
-|---|---|
-| ![#0B0B0C](https://img.shields.io/badge/%20-0B0B0C-0B0B0C?style=flat-square) `#0B0B0C` | Background |
-| ![#121214](https://img.shields.io/badge/%20-121214-121214?style=flat-square) `#121214` | Cards |
-| ![#F4F4F5](https://img.shields.io/badge/%20-F4F4F5-F4F4F5?style=flat-square) `#F4F4F5` | Text |
-| ![#A1A1AA](https://img.shields.io/badge/%20-A1A1AA-A1A1AA?style=flat-square) `#A1A1AA` | Secondary text |
-| ![#FF5A1F](https://img.shields.io/badge/%20-FF5A1F-FF5A1F?style=flat-square) `#FF5A1F` | Accent: *Download* button and selected options |
+To build the Android app, see [`android/README.md`](android/README.md).
 
 ## Roadmap
 
-- [x] English window and README (v1.1.0)
-- [x] Code comments in English
-- [x] SRT subtitles, with AI (Whisper) when the site has none (v1.2.0)
-- [x] *Reduce size*: compress videos you already have (v1.3.0)
-- [x] Updates, history, playlists, configurable subtitles and console options (v1.4.0)
-- [x] Native Android app, Light/Dark/AMOLED themes and Material 3 / Fluent improvements (v2.1.4)
+- [ ] AI subtitles on Android
+- [ ] *Reduce size* on Android
 - [ ] GIF of the app in action
-- [ ] `.exe` version that does not need Python installed
-- [x] Automated tests (file names, duplicates, quality selection)
-- [x] New-version notice and update yt-dlp from the window
-- [x] Playlists (Playlist toggle)
 
 ## Responsible use
 
 VideoFetch is a tool for saving **your own videos or videos you have permission to download**.
 Respect copyright and each site's terms. The project **does not bypass DRM protection**
-or access restrictions: if a video is protected, it tells you and does not download it.
+or access restrictions: if a video is protected, it does not download it.
 
 ## Authors
 

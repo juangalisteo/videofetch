@@ -11,11 +11,11 @@
   </g>
   <g font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
     <text x="232" y="150" fill="#F4F4F5" font-size="44" font-weight="700">VideoFetch</text>
-    <text x="232" y="188" fill="#A1A1AA" font-size="22">Descargador de vídeos para Windows</text>
+    <text x="232" y="188" fill="#A1A1AA" font-size="22">Descargador de vídeos para Windows y Android</text>
     <text x="104" y="282" fill="#F4F4F5" font-size="52" font-weight="700">Tus vídeos, en tu equipo</text>
   </g>
   <g font-family="Cascadia Mono, Consolas, Menlo, monospace" font-size="16" letter-spacing="1">
-    <text x="104" y="322" fill="#5E5E66" xml:space="preserve">01 — ENLACES  <tspan fill="#FF5A1F">·</tspan>  02 — FORMATO  <tspan fill="#FF5A1F">·</tspan>  03 — CALIDAD  <tspan fill="#FF5A1F">·</tspan>  04 — NOMBRE  <tspan fill="#FF5A1F">·</tspan>  05 — DESTINO</text>
+    <text x="104" y="322" fill="#5E5E66" xml:space="preserve">MP4  <tspan fill="#FF5A1F">·</tspan>  MP3  <tspan fill="#FF5A1F">·</tspan>  HASTA 4K  <tspan fill="#FF5A1F">·</tspan>  SUBTÍTULOS  <tspan fill="#FF5A1F">·</tspan>  SIN ANUNCIOS</text>
   </g>
   <g transform="translate(1084,96)">
     <rect width="96" height="34" rx="17" fill="#18181B" stroke="#3A3A41" stroke-width="1.5"/>

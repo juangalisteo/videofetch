@@ -118,15 +118,30 @@ class DownloadPage(Page):
         self.measure_required_height()
         self.area.refresh()
 
+    def _make_room(self):
+        """The window grows if more name boxes would leave the Download button out of sight."""
+        root = self.app.root
+        root.update_idletasks()
+        if not self.area.winfo_ismapped():
+            return
+        needed = min(get_usable_height(root), self._add_header(self.area.measure_height()))
+        if needed > root.winfo_height():
+            set_height(root, needed)
+
+    def _add_header(self, height):
+        """Height of the whole window when this screen needs that much."""
+        # Measured on what holds the screens, because this one may be hidden (language change in Settings).
+        return height + self.app.root.winfo_height() - self.area.master.winfo_height()
+
     def toggle_log(self):
         if self.log.visible:
             self.log.pack_forget()
             self.log_button.set_text(translate("show_activity"))
-            height = self.measure_required_height()  # back to the window's normal height
+            height = self._add_header(self.measure_required_height())  # back to the window's normal height
         else:
             self.log.pack(fill="x", pady=(scale(14), 0))
             self.log_button.set_text(translate("hide_activity"))
-            height = max(self.app.root.winfo_height(), self.measure_required_height())
+            height = max(self.app.root.winfo_height(), self._add_header(self.measure_required_height()))
         self.area.refresh()
         set_height(self.app.root, height)
 
@@ -134,6 +149,7 @@ class DownloadPage(Page):
     def _on_links(self, lines):
         if self.names.show(lines):
             self.relayout()
+            self.app.root.after_idle(self._make_room)  # once the screen is in sight: links also come from Search
 
     def _on_submit(self, _event=None):
         self.start()

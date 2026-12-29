@@ -38,6 +38,7 @@ class Panel(tk.Canvas):
                            height=room if room > self.inner.winfo_reqheight() else 0)
 
     def set_border(self, color):
+        self.border = color  # kept, so drawing the panel again does not lose it
         self.itemconfigure("shape", outline=color)
 
 

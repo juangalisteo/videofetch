@@ -177,7 +177,7 @@ class DownloadPage(Page):
                 for url, name in names.items()]
 
     def start(self):
-        if self.app.state.downloading or self.app.state.updating:
+        if self.app.state.busy:  # the shortcut works on every screen, also while a video is being reduced
             return
         typed = self._read_typed_links()
         if not typed:

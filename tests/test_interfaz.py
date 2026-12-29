@@ -21,9 +21,10 @@ from videofetch.texts import shorten_name  # noqa: E402
 
 try:
     import interfaz  # noqa: F401
-    from videofetch.ui import reduce_page, reduce_work
+    from videofetch.ui import reduce_page, reduce_work, scrolling
     from videofetch.ui.app import App, AppState, Events
     from videofetch.ui.destination_card import describe_destination
+    from videofetch.ui.download_page import DownloadPage
     from videofetch.ui.theme import THEMES
     from videofetch.ui.tool_updates import classify_update
     from videofetch.ui.window import parse_geometry
@@ -286,6 +287,54 @@ class TestReduceLoading(unittest.TestCase):
             self.assertEqual(self.screen.start_button.state, "normal")
         self.assertEqual(self.message.call_count, 3)
         self.assertEqual(self.screen.shown, [])
+
+
+@unittest.skipIf(IMPORT_ERROR, f"the window could not be imported: {IMPORT_ERROR}")
+class TestStartDownload(unittest.TestCase):
+    def asks_for_links(self, **doing):
+        """Ctrl+Enter while the program is doing that: does it go on to read the links?"""
+        state = AppState()
+        state.change(**doing)
+        page = DownloadPage(App(None, "", None, None, state, Events()), on_reduce=None)
+        with mock.patch.object(page, "_read_typed_links", return_value=None) as read:
+            self.assertEqual(page._on_submit(), "break")
+        return read.called
+
+    def test_shortcut_waits_for_other_work(self):
+        self.assertTrue(self.asks_for_links())
+        for work in ("downloading", "updating", "reducing"):
+            self.assertFalse(self.asks_for_links(**{work: True}), work)
+
+
+@unittest.skipIf(IMPORT_ERROR, f"the window could not be imported: {IMPORT_ERROR}")
+class TestMouseWheel(unittest.TestCase):
+    def area(self, visible, exists=True):
+        """A scroll area with no window behind."""
+        area = mock.Mock(spec=scrolling.ScrollArea, canvas=mock.Mock(), bar=mock.Mock(everything_fits=False))
+        area.winfo_exists.return_value = exists
+        area.winfo_ismapped.return_value = visible
+        return area
+
+    def turn(self, area, widget=None):
+        scrolling.ScrollArea._on_wheel(area, mock.Mock(widget=widget, delta=-120))
+
+    def test_only_the_page_on_screen_moves(self):
+        shown, hidden = self.area(visible=True), self.area(visible=False)
+        for area in (shown, hidden):
+            self.turn(area)
+        shown.canvas.yview_scroll.assert_called_once_with(3, "units")
+        hidden.canvas.yview_scroll.assert_not_called()
+
+    def test_inner_list_moves_once(self):
+        inner = mock.Mock(spec=scrolling.tk.Frame, wheel_target=mock.Mock())
+        for visible in (True, False, False):
+            self.turn(self.area(visible), inner)
+        inner.wheel_target.yview_scroll.assert_called_once_with(1, "units")
+
+    def test_replaced_area_is_ignored(self):
+        old = self.area(visible=True, exists=False)
+        self.turn(old)
+        old.canvas.yview_scroll.assert_not_called()
 
 
 if __name__ == "__main__":

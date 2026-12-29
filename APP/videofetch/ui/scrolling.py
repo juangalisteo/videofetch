@@ -119,7 +119,9 @@ class ScrollArea(tk.Frame):
         self.canvas.configure(scrollregion=(0, 0, width, height))
 
     def _on_wheel(self, event, step=None):
-        if not self.winfo_exists():  # old area, already replaced after a language change
+        # Every area hears the wheel: only the one on screen moves. The old ones, already
+        # replaced after a language change, no longer exist.
+        if not self.winfo_exists() or not self.winfo_ismapped():
             return
         if step is None:
             step = -1 if event.delta > 0 else 1

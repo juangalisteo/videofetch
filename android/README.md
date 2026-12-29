@@ -5,7 +5,7 @@ Native Android app (Kotlin + Jetpack Compose + Material 3) for VideoFetch.
 ## Current version (v2.1.3)
 
 - Package: `com.videofetch.app` · version `2.1.3` (`versionCode 6`) · `minSdk 24`, `targetSdk 36`.
-- Engine: `io.github.junkfood02.youtubedl-android:library` + `ffmpeg` `0.18.1` (yt-dlp, Python and FFmpeg bundled).
+- Engine: `io.github.junkfood02.youtubedl-android:library` + `ffmpeg` `0.18.1` (Python and FFmpeg bundled) with our own, newer yt-dlp (see *Bundled yt-dlp*).
 - Share links from YouTube/TikTok/Instagram/... (share sheet) or paste them from the clipboard.
 - MP4 or MP3; quality 720p / 1080p / Best, using the short side (vertical videos included).
 - Optional playlist downloads with the **Lista / Playlist** toggle.
@@ -55,6 +55,10 @@ export ANDROID_KEY_PASSWORD=...
 ./gradlew --no-daemon assembleRelease
 ```
 
+### Bundled yt-dlp
+
+The build downloads the official yt-dlp and stops if its SHA-256 is not the expected one, so the first build needs internet. **Update it before each release**: change `ytDlpVersion` and `ytDlpSha256` at the top of `app/build.gradle.kts` (the SHA-256 is in `SHA2-256SUMS`, in the [yt-dlp releases](https://github.com/yt-dlp/yt-dlp/releases)). When the app opens after an update, it replaces the yt-dlp on the phone if it is older.
+
 GitHub Actions workflow: `.github/workflows/android.yml` compila tests + APK debug y, si están los secrets de firma, APK release no debuggable. En cada GitHub Release publicado sube **tres APKs**:
 
 - `VideoFetch-<version>-android-arm64-v8a-release.apk` (no debuggable, firmada): la de casi todos los móviles
@@ -86,6 +90,7 @@ android/
     MediaStoreExporter.kt    unique names + gallery/Music/Downloads
     DownloadService.kt       foreground service + notification
     VideoFetchApp.kt         engine initialization
+    BundledYtDlp.kt          replaces an older yt-dlp after updating the app
     UrlUtils.kt              link cleaning and normalization
   app/src/test/...           unit tests
 ```

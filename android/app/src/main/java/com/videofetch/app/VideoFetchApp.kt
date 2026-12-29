@@ -15,7 +15,9 @@ class VideoFetchApp : Application() {
         // The first start after an install unpacks yt-dlp and FFmpeg, which takes several seconds.
         engine = CoroutineScope(SupervisorJob() + Dispatchers.IO).async {
             try {
-                YoutubeDL.getInstance().init(this@VideoFetchApp)
+                BundledYtDlp.install(this@VideoFetchApp) {
+                    YoutubeDL.getInstance().init(this@VideoFetchApp)
+                }
                 FFmpeg.getInstance().init(this@VideoFetchApp)
                 null
             } catch (e: Exception) {

@@ -1,8 +1,17 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// The yt-dlp included in the app, newer than the one of the youtubedl-android library.
+// To update it, change both lines: the SHA-256 of the "yt-dlp" file is in SHA2-256SUMS, in
+// https://github.com/yt-dlp/yt-dlp/releases
+val ytDlpVersion = "2026.12.12"
+val ytDlpSha256 = "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
 
 val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 
@@ -16,6 +25,7 @@ android {
         targetSdk = 36
         versionCode = 6
         versionName = "2.1.3"
+        buildConfigField("String", "YTDLP_VERSION", "\"$ytDlpVersion\"")
     }
 
     // One APK per architecture, so each phone only downloads its own yt-dlp and FFmpeg.
@@ -70,6 +80,37 @@ android {
             excludes += listOf("lib/armeabi-v7a/**", "lib/x86/**")
         }
     }
+}
+
+/** Downloads the official yt-dlp and checks it. As an app resource, it replaces the library's. */
+abstract class DownloadYtDlp : DefaultTask() {
+    @get:Input abstract val version: Property<String>
+    @get:Input abstract val sha256: Property<String>
+    @get:OutputDirectory abstract val resources: DirectoryProperty
+
+    @TaskAction
+    fun download() {
+        val url = "https://github.com/yt-dlp/yt-dlp/releases/download/${version.get()}/yt-dlp"
+        val connection = URI(url).toURL().openConnection().apply {
+            connectTimeout = 30_000
+            readTimeout = 60_000
+        }
+        val bytes = connection.getInputStream().use { it.readBytes() }
+        val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        if (actual != sha256.get()) {
+            throw GradleException("yt-dlp ${version.get()} has SHA-256 $actual, expected ${sha256.get()}")
+        }
+        resources.get().file("raw/ytdlp").asFile.apply { parentFile.mkdirs() }.writeBytes(bytes)
+    }
+}
+
+val downloadYtDlp = tasks.register<DownloadYtDlp>("downloadYtDlp") {
+    version.set(ytDlpVersion)
+    sha256.set(ytDlpSha256)
+}
+
+androidComponents.onVariants { variant ->
+    variant.sources.res?.addGeneratedSourceDirectory(downloadYtDlp, DownloadYtDlp::resources)
 }
 
 composeCompiler {

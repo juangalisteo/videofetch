@@ -64,6 +64,7 @@ jobs:
             --collect-all av --collect-all onnxruntime \
             --collect-all tokenizers --collect-all deep_translator --collect-all curl_cffi \
             --add-data "APP/videofetch.ico;." \
+            --add-data "APP/textos;textos" \
             --add-binary "build-tools/ffmpeg.exe;tools" \
             --add-binary "build-tools/ffprobe.exe;tools" \
             --add-binary "build-tools/node.exe;tools" \

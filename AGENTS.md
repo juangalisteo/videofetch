@@ -19,10 +19,12 @@ Valen para cualquier agente que trabaje en este proyecto: Claude, Codex (ChatGPT
 
 ## 3. Código
 
-- **Textos que ve el usuario:** nunca directamente en `interfaz.py` o `descargador.py`. Van en `APP/idiomas.py`, en español y en inglés, y se usan con `t("clave")`.
+- **Textos que ve el usuario:** nunca directamente en el código. Van en `APP/textos/es.json` y `APP/textos/en.json`, y se usan con `translate("clave")` (de `APP/idiomas.py`).
+- **Dónde va cada cosa:** los valores fijos (rutas, límites, direcciones) en `APP/videofetch/config.py`; lo que hace el programa, en `APP/videofetch/`, un archivo por tarea; la ventana, en `APP/videofetch/ui/`, un archivo por pantalla. `APP/descargador.py` (consola) y `APP/interfaz.py` (ventana) solo lo ponen en marcha.
+- **Nombres:** las funciones empiezan por un verbo (`read_media`) y las clases son sustantivos (`SubtitleMaker`). Mejor varias funciones cortas que `if` o `try` unos dentro de otros.
 - **Comentarios y descripciones del código, en inglés.**
 - **Los mensajes de los commits y los títulos de los PR, en inglés.** Los antiguos en español se quedan como están.
-- Las rutas se calculan desde `APP/descargador.py` (`ROOT`, `LIB = SISTEMA`, `DOWNLOADS`): la carpeta se puede mover.
+- Las rutas se calculan desde `APP/videofetch/config.py` (`ROOT`, `LIB = SISTEMA`, `DOWNLOADS`): la carpeta se puede mover.
 - Los nombres de archivos y carpetas del programa (`.cmd`, `SISTEMA`, `DOWNLOADS`, `APP`…) no se traducen ni se cambian, para no romper instalaciones.
 - Diseño: fondo grafito monocromo y un solo color de señal, el naranja `#FF5A1F`.
 - No se programa nada para saltarse DRM.

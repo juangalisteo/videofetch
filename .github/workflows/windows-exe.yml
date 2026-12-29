@@ -35,15 +35,15 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pyinstaller
+          python -m pip install -r requirements.txt pyinstaller -c windows/constraints.txt
+          python -m pip check
+          python windows/check_versions.py
       - name: Download bundled tools
         shell: bash
         run: |
           mkdir -p build-tools
-          curl -fL -o build-tools/ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
-          curl -fL -o build-tools/ffmpeg.zip.sha256 https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256
-          FFMPEG_SHA=$(tr -d '\r\n' < build-tools/ffmpeg.zip.sha256 | awk '{print $1}')
-          test "${#FFMPEG_SHA}" -eq 64
+          curl -fL -o build-tools/ffmpeg.zip https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip
+          FFMPEG_SHA="b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
           echo "$FFMPEG_SHA  build-tools/ffmpeg.zip" | sha256sum -c -
           powershell -NoProfile -Command "Expand-Archive -Path build-tools/ffmpeg.zip -DestinationPath build-tools/ffmpeg -Force"
           cp "$(find build-tools/ffmpeg -name ffmpeg.exe | head -1)" build-tools/ffmpeg.exe

@@ -1362,7 +1362,7 @@ def tool_status():
 
 
 UPDATE_LOG = APP / "videofetch_actualizar.log"
-ALL_PACKAGES = ("yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator", "tkinterdnd2", "pillow")
+REQUIREMENTS = ROOT / "requirements.txt"
 YTDLP_PACKAGE = ("yt-dlp[default,curl-cffi]",)
 RELEASE_API = "https://api.github.com/repos/juangalisteo/videofetch/releases/latest"
 RELEASE_PAGE = "https://github.com/juangalisteo/videofetch/releases/latest"
@@ -1477,9 +1477,17 @@ def _pip_install(packages, log=None):
     return code
 
 
+def required_packages(path=None):
+    """Packages for SISTEMA: the exact versions in requirements.txt, except yt-dlp.
+    yt-dlp is always the latest one, because an old version stops working when sites change."""
+    lines = Path(path or REQUIREMENTS).read_text(encoding="utf-8").splitlines()
+    packages = [line.split("#")[0].strip() for line in lines]
+    return YTDLP_PACKAGE + tuple(item for item in packages if item and not item.startswith("yt-dlp"))
+
+
 def update(log=None):
     """Installs / updates yt-dlp, the AI subtitle parts and drag and drop in SISTEMA."""
-    return _pip_install(ALL_PACKAGES, log)
+    return _pip_install(YTDLP_PACKAGE if FROZEN else required_packages(), log)
 
 
 def update_ytdlp(log=None):

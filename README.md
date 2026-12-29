@@ -182,7 +182,9 @@ python APP\descargador.py --help
 <br>
 
 ```bat
-python -m pip install yt-dlp
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install yt-dlp -c windows/constraints.txt
 python -m unittest discover -s tests -v
 ```
 

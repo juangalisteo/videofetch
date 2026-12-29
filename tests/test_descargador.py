@@ -675,8 +675,9 @@ class TestUpdates(unittest.TestCase):
             code = d.update()
         self.assertEqual(code, 1)
         command = popen.call_args.args[0]
-        for package in ("yt-dlp[default,curl-cffi]", "faster-whisper", "deep-translator", "tkinterdnd2"):
-            self.assertIn(package, command)
+        self.assertIn("yt-dlp[default,curl-cffi]", command)  # always the latest version
+        for package in ("faster-whisper==", "deep-translator==", "tkinterdnd2==", "pillow=="):
+            self.assertTrue(any(item.startswith(package) for item in command), package)
         self.assertIn("exit code 1", log_path.read_text(encoding="utf-8"))
 
 

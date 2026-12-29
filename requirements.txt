@@ -1,8 +1,16 @@
-# Piezas de Python que necesita VideoFetch / Python parts VideoFetch needs.
-# No hace falta instalarlas a mano: 02_ACTUALIZAR.cmd las instala en SISTEMA\
-# with:  python -m pip install --upgrade --target SISTEMA "yt-dlp[default,curl-cffi]" faster-whisper deep-translator tkinterdnd2
-yt-dlp[default,curl-cffi]
-faster-whisper   # subtítulos con IA / AI subtitles (Whisper)
-deep-translator  # traducción de los subtítulos / subtitle translation
-tkinterdnd2      # arrastrar vídeos a «Reducir peso» / drag videos into "Reduce size"
-pillow           # miniaturas de resultados de búsqueda / search result thumbnails
+# Piezas de Python que necesita VideoFetch, con su versión exacta.
+# Python parts VideoFetch needs, with their exact version.
+#
+# No hace falta instalarlas a mano: 02_ACTUALIZAR.cmd las instala en SISTEMA\, sin tocar el
+# Python del equipo. Ahí yt-dlp se instala siempre en su última versión, porque las webs cambian.
+# No need to install them by hand: 02_ACTUALIZAR.cmd puts them in SISTEMA\, without touching the
+# Python on the computer. There yt-dlp is always the latest version, because sites change.
+#
+# Para subir una versión: cámbiala aquí y en windows/constraints.txt. Hazlo con yt-dlp antes de
+# publicar. / To update one: change it here and in windows/constraints.txt. Do it for yt-dlp
+# before each release.
+yt-dlp[default,curl-cffi]==2026.12.12  # descargas / downloads
+faster-whisper==1.2.1                  # subtítulos con IA / AI subtitles (Whisper)
+deep-translator==1.11.4                # traducción de los subtítulos / subtitle translation
+tkinterdnd2==0.7.0                     # arrastrar vídeos a «Reducir peso» / drag videos into "Reduce size"
+pillow==13.0.0                         # miniaturas de resultados de búsqueda / search result thumbnails

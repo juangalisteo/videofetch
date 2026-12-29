@@ -20,24 +20,26 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val YOUTUBE_DOWNLOAD_CLIENTS = "default,ios_producer"
 
-/** Runs the download queue. It does not depend on the screen: closing the app does not stop it. */
-class DownloadService : Service() {
+/**
+ * Runs the [DownloadQueue] with yt-dlp, the notification and the saved files.
+ * It does not depend on the screen: closing the app does not stop it.
+ */
+class DownloadService : Service(), DownloadBackend {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var downloadJob: Job? = null
+    private var queue: DownloadQueue? = null
     private var lastStartId = 0
     @Volatile private var lastNotifiedProgress = -1
     @Volatile private var lastProgressStateAt = 0L
     @Volatile private var currentProcessId: String? = null
-    @Volatile private var cancelRequested = false
+    @Volatile private var cookiesPath: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -56,9 +58,12 @@ class DownloadService : Service() {
         }
         startForeground(NOTIFICATION_ID, notification(lastNotifiedProgress.coerceAtLeast(0)))
         if (downloadJob == null) {
-            cancelRequested = false
             lastNotifiedProgress = 0
-            downloadJob = scope.launch { runQueue() }
+            val newQueue = DownloadQueue(this)
+            queue = newQueue
+            downloadJob = scope.launch {
+                newQueue.run { result -> withContext(Dispatchers.Main) { finishQueue(result) } }
+            }
         }
         return START_NOT_STICKY
     }
@@ -73,7 +78,7 @@ class DownloadService : Service() {
     }
 
     private fun cancelDownload() {
-        cancelRequested = true
+        queue?.cancel()
         stopWork()
     }
 
@@ -87,80 +92,49 @@ class DownloadService : Service() {
         downloadJob?.cancel()
     }
 
-    private suspend fun runQueue() {
-        var completed = 0
-        val failedUrls = mutableListOf<String>()
-        var interrupted = false
-        var engineError: String? = null
-        try {
-            if (!VideoFetchApp.engineReady) {
-                DownloadTracker.report(status = getString(R.string.preparing_engine))
-            }
-            engineError = VideoFetchApp.awaitEngine()
-            if (engineError != null) return
-            DownloadTracker.updateJob?.join()
-            val queue = ActiveDownload.load(this) ?: return
-            val cookiesPath = cookiesFile(this).takeIf {
-                it.isFile && appPrefs(this).getBoolean(PREF_COOKIES_ENABLED, true)
-            }?.absolutePath
-            val remaining = queue.links.toMutableList()
-            for ((index, url) in queue.links.withIndex()) {
-                if (cancelRequested || downloadJob?.isActive == false) {
-                    interrupted = true
-                    break
-                }
-                DownloadTracker.report(
-                    progress = 0f,
-                    status = getString(R.string.downloading, index + 1, queue.links.size),
-                )
-                notifyProgress(0)
-                try {
-                    val saved = downloadOne(
-                        url, queue.format, queue.quality,
-                        queue.subtitles, queue.subtitleLanguage, queue.playlist,
-                        cookiesPath,
-                    )
-                    completed++
-                    remaining.remove(url)
-                    queue.copy(links = remaining.toList()).save(this)
-                    ActivityLog.append(this, getString(R.string.saved_in, saved.joinToString(", ")))
-                } catch (e: YoutubeDL.CanceledException) {
-                    interrupted = true
-                    break
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    failedUrls.add(url)
-                    ActivityLog.append(this, "${url}: ${e.message ?: e.javaClass.simpleName}")
-                }
-            }
-        } catch (e: CancellationException) {
-            interrupted = true
-            throw e
-        } finally {
-            withContext(NonCancellable + Dispatchers.Main) {
-                finishQueue(completed, failedUrls, interrupted, engineError)
-            }
+    override suspend fun prepare(): String? {
+        if (!VideoFetchApp.engineReady) {
+            DownloadTracker.report(status = getString(R.string.preparing_engine))
         }
+        VideoFetchApp.awaitEngine()?.let { return it }
+        DownloadTracker.updateJob?.join()
+        return null
     }
 
-    private fun finishQueue(
-        completed: Int,
-        failedUrls: List<String>,
-        interrupted: Boolean,
-        engineError: String?,
-    ) {
+    override fun load(): ActiveDownload? {
+        cookiesPath = cookiesFile(this).takeIf {
+            it.isFile && appPrefs(this).getBoolean(PREF_COOKIES_ENABLED, true)
+        }?.absolutePath
+        return ActiveDownload.load(this)
+    }
+
+    override fun save(queue: ActiveDownload) = queue.save(this)
+
+    override fun clear() = ActiveDownload.clear(this)
+
+    override fun onStart(position: Int, total: Int) {
+        DownloadTracker.report(progress = 0f, status = getString(R.string.downloading, position, total))
+        notifyProgress(0)
+    }
+
+    override fun onSaved(url: String, files: List<String>) =
+        ActivityLog.append(this, getString(R.string.saved_in, files.joinToString(", ")))
+
+    override fun onFailed(url: String, error: Exception) =
+        ActivityLog.append(this, "$url: ${error.message ?: error.javaClass.simpleName}")
+
+    private fun finishQueue(result: QueueResult) {
         currentProcessId = null
         downloadJob = null
-        // If the engine did not start, the queue is kept for the next time the app opens.
-        if (cancelRequested || (!interrupted && engineError == null)) ActiveDownload.clear(this)
+        queue = null
+        val failures = result.failedUrls.size
         val status = when {
-            interrupted -> getString(R.string.cancelled)
-            engineError != null -> getString(R.string.engine_failed, engineError)
-            failedUrls.isEmpty() -> getString(R.string.done_status, completed, 0)
-            else -> getString(R.string.failed_status, completed, failedUrls.size)
+            result.interrupted -> getString(R.string.cancelled)
+            result.engineError != null -> getString(R.string.engine_failed, result.engineError)
+            failures == 0 -> getString(R.string.done_status, result.completed, 0)
+            else -> getString(R.string.failed_status, result.completed, failures)
         }
-        DownloadTracker.finish(status, completed, failedUrls.toList(), interrupted)
+        DownloadTracker.finish(status, result.completed, result.failedUrls, result.interrupted)
         @Suppress("DEPRECATION")
         stopForeground(true)
         // Only stops if no newer start request is waiting.
@@ -197,15 +171,7 @@ class DownloadService : Service() {
             .build()
     }
 
-    private fun downloadOne(
-        url: String,
-        format: VideoFormat,
-        quality: Quality,
-        subtitles: Boolean,
-        subtitleLanguage: SubtitleLanguage,
-        playlist: Boolean,
-        cookiesPath: String?,
-    ): List<String> {
+    override fun download(url: String, queue: ActiveDownload): List<String> {
         val cacheKey = UUID.nameUUIDFromBytes(url.toByteArray()).toString()
         val cacheRoot = File(cacheDir, "video_fetch_tmp/$cacheKey").apply { mkdirs() }
         val clients = if (UrlUtils.isYouTubeUrl(url)) {
@@ -216,69 +182,61 @@ class DownloadService : Service() {
         } else {
             listOf<String?>(null)
         }
-        var firstError = ""
-        var lastError = ""
+        val onRetry = {
+            cacheRoot.listFiles()?.forEach { it.deleteRecursively() }
+            DownloadTracker.report(progress = 0f)
+            lastNotifiedProgress = -1
+            notifyProgress(0)
+        }
         try {
-            for ((index, client) in clients.withIndex()) {
-                if (index > 0) {
-                    cacheRoot.listFiles()?.forEach { it.deleteRecursively() }
-                    DownloadTracker.report(progress = 0f)
-                    lastNotifiedProgress = -1
-                    notifyProgress(0)
-                }
-                val request = YoutubeDLRequest(url)
-                request.addOption("--continue")
-                request.addOption("-o", File(cacheRoot, "%(title)s.%(ext)s").absolutePath)
-                val options = DownloadOptions.build(
-                    format, quality, subtitles, subtitleLanguage, playlist, cookiesPath, client,
-                )
-                for ((flag, value) in options) {
-                    if (value == null) request.addOption(flag) else request.addOption(flag, value)
-                }
-                val processId = UUID.randomUUID().toString()
-                currentProcessId = processId
-                lastProgressStateAt = 0L
-                var fullError = ""
-                val response = try {
-                    YoutubeDL.getInstance().execute(request, processId) { progress, _, _ ->
-                        val fraction = (progress / 100f).coerceIn(0f, 1f)
-                        val percent = (fraction * 100f).roundToInt().coerceIn(0, 100)
-                        val now = SystemClock.elapsedRealtime()
-                        if (fraction >= 1f || now - lastProgressStateAt >= 100L) {
-                            lastProgressStateAt = now
-                            DownloadTracker.report(progress = fraction)
-                        }
-                        notifyProgress(percent)
-                    }
-                } catch (e: YoutubeDL.CanceledException) {
-                    throw e
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    fullError = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-                    null
-                }
-                if (response == null || response.exitCode != 0) {
-                    if (fullError.isBlank()) {
-                        fullError = response?.err?.ifBlank { response.out }
-                            ?: "yt-dlp exit code ${response?.exitCode}"
-                    }
-                    val detail = fullError.takeLast(400)
-                    if (index == 0) {
-                        firstError = detail
-                        if (!isRetryableYouTubeError(fullError)) throw RuntimeException(detail)
-                    } else {
-                        lastError = detail
-                    }
-                    continue
-                }
-                return saveDownloadedFiles(cacheRoot, format, subtitles)
-            }
-            throw RuntimeException(firstError.ifBlank { lastError })
+            tryClients(clients, onRetry) { client -> runYtDlp(url, queue, cacheRoot, client) }
+            return saveDownloadedFiles(cacheRoot, queue.format, queue.subtitles)
         } finally {
             currentProcessId = null
             cacheRoot.deleteRecursively()
         }
+    }
+
+    /** Runs yt-dlp once. Returns null if it worked, or the error. */
+    private fun runYtDlp(
+        url: String,
+        queue: ActiveDownload,
+        cacheRoot: File,
+        client: String?,
+    ): String? {
+        val request = YoutubeDLRequest(url)
+        request.addOption("--continue")
+        request.addOption("-o", File(cacheRoot, "%(title)s.%(ext)s").absolutePath)
+        val options = DownloadOptions.build(
+            queue.format, queue.quality, queue.subtitles, queue.subtitleLanguage, queue.playlist,
+            cookiesPath, client,
+        )
+        for ((flag, value) in options) {
+            if (value == null) request.addOption(flag) else request.addOption(flag, value)
+        }
+        val processId = UUID.randomUUID().toString()
+        currentProcessId = processId
+        lastProgressStateAt = 0L
+        val response = try {
+            YoutubeDL.getInstance().execute(request, processId) { progress, _, _ -> onProgress(progress) }
+        } catch (_: YoutubeDL.CanceledException) {
+            throw DownloadStoppedException()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+        }
+        return if (response.exitCode == 0) null else response.err.ifBlank { response.out }
+    }
+
+    private fun onProgress(progress: Float) {
+        val fraction = (progress / 100f).coerceIn(0f, 1f)
+        val now = SystemClock.elapsedRealtime()
+        if (fraction >= 1f || now - lastProgressStateAt >= 100L) {
+            lastProgressStateAt = now
+            DownloadTracker.report(progress = fraction)
+        }
+        notifyProgress((fraction * 100f).roundToInt().coerceIn(0, 100))
     }
 
     private fun saveDownloadedFiles(

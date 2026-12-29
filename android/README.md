@@ -72,7 +72,15 @@ En builds locales: `app-*-debug.apk` es debuggable; `app-*-release.apk` es no de
 ```
 android/
   app/src/main/java/com/videofetch/app/
-    MainActivity.kt          Compose UI
+    MainActivity.kt          activity, tabs and navigation bar
+    DownloadTab.kt           download screen
+    SearchTab.kt             search screen
+    TikTokWebView.kt         TikTok search inside a WebView
+    VideoPlayer.kt           preview player
+    PlaylistsTab.kt          playlists screen
+    HistoryTab.kt            history screen
+    SettingsTab.kt           settings screen
+    Components.kt, Icons.kt  pieces shared by several screens
     DownloadViewModel.kt     download flow and state
     DownloadOptions.kt       yt-dlp options (editor-ready, subtitles)
     MediaStoreExporter.kt    unique names + gallery/Music/Downloads

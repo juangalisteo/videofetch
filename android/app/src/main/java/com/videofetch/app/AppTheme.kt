@@ -216,7 +216,7 @@ fun VideoFetchTheme(theme: AppTheme, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = colorScheme, typography = VideoFetchTypography, content = content)
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

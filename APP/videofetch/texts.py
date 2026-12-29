@@ -2,6 +2,8 @@
 
 License: GPL-3.0-or-later (see LICENSE).
 """
+from bisect import bisect_right
+
 from idiomas import get_language
 
 
@@ -64,3 +66,13 @@ def format_download_stats(speed, eta):
 
 def shorten_name(name, size=60):
     return name if len(name) <= size else name[:size - 12] + "…" + name[-11:]
+
+
+def fit_name(name, width, measure):
+    """As much of the name as fits in that width. measure(text) says how wide a text is."""
+    if measure(name) <= width:
+        return name
+    shortest = 13  # one letter, the dots and the end with the extension
+    sizes = range(shortest, len(name))
+    fitting = bisect_right(sizes, width, key=lambda size: measure(shorten_name(name, size)))
+    return shorten_name(name, max(shortest, shortest + fitting - 1))

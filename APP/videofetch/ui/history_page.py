@@ -13,7 +13,7 @@ from ..links import fix_link
 from .app import Page
 from .buttons import Button
 from .containers import Panel, create_row
-from .drawing import create_label
+from .drawing import NameLabel, create_label
 from .theme import colors, scale
 from .windows import open_path
 
@@ -60,13 +60,14 @@ class HistoryPage(Page):
         panel = Panel(self.list, pad=12)
         panel.pack(fill="x", pady=(0, scale(8)))
         line = create_row(panel.inner)
+        # Packed first, so a long name never covers the buttons.
+        actions = tk.Frame(line, bg=colors.SURFACE)
+        actions.pack(side="right", padx=(scale(12), 0))
         text = tk.Frame(line, bg=colors.SURFACE)
         text.pack(side="left", fill="x", expand=True)
-        create_label(text, Path(entry["file"]).name or "—").pack(anchor="w")
+        NameLabel(text, Path(entry["file"]).name or "—").pack(fill="x")
         create_label(text, entry["time"].replace("T", " ")[:16], "small", colors.MUTED).pack(
             anchor="w", pady=(scale(2), 0))
-        actions = tk.Frame(line, bg=colors.SURFACE)
-        actions.pack(side="right")
         for text_key, action, kind, gap in (("history_remove", self.remove, "ghost", 4),
                                             ("history_use_link", self.use_link, "ghost", 4),
                                             ("open_file", self.open_file, "secondary", 4),

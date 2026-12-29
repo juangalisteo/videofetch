@@ -5,7 +5,11 @@ License: GPL-3.0-or-later (see LICENSE).
 import tkinter as tk
 from contextlib import suppress
 
+from ..texts import fit_name
 from .theme import colors, fonts, scale, scale_line
+
+
+LABEL_MARGIN = 4  # pixels Tk leaves around the text of a label
 
 
 def draw_rounded_rect(canvas, x1, y1, x2, y2, r, **kw):
@@ -20,6 +24,31 @@ def draw_rounded_rect(canvas, x1, y1, x2, y2, r, **kw):
 
 def create_label(parent, text="", font="body", fg=None, **kw):
     return tk.Label(parent, text=text, font=fonts[font], fg=fg or colors.TEXT, bg=parent["bg"], **kw)
+
+
+def create_wrapping_label(parent, **kw):
+    """A label that goes on to a second line when there is no room for it all."""
+    label = create_label(parent, justify="left", anchor="w", **kw)
+    label.bind("<Configure>", lambda event: label.configure(wraplength=event.width - LABEL_MARGIN))
+    return label
+
+
+class NameLabel(tk.Label):
+    """The name of a file on one line. If it does not fit, its middle is left out.
+    Pack it with fill="x": it takes the room there is and never pushes what is next to it."""
+
+    def __init__(self, parent, name="", font="body"):
+        super().__init__(parent, font=fonts[font], fg=colors.TEXT, bg=parent["bg"], anchor="w", width=1)
+        self.font = fonts[font]
+        self.bind("<Configure>", lambda event: self._fit())
+        self.set(name)
+
+    def set(self, name):
+        self.name = name
+        self._fit()
+
+    def _fit(self):
+        self.configure(text=fit_name(self.name, self.winfo_width() - LABEL_MARGIN, self.font.measure))
 
 
 def create_eyebrow(parent, number, text):

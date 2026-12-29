@@ -32,8 +32,10 @@ class Panel(tk.Canvas):
         draw_rounded_rect(self, 1, 1, event.width - 1, event.height - 1, self.radius,
                           fill=self.fill, outline=self.border, tags="shape")
         self.tag_lower("shape")
+        room = event.height - 2 * self.pad
+        # 0 lets the content choose its height, so the panel grows with it (a text that needs another line...).
         self.itemconfigure(self.window, width=max(1, event.width - 2 * self.pad),
-                           height=max(1, event.height - 2 * self.pad))
+                           height=room if room > self.inner.winfo_reqheight() else 0)
 
     def set_border(self, color):
         self.itemconfigure("shape", outline=color)

@@ -18,6 +18,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Windows: the mouse wheel now only moves the page you see. Before, it also moved the others, and Settings could open already scrolled down.
 - Windows: with several links, the list of names moves one line at a time with the wheel, instead of skipping several.
 - Windows: **Ctrl+Enter** no longer starts a download while a video is being reduced.
+- Windows: with several links, up to four name boxes are shown at once. Before, only one was visible.
+- Windows: in **History** and **Reduce size**, long names are shortened in the middle and no longer cover the buttons. Sentences that do not fit go on to another line.
 
 ## [2.1.4] · 2026-12-29
 

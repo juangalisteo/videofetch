@@ -8,11 +8,11 @@ from contextlib import suppress
 
 from idiomas import translate
 
-from ..texts import format_duration, format_size, shorten_name
+from ..texts import format_duration, format_size
 from .buttons import Button
 from .containers import DropZone, Panel, Progress, add_separator, create_row
 from .controls import Segmented
-from .drawing import create_eyebrow, create_label, draw_rounded_rect
+from .drawing import NameLabel, create_eyebrow, create_label, create_wrapping_label, draw_rounded_rect
 from .theme import colors, scale, scale_line
 
 CODEC_NAMES = {"h264": "H.264", "hevc": "H.265", "vp9": "VP9", "av1": "AV1", "vp8": "VP8", "mpeg4": "MPEG-4"}
@@ -66,7 +66,7 @@ class VideoBox:
         self.button.pack(side="right")
         text = tk.Frame(panel.inner, bg=colors.FIELD)
         text.pack(side="left", fill="x", expand=True, padx=(scale(16), scale(12)))
-        create_label(text, shorten_name(path.name, 60), "brand").pack(anchor="w")
+        NameLabel(text, path.name, "brand").pack(fill="x")
         create_label(text, " · ".join(self._list_facts(details)), "mono", colors.MUTED).pack(
             anchor="w", pady=(scale(6), 0))
 
@@ -124,7 +124,7 @@ class OptionsBox:
         text.pack(side="left", fill="x", expand=True)
         create_eyebrow(text, number, title).pack(anchor="w")
         hint = tk.StringVar()
-        create_label(text, textvariable=hint, fg=colors.MUTED).pack(anchor="w", pady=(scale(4), 0))
+        create_wrapping_label(text, textvariable=hint, fg=colors.MUTED).pack(fill="x", pady=(scale(4), 0))
         return hint, control
 
     def _select(self, choice, index):
@@ -149,13 +149,14 @@ class OptionsBox:
     def _build_target(self, on_open_folder):
         add_separator(self.frame, pady=scale(20))
         line = create_row(self.frame)
+        Button(line, translate("open_folder"), on_open_folder, height=36, padx=16).pack(
+            side="right", padx=(scale(16), 0))
         text = tk.Frame(line, bg=colors.SURFACE)
         text.pack(side="left", fill="x", expand=True)
         create_eyebrow(text, "05", translate("save_as")).pack(anchor="w")
-        self.target = tk.StringVar()
-        create_label(text, textvariable=self.target, font="mono").pack(anchor="w", pady=(scale(5), 0))
+        self.target = NameLabel(text, font="mono")
+        self.target.pack(fill="x", pady=(scale(5), 0))
         create_label(text, translate("save_note"), "small", colors.FAINT).pack(anchor="w", pady=(scale(4), 0))
-        Button(line, translate("open_folder"), on_open_folder, height=36, padx=16).pack(side="right")
 
     def show_estimating(self):
         self.estimate.set(translate("estimating"))
@@ -190,8 +191,8 @@ class ResultBox:
         self._draw_check(top).pack(side="left")
         create_label(top, translate("done_title"), "big").pack(side="left", padx=(scale(12), 0))
         self._build_cells(create_row(body, pady=(scale(18), scale(16))), result)
-        create_label(body, translate("saved_line", name=result.target.name), "small", colors.MUTED,
-                     wraplength=scale(700), justify="left").pack(anchor="w")
+        create_wrapping_label(body, text=translate("saved_line", name=result.target.name), font="small",
+                              fg=colors.MUTED).pack(fill="x")
         line = create_row(body, pady=(scale(16), 0))
         for index, (text, action, kind) in enumerate(buttons):
             Button(line, text, action, kind=kind, padx=18 if index else 20).pack(

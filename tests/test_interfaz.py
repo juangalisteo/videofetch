@@ -17,7 +17,7 @@ from videofetch.links import (  # noqa: E402
     extract_links, fix_link, keep_failed_lines, read_links_file, shorten_link, remove_repeated_links,
 )
 from videofetch.preferences import THEME_NAMES, Choice, Preferences, SettingsStore  # noqa: E402
-from videofetch.texts import shorten_name  # noqa: E402
+from videofetch.texts import fit_name, shorten_name  # noqa: E402
 
 try:
     import interfaz  # noqa: F401
@@ -99,6 +99,15 @@ class TestInterfazHelpers(unittest.TestCase):
         shortened = shorten_name(long_name, 60)
         self.assertEqual(len(shortened), 60)
         self.assertIn("…", shortened)
+
+    def test_name_fits_in_the_room_there_is(self):
+        name = "Un vídeo con un título larguísimo (oficial)_02.mp4"
+        self.assertEqual(fit_name(name, len(name), len), name)
+        for width in range(13, len(name)):
+            self.assertEqual(len(fit_name(name, width, len)), width)
+            self.assertTrue(fit_name(name, width, len).endswith(name[-11:]))
+        self.assertEqual(len(fit_name(name, 1, len)), 13)  # no room at all, before the window is drawn
+        self.assertEqual(fit_name("corto.mp4", 1, len), "corto.mp4")
 
     def preferences(self, language="es", **saved):
         """The preferences of a user with that settings file."""

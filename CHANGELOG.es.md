@@ -18,6 +18,8 @@ y versiones según [Semantic Versioning](https://semver.org/lang/es/).
 - Windows: la rueda del ratón ya solo mueve la página que ves. Antes movía también las demás, y Ajustes podía aparecer ya bajado.
 - Windows: con varios enlaces, la lista de nombres avanza de línea en línea con la rueda, en vez de saltarse varias.
 - Windows: **Ctrl+Enter** ya no empieza una descarga mientras se reduce un vídeo.
+- Windows: con varios enlaces se ven hasta cuatro casillas de nombre a la vez. Antes solo se veía una.
+- Windows: en **Historial** y **Reducir peso**, los nombres largos se acortan por el medio y ya no tapan los botones. Las frases que no caben siguen en otra línea.
 
 ## [2.1.4] · 29-12-2026
 

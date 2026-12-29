@@ -42,8 +42,8 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 ./gradlew --no-daemon testDebugUnitTest assembleDebug
 ```
 
-APK debug: `android/app/build/outputs/apk/debug/app-debug.apk`
-APK release firmada: `android/app/build/outputs/apk/release/app-release.apk` (requiere keystore).
+APK debug: `android/app/build/outputs/apk/debug/app-universal-debug.apk`
+APK release firmada: `android/app/build/outputs/apk/release/app-arm64-v8a-release.apk` (requiere keystore).
 
 Firma local:
 
@@ -55,14 +55,17 @@ export ANDROID_KEY_PASSWORD=...
 ./gradlew --no-daemon assembleRelease
 ```
 
-GitHub Actions workflow: `.github/workflows/android.yml` compila tests + APK debug y, si están los secrets de firma, APK release no debuggable. En cada GitHub Release publicado sube **dos APKs**:
+GitHub Actions workflow: `.github/workflows/android.yml` compila tests + APK debug y, si están los secrets de firma, APK release no debuggable. En cada GitHub Release publicado sube **tres APKs**:
 
-- `VideoFetch-<version>-android-debug.apk` (debuggable)
-- `VideoFetch-<version>-android-release.apk` (no debuggable, firmada)
+- `VideoFetch-<version>-android-arm64-v8a-release.apk` (no debuggable, firmada): la de casi todos los móviles
+- `VideoFetch-<version>-android-x86_64-release.apk` (no debuggable, firmada): emuladores y equipos Intel/AMD
+- `VideoFetch-<version>-android-debug.apk` (debuggable, con las dos arquitecturas)
+
+La release usa R8 para quitar el código que no se usa (`app/proguard-rules.pro`).
 
 Secrets del repo: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
-En builds locales: `app-debug.apk` es debuggable; `app-release.apk` es no debuggable cuando se firma con el keystore.
+En builds locales: `app-*-debug.apk` es debuggable; `app-*-release.apk` es no debuggable cuando se firma con el keystore.
 
 ## Structure
 

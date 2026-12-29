@@ -16,9 +16,16 @@ android {
         targetSdk = 36
         versionCode = 6
         versionName = "2.1.3"
+    }
 
-        ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+    // One APK per architecture, so each phone only downloads its own yt-dlp and FFmpeg.
+    // The universal APK has both and is meant for debug builds.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = true
         }
     }
 
@@ -35,7 +42,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             isDebuggable = false
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
@@ -57,8 +66,15 @@ android {
         }
         jniLibs {
             useLegacyPackaging = true
+            // The libraries also bring these two, which the app does not support.
+            excludes += listOf("lib/armeabi-v7a/**", "lib/x86/**")
         }
     }
+}
+
+composeCompiler {
+    // Only useful with Compose group-key stack traces, which this app does not enable.
+    includeComposeMappingFile.set(false)
 }
 
 kotlin {

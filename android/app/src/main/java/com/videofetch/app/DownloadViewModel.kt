@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -114,7 +115,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private var playbackJob: Job? = null
     private var prefetchJob: Job? = null
     private var prefetchKey: String? = null
-    private val streamCache = mutableMapOf<String, Pair<StreamSelection, Long>>()
+    private val streamCache = ExpiringCache<StreamSelection>(maxSize = 12, maxAgeMillis = 60 * 60 * 1000L)
     @Volatile private var fallbackNoticeFor: String? = null
     private var handledInitialShare = false
 
@@ -305,7 +306,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                         searchError = if (results.isEmpty()) app.getString(R.string.search_empty) else null,
                     )
                 }
-                results.firstOrNull()?.let { prefetchStream(it, _state.value.playbackQuality) }
+                results.firstOrNull()?.let {
+                    withContext(Dispatchers.Main) { prefetchStream(it, _state.value.playbackQuality) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -548,15 +551,6 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     private fun streamKey(result: SearchResult, quality: String): String = "${result.id}:$quality"
 
-    private fun cachedStreams(key: String): StreamSelection? {
-        val entry = streamCache[key] ?: return null
-        if (System.currentTimeMillis() - entry.second > 60 * 60 * 1000L) {
-            streamCache.remove(key)
-            return null
-        }
-        return entry.first
-    }
-
     private suspend fun resolveStreamUrls(result: SearchResult, quality: String): StreamSelection {
         requireEngine()
         val fallbackClients = if (UrlUtils.isYouTubeUrl(result.url)) {
@@ -614,18 +608,13 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private fun prefetchStream(result: SearchResult, quality: String) {
         if (_state.value.playingResult != null) return
         val key = streamKey(result, quality)
-        if (cachedStreams(key) != null) return
+        if (streamCache[key] != null) return
         if (prefetchKey == key && prefetchJob?.isActive == true) return
         prefetchJob?.cancel()
         prefetchKey = key
         prefetchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val selection = resolveStreamUrls(result, quality)
-                streamCache[key] = selection to System.currentTimeMillis()
-                if (streamCache.size > 12) {
-                    streamCache.entries.sortedBy { it.value.second }.take(streamCache.size - 12)
-                        .forEach { streamCache.remove(it.key) }
-                }
+                streamCache[key] = resolveStreamUrls(result, quality)
             } catch (_: CancellationException) {
             } catch (_: Exception) {
             }
@@ -634,7 +623,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     private fun startPlayback(result: SearchResult, quality: String) {
         val key = streamKey(result, quality)
-        val cached = cachedStreams(key)
+        val cached = streamCache[key]
         if (cached != null) {
             playbackJob?.cancel()
             _state.update {
@@ -669,8 +658,8 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         playbackJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 pendingPrefetch?.join()
-                val selection = cachedStreams(key) ?: resolveStreamUrls(result, quality).also {
-                    streamCache[key] = it to System.currentTimeMillis()
+                val selection = streamCache[key] ?: resolveStreamUrls(result, quality).also {
+                    streamCache[key] = it
                 }
                 _state.update {
                     it.copy(
@@ -746,11 +735,18 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         startDownload()
     }
 
+    /** The user is back: Android gives the app a new time limit, so go on with what was left. */
+    fun resumeIfPaused() {
+        if (!DownloadTracker.state.value.paused || ActiveDownload.load(app) == null) return
+        if (DownloadTracker.tryBegin(app.getString(R.string.resuming_download))) DownloadService.start(app)
+    }
+
     /** Mirrors the service's progress on screen. */
     private fun observeDownload() {
         viewModelScope.launch {
             var wasRunning = false
             DownloadTracker.state.collect { download ->
+                val pending = if (download.paused) ActiveDownload.load(app)?.links.orEmpty() else emptyList()
                 val keepFailed = wasRunning && !download.running && !download.cancelled &&
                     download.completed > 0 && download.failedUrls.isNotEmpty()
                 wasRunning = download.running
@@ -758,7 +754,7 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
                     val remaining = if (keepFailed) {
                         UrlUtils.keepFailedLines(it.linksInput, download.failedUrls)
                     } else {
-                        emptyList()
+                        pending
                     }
                     it.copy(
                         downloading = download.running,

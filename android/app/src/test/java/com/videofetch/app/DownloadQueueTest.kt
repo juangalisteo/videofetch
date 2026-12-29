@@ -154,6 +154,49 @@ class DownloadQueueTest {
     }
 
     @Test
+    fun pausingKeepsTheQueueAndSaysSo() {
+        val backend = FakeBackend(queueOf("a", "b"))
+        val queue = DownloadQueue(backend)
+        val result = runAndInterrupt(backend, queue) { stop ->
+            queue.pause()
+            stop()
+        }
+        assertEquals(QueueResult(0, emptyList(), true, null, paused = true), result)
+        assertEquals(listOf("a", "b"), backend.storedLinks)
+    }
+
+    @Test
+    fun pausingBetweenLinksKeepsOnlyTheRest() {
+        val backend = FakeBackend(queueOf("a", "b"))
+        val queue = DownloadQueue(backend)
+        backend.onDownload = { queue.pause() }
+        assertEquals(QueueResult(1, emptyList(), true, null, paused = true), run(backend, queue))
+        assertEquals(listOf("b"), backend.storedLinks)
+    }
+
+    @Test
+    fun pausingWhenTheLastLinkEndsIsANormalEnd() {
+        val backend = FakeBackend(queueOf("a"))
+        val queue = DownloadQueue(backend)
+        backend.onDownload = { queue.pause() }
+        assertEquals(QueueResult(1, emptyList(), false, null), run(backend, queue))
+        assertNull(backend.stored)
+    }
+
+    @Test
+    fun cancellingWinsOverPausing() {
+        val backend = FakeBackend(queueOf("a", "b"))
+        val queue = DownloadQueue(backend)
+        val result = runAndInterrupt(backend, queue) { stop ->
+            queue.pause()
+            queue.cancel()
+            stop()
+        }
+        assertEquals(QueueResult(0, emptyList(), true, null), result)
+        assertNull(backend.stored)
+    }
+
+    @Test
     fun aDownloadThatEndsAfterTheServiceStopsIsNotRepeated() = runBlocking {
         val backend = FakeBackend(queueOf("a", "b"))
         val result = CompletableDeferred<QueueResult>()

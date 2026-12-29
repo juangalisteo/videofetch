@@ -31,6 +31,8 @@ data class QueueResult(
     val failedUrls: List<String>,
     val interrupted: Boolean,
     val engineError: String?,
+    /** Interrupted by [DownloadQueue.pause]: the rest is still saved. */
+    val paused: Boolean = false,
 )
 
 /**
@@ -41,10 +43,19 @@ data class QueueResult(
  */
 class DownloadQueue(private val backend: DownloadBackend) {
     @Volatile private var cancelRequested = false
+    @Volatile private var pauseRequested = false
+
+    /** Android wants the download to stop for now. A cancellation by the user always wins. */
+    val paused: Boolean get() = pauseRequested && !cancelRequested
 
     /** The user does not want the rest. The caller also has to stop the running download. */
     fun cancel() {
         cancelRequested = true
+    }
+
+    /** Stops for now and keeps the rest. The caller also has to stop the running download. */
+    fun pause() {
+        pauseRequested = true
     }
 
     /** Runs the whole queue. [finish] is always called once, at the end. */
@@ -59,7 +70,7 @@ class DownloadQueue(private val backend: DownloadBackend) {
             val queue = backend.load() ?: return
             val remaining = queue.links.toMutableList()
             for ((index, url) in queue.links.withIndex()) {
-                if (cancelRequested || !currentCoroutineContext().isActive) {
+                if (cancelRequested || pauseRequested || !currentCoroutineContext().isActive) {
                     interrupted = true
                     break
                 }
@@ -86,7 +97,9 @@ class DownloadQueue(private val backend: DownloadBackend) {
         } finally {
             withContext(NonCancellable) {
                 if (cancelRequested || (!interrupted && engineError == null)) backend.clear()
-                finish(QueueResult(completed, failedUrls.toList(), interrupted, engineError))
+                finish(
+                    QueueResult(completed, failedUrls.toList(), interrupted, engineError, interrupted && paused)
+                )
             }
         }
     }

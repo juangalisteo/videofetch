@@ -56,6 +56,7 @@ class DownloadService : Service(), DownloadBackend {
             if (downloadJob == null) stopSelf(startId) else cancelDownload()
             return START_NOT_STICKY
         }
+        notificationManager().cancel(PAUSED_NOTIFICATION_ID)
         startForeground(NOTIFICATION_ID, notification(lastNotifiedProgress.coerceAtLeast(0)))
         if (downloadJob == null) {
             lastNotifiedProgress = 0
@@ -69,6 +70,16 @@ class DownloadService : Service(), DownloadBackend {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /**
+     * Android 15 and later only allow 6 hours a day of downloads with the app closed, and close
+     * the app with an error if the service does not stop within a few seconds.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        queue?.pause()
+        stopWork()
+        stopSelf()
+    }
 
     override fun onDestroy() {
         // Not a user cancellation: the queue stays saved and resumes the next time the app opens.
@@ -129,12 +140,19 @@ class DownloadService : Service(), DownloadBackend {
         queue = null
         val failures = result.failedUrls.size
         val status = when {
+            result.paused -> getString(R.string.download_paused)
             result.interrupted -> getString(R.string.cancelled)
             result.engineError != null -> getString(R.string.engine_failed, result.engineError)
             failures == 0 -> getString(R.string.done_status, result.completed, 0)
             else -> getString(R.string.failed_status, result.completed, failures)
         }
-        DownloadTracker.finish(status, result.completed, result.failedUrls, result.interrupted)
+        DownloadTracker.finish(
+            status, result.completed, result.failedUrls, result.interrupted, result.paused,
+        )
+        if (result.paused) {
+            ActivityLog.append(this, status)
+            notificationManager().notify(PAUSED_NOTIFICATION_ID, pausedNotification(status))
+        }
         @Suppress("DEPRECATION")
         stopForeground(true)
         // Only stops if no newer start request is waiting.
@@ -150,26 +168,37 @@ class DownloadService : Service(), DownloadBackend {
         notificationManager().notify(NOTIFICATION_ID, notification(progress))
     }
 
-    private fun notification(progress: Int): Notification {
+    private fun baseNotification(): NotificationCompat.Builder {
         val pending = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(getString(R.string.app_name))
+            .setContentIntent(pending)
+    }
+
+    private fun pausedNotification(text: String): Notification =
+        baseNotification()
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .build()
+
+    private fun notification(progress: Int): Notification =
+        baseNotification()
+            .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentText(
                 getString(
                     R.string.downloading_notification_progress,
                     getString(R.string.downloading_notification), progress,
                 )
             )
-            .setContentIntent(pending)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, progress.coerceIn(0, 100), false)
             .build()
-    }
 
     override fun download(url: String, queue: ActiveDownload): List<String> {
         val cacheKey = UUID.nameUUIDFromBytes(url.toByteArray()).toString()
@@ -188,12 +217,15 @@ class DownloadService : Service(), DownloadBackend {
             lastNotifiedProgress = -1
             notifyProgress(0)
         }
+        var downloaded = false
         try {
             tryClients(clients, onRetry) { client -> runYtDlp(url, queue, cacheRoot, client) }
+            downloaded = true
             return saveDownloadedFiles(cacheRoot, queue.format, queue.subtitles)
         } finally {
             currentProcessId = null
-            cacheRoot.deleteRecursively()
+            // A half-finished file is only kept when paused, to go on from there.
+            if (downloaded || this.queue?.paused != true) cacheRoot.deleteRecursively()
         }
     }
 
@@ -281,6 +313,7 @@ class DownloadService : Service(), DownloadBackend {
     companion object {
         private const val CHANNEL_ID = "videofetch_downloads"
         private const val NOTIFICATION_ID = 4101
+        private const val PAUSED_NOTIFICATION_ID = 4102
         private const val ACTION_CANCEL = "com.videofetch.app.CANCEL_DOWNLOAD"
 
         /** Starts the queue saved in [ActiveDownload]. */

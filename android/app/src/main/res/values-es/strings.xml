@@ -102,6 +102,7 @@
     <string name="progress_percent">%1$d %%</string>
     <string name="downloading_notification_progress">%1$s · %2$d %%</string>
     <string name="resuming_download">Reanudando descarga interrumpida…</string>
+    <string name="download_paused">Descarga en pausa por el límite de tiempo de Android. Abre VideoFetch para seguir.</string>
     <string name="blur_title">Desenfoque de barras</string>
     <string name="blur_summary">Cristal difuminado en la barra superior y la navegación</string>
     <string name="blur_unavailable_amoled">No disponible con el tema AMOLED</string>

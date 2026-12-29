@@ -14,6 +14,8 @@ data class DownloadStatus(
     val completed: Int = 0,
     val failedUrls: List<String> = emptyList(),
     val cancelled: Boolean = false,
+    /** Android stopped it: the rest of the queue is saved and goes on when the app opens. */
+    val paused: Boolean = false,
 )
 
 /**
@@ -43,7 +45,13 @@ object DownloadTracker {
         }
     }
 
-    fun finish(status: String, completed: Int, failedUrls: List<String>, cancelled: Boolean) {
+    fun finish(
+        status: String,
+        completed: Int,
+        failedUrls: List<String>,
+        cancelled: Boolean,
+        paused: Boolean = false,
+    ) {
         _state.update {
             it.copy(
                 running = false,
@@ -52,6 +60,7 @@ object DownloadTracker {
                 completed = completed,
                 failedUrls = failedUrls,
                 cancelled = cancelled,
+                paused = paused,
             )
         }
     }

@@ -2,7 +2,7 @@
 
 The logic is in the videofetch folder; this file only asks, starts it and tells the result.
 
-Project:   VideoFetch v2.1.4
+Project:   VideoFetch v2.1.5
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)

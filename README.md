@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/version-2.1.4-FF5A1F?style=flat-square&labelColor=121214" alt="Version 2.1.4"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/version-2.1.5-FF5A1F?style=flat-square&labelColor=121214" alt="Version 2.1.5"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-FF5A1F?style=flat-square&labelColor=121214" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Android-7%20or%20later-FF5A1F?style=flat-square&labelColor=121214" alt="Android 7 or later">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-FF5A1F?style=flat-square&labelColor=121214" alt="GPL-3.0 license"></a>
@@ -20,8 +20,8 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/download/v2.1.4/VideoFetch-2.1.4-windows-x64.zip"><img src="https://img.shields.io/badge/Download%20for-Windows-FF5A1F?style=for-the-badge&labelColor=121214" alt="Download for Windows"></a>
-  <a href="../../releases/download/v2.1.4/VideoFetch-2.1.4-android-arm64-v8a-release.apk"><img src="https://img.shields.io/badge/Download%20for-Android-FF5A1F?style=for-the-badge&labelColor=121214" alt="Download for Android"></a>
+  <a href="../../releases/download/v2.1.5/VideoFetch-2.1.5-windows-x64.zip"><img src="https://img.shields.io/badge/Download%20for-Windows-FF5A1F?style=for-the-badge&labelColor=121214" alt="Download for Windows"></a>
+  <a href="../../releases/download/v2.1.5/VideoFetch-2.1.5-android-arm64-v8a-release.apk"><img src="https://img.shields.io/badge/Download%20for-Android-FF5A1F?style=for-the-badge&labelColor=121214" alt="Download for Android"></a>
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@ There is nothing else to install: Python, yt-dlp and FFmpeg are already included
 
 ### Windows
 
-1. Download [`VideoFetch-2.1.4-windows-x64.zip`](../../releases/download/v2.1.4/VideoFetch-2.1.4-windows-x64.zip) (248 MB).
+1. Download [`VideoFetch-2.1.5-windows-x64.zip`](../../releases/download/v2.1.5/VideoFetch-2.1.5-windows-x64.zip) (248 MB).
 2. Unzip it wherever you like.
 3. Open **`VideoFetch.exe`**.
 
@@ -50,7 +50,7 @@ You need 64-bit Windows 10 or 11 and about 650 MB of free space.
 
 ### Android
 
-1. Download [`VideoFetch-2.1.4-android-arm64-v8a-release.apk`](../../releases/download/v2.1.4/VideoFetch-2.1.4-android-arm64-v8a-release.apk) (57 MB) on your phone.
+1. Download [`VideoFetch-2.1.5-android-arm64-v8a-release.apk`](../../releases/download/v2.1.5/VideoFetch-2.1.5-android-arm64-v8a-release.apk) (57 MB) on your phone.
 2. Open it and, if Android asks, allow installing apps from that source.
 
 You need Android 7 or later and a 64-bit processor, like almost every phone. For emulators and Intel or AMD devices there is an `x86_64` APK in [the latest release](../../releases/latest).
@@ -264,4 +264,4 @@ it must also be released under the GPL with its source code.
 Copyright © 2026 Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero.
 Versions 1.0.0 and 1.1.0 were released under the MIT license.
 
-<p align="center"><sub>VideoFetch v2.1.4 · Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero</sub></p>
+<p align="center"><sub>VideoFetch v2.1.5 · Juan Bautista Galisteo Marqués and Juan Manuel Casado Triguero</sub></p>

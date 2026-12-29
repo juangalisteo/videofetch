@@ -6,6 +6,19 @@ All notable changes to VideoFetch are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [2.1.5] · 2026-12-29
+
+### Changed
+- Windows: the code is split into small files, with the settings and the texts kept apart. The program is used the same way as before.
+- Windows: every version is always built with the same parts (FFmpeg and Python packages), so an outside update cannot break it. yt-dlp can still be updated from **Settings**.
+- The `00_LEEME.txt` and `00_README_EN.txt` guides and the project page explain how to use the ready-made program, with nothing else to install.
+- Version 2.1.5 across desktop, Android and documentation; Android `versionCode` 8. The Android app has no other changes.
+
+### Fixed
+- Windows: the mouse wheel now only moves the page you see. Before, it also moved the others, and Settings could open already scrolled down.
+- Windows: with several links, the list of names moves one line at a time with the wheel, instead of skipping several.
+- Windows: **Ctrl+Enter** no longer starts a download while a video is being reduced.
+
 ## [2.1.4] · 2026-12-29
 
 Also includes everything in 2.1.3, which was only released as a test version.

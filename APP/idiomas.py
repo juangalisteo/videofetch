@@ -3,7 +3,7 @@
 The texts are not here: they are in APP\\textos (es.json and en.json). To change a
 sentence, change it in those files. translate("key") returns it in the chosen language.
 
-Project:   VideoFetch v2.1.4
+Project:   VideoFetch v2.1.5
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)

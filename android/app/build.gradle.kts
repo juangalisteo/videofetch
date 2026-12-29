@@ -23,8 +23,8 @@ android {
         applicationId = "com.videofetch.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.1.4"
+        versionCode = 8
+        versionName = "2.1.5"
         buildConfigField("String", "YTDLP_VERSION", "\"$ytDlpVersion\"")
     }
 

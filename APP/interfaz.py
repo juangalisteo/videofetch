@@ -1,6 +1,6 @@
 """VideoFetch · opens the window. The window itself is in the videofetch\\ui folder.
 
-Project:   VideoFetch v2.1.4
+Project:   VideoFetch v2.1.5
 Authors:   Juan Bautista Galisteo Marqués (@juangalisteo)
            Juan Manuel Casado Triguero (@juanmacasado)
 License:   GPL-3.0-or-later (see LICENSE)
@@ -23,7 +23,7 @@ from videofetch.ui.windows import prepare_process
 # Loaded now, so the first download does not have to wait. After videofetch, which adds SISTEMA to the path.
 import yt_dlp  # noqa: F401
 
-APP_VERSION = "2.1.4"
+APP_VERSION = "2.1.5"
 
 
 def log_error(*exc):

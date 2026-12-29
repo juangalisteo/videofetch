@@ -6,6 +6,19 @@ Todos los cambios importantes de VideoFetch se apuntan aquí.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versiones según [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.1.5] · 29-12-2026
+
+### Cambiado
+- Windows: el código está repartido en archivos pequeños, con la configuración y los textos aparte. El programa se usa igual que antes.
+- Windows: cada versión se crea siempre con las mismas piezas (FFmpeg y paquetes de Python), para que una actualización ajena no la estropee. yt-dlp se sigue pudiendo actualizar desde **Ajustes**.
+- Las guías `00_LEEME.txt` y `00_README_EN.txt` y la página del proyecto explican cómo usar el programa ya preparado, sin instalar nada más.
+- Versión 2.1.5 en escritorio, Android y documentación; `versionCode` Android 8. La app de Android no tiene más cambios.
+
+### Corregido
+- Windows: la rueda del ratón ya solo mueve la página que ves. Antes movía también las demás, y Ajustes podía aparecer ya bajado.
+- Windows: con varios enlaces, la lista de nombres avanza de línea en línea con la rueda, en vez de saltarse varias.
+- Windows: **Ctrl+Enter** ya no empieza una descarga mientras se reduce un vídeo.
+
 ## [2.1.4] · 29-12-2026
 
 Incluye también todo lo de la 2.1.3, que solo salió como versión de prueba.

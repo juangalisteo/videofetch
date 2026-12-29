@@ -31,7 +31,7 @@
     <string name="preparing_engine">Preparando el motor de descarga…</string>
     <string name="engine_failed">No se pudo iniciar el motor de descarga: %1$s</string>
     <string name="saved_in">Guardado en %1$s</string>
-    <string name="version_label">v2.1.4 · Android</string>
+    <string name="version_label">v2.1.5 · Android</string>
     <string name="subtitles_title">Subtítulos</string>
     <string name="subtitles_note">SRT de la web en español o inglés. Whisper IA más adelante.</string>
     <string name="no_subtitles">La web no ofrece subtítulos.</string>

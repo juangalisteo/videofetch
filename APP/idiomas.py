@@ -329,6 +329,7 @@ TEXTS = {
     "save_note": ("En la misma carpeta · El original no se borra", "In the same folder · The original is not deleted"),
     "reduced_suffix": ("_reducido", "_reduced"),
     "reduce_empty": ("Elige un vídeo para empezar", "Choose a video to start"),
+    "reduce_loading": ("Leyendo el vídeo…", "Reading the video…"),
     "reduce_ready": ("Vídeo listo · Pulsa «Reducir peso» para empezar", "Video ready · Press \"Reduce size\" to start"),
     "reducing_with": ("Reduciendo con {device}…", "Reducing with {device}…"),
     "device_nvidia": ("la tarjeta gráfica NVIDIA", "the NVIDIA graphics card"),

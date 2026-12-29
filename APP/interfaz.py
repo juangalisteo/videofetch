@@ -1378,6 +1378,8 @@ class ReduceScreen:
         self.r_estimates = {}  # (video, mode, resolution) -> measured estimate, so it is not measured twice
         self.r_est_token = 0   # a newer estimate (or a reduction) makes the older one stop
         self.r_result_path = None
+        self.r_load_token = 0  # a newer video (or an empty screen) discards the one being read
+        self.r_loading = False
         self.dnd = enable_drag_and_drop(self.root)
         if self.dnd:
             self.r_drop_cmd = self.root.register(self.r_dropped)
@@ -1562,6 +1564,8 @@ class ReduceScreen:
         """No video yet: the drop zone and the Choose video button."""
         self.r_path, self.r_details = None, None
         self.r_result_path = None
+        self.r_load_token += 1
+        self.r_loading = False
         self.r_est_token += 1
         self.r_clear_box()
         zone = DropZone(self.r_video_box, bg=FIELD, border=BORDER_STRONG, radius=12, pad=26)
@@ -1602,33 +1606,54 @@ class ReduceScreen:
             self.r_load(chosen)
 
     def r_load(self, path):
-        """Reads the chosen video and shows its data, the options and the Reduce size button."""
+        """Reads the chosen video in the background, so the window does not freeze."""
         if self.reducing:
             return
         path = Path(path)
         if not core.tool_path("ffmpeg") or not core.tool_path("ffprobe"):
             messagebox.showerror(t("no_ffmpeg_title"), t("no_ffmpeg"))
             return
-        details = None
-        if path.is_file() and path.suffix.lower() in core.VIDEO_TYPES:
-            self.root.configure(cursor="watch")
-            self.root.update_idletasks()
+        if not self.r_loading:
+            self.r_status_before = self.r_status.get()
+        self.r_loading = True
+        self.r_load_token += 1
+        token, height = self.r_load_token, px(72)
+        self.r_start.configure(state="disabled")
+        self.r_status.set(t("reduce_loading"))
+
+        def work():
+            details = png = None
             try:
-                details = core.video_details(path)
+                if path.is_file() and path.suffix.lower() in core.VIDEO_TYPES:
+                    details = core.video_details(path)
+                    if details["video"] and token == self.r_load_token:
+                        png = core.video_thumbnail(path, details["duration"], height=height)
             except Exception:
                 details = None
-            finally:
-                self.root.configure(cursor="")
+            self.events.put(("r_loaded", (token, path, details, png)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def r_loaded(self, token, path, details, png):
+        """The video has been read (called from App.poll)."""
+        if token != self.r_load_token:
+            return
+        self.r_loading = False
+        self.r_start.configure(state="normal")
         if not details or not details["video"]:
+            self.r_status.set(self.r_status_before)
             messagebox.showinfo(t("not_a_video_title"), t("not_a_video"))
             return
+        self.r_show_video(path, details, png)
+
+    def r_show_video(self, path, details, png):
+        """Shows the data of the video, the options and the Reduce size button."""
         self.r_path, self.r_details = path, details
         self.r_clear_box()
 
         row = Panel(self.r_video_box, bg=FIELD, border=BORDER, radius=12, pad=12)
         row.pack(fill="x")
         inner = row.inner
-        png = core.video_thumbnail(path, details["duration"], height=px(72))
         picture = None
         if png:
             try:
@@ -1745,7 +1770,7 @@ class ReduceScreen:
 
     # ── Work ──
     def r_begin(self):
-        if self.reducing or self.running or not self.r_path:
+        if self.reducing or self.running or self.r_loading or not self.r_path:
             return
         if not self.r_path.exists():
             messagebox.showinfo(t("not_a_video_title"), t("not_a_video"))
@@ -1814,6 +1839,8 @@ class ReduceScreen:
                 self.r_estimates[key] = plan
             if token == self.r_est_token and self.r_details and not self.reducing:
                 self.r_show_estimate(plan)
+        elif kind == "r_loaded":
+            self.r_loaded(*value)
         elif kind == "r_cover":
             self.r_status.set(t("reduce_cover"))
         elif kind == "r_done":

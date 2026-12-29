@@ -1,7 +1,10 @@
+import queue
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "APP"
@@ -143,6 +146,102 @@ class TestInterfazHelpers(unittest.TestCase):
         Dummy.destination = Path("carpeta de videos") / "otra"
         self.assertEqual(interfaz.App.destination_text(Dummy()),
                          interfaz.short_name(str(Dummy.destination), 56))
+
+
+class FakeWidget:
+    """Stands in for a text variable or a button, so no window is needed."""
+
+    def __init__(self, value=""):
+        self.value = value
+        self.state = "normal"
+
+    def get(self):
+        return self.value
+
+    def set(self, value):
+        self.value = value
+
+    def configure(self, state):
+        self.state = state
+
+
+@unittest.skipIf(interfaz is None, f"interfaz could not be imported: {IMPORT_ERROR}")
+class TestReduceLoading(unittest.TestCase):
+    def setUp(self):
+        class Screen(interfaz.ReduceScreen):
+            def r_show_video(self, path, details, png):
+                self.shown.append((path.name, png))
+
+        screen = self.screen = Screen()
+        screen.shown = []
+        screen.events = queue.Queue()
+        screen.r_area = object()
+        screen.reducing = screen.running = screen.r_loading = False
+        screen.r_load_token = 0
+        screen.r_status = FakeWidget("before")
+        screen.r_start = FakeWidget()
+
+        self.release = threading.Event()
+        self.addCleanup(self.release.set)
+
+        def slow_details(path):
+            self.release.wait(5)
+            return {"video": "h264" if "good" in path.name else None, "duration": 1.0}
+
+        for target, name, value in (
+                (interfaz.core, "tool_path", lambda name: name),
+                (interfaz.core, "video_details", slow_details),
+                (interfaz.core, "video_thumbnail", lambda *args, **kwargs: b"png"),
+                (interfaz, "px", lambda value: value)):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(interfaz.messagebox, "showinfo")
+        self.message = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name)
+
+    def video(self, name):
+        path = self.base / name
+        path.write_bytes(b"x")
+        return path
+
+    def deliver(self):
+        self.screen.r_event(*self.screen.events.get(timeout=5))
+
+    def test_video_is_read_without_blocking(self):
+        self.screen.r_load(self.video("good.mp4"))
+        # r_load is back although the video is still being read.
+        self.assertTrue(self.screen.events.empty())
+        self.assertTrue(self.screen.r_loading)
+        self.assertEqual(self.screen.r_start.state, "disabled")
+        self.release.set()
+        self.deliver()
+        self.assertEqual(self.screen.shown, [("good.mp4", b"png")])
+        self.assertFalse(self.screen.r_loading)
+        self.assertEqual(self.screen.r_start.state, "normal")
+
+    def test_only_the_last_chosen_video_is_shown(self):
+        self.screen.r_load(self.video("good1.mp4"))
+        self.screen.r_load(self.video("good2.mp4"))
+        self.release.set()
+        self.deliver()
+        self.deliver()
+        self.assertEqual([name for name, _ in self.screen.shown], ["good2.mp4"])
+        self.assertFalse(self.screen.r_loading)
+
+    def test_invalid_file_restores_the_screen(self):
+        self.release.set()
+        for path in (self.video("bad.mp4"), self.video("good.txt"), self.base / "good_missing.mp4"):
+            self.screen.r_load(path)
+            self.deliver()
+            self.assertEqual(self.screen.r_status.get(), "before")
+            self.assertEqual(self.screen.r_start.state, "normal")
+        self.assertEqual(self.message.call_count, 3)
+        self.assertEqual(self.screen.shown, [])
 
 
 if __name__ == "__main__":

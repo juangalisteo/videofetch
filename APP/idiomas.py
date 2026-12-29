@@ -78,6 +78,7 @@ TEXTS = {
     # ── Small line: cookies and theme ──
     "cookies_firefox": ("Cookies de Firefox", "Firefox cookies"),
     "cookies_chrome": ("Cookies de Chrome", "Chrome cookies"),
+    "cookies_none": ("No usar cookies", "Don't use cookies"),
     "theme": ("Tema", "Theme"),
     "theme_light": ("Claro", "Light"),
     "theme_dark": ("Oscuro", "Dark"),

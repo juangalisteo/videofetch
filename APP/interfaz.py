@@ -1236,10 +1236,14 @@ def quality_hints():
 
 
 def browser_hints():
-    return [t("cookies_firefox"), t("cookies_chrome")]
+    return [t("cookies_firefox"), t("cookies_chrome"), t("cookies_none")]
 
 
-BROWSER_KEYS = ["firefox", "chrome"]
+def browser_labels():
+    return ["Firefox", "Chrome", t("cookies_none")]
+
+
+BROWSER_KEYS = ["firefox", "chrome", "none"]  # "none": never retry with the browser session
 FORMAT_KEYS = ["mp4", "mp3"]  # same order as the MP4 / MP3 buttons
 QUALITY_KEYS = ["720", "1080", "original"]  # same order as the 720p / 1080p / Best buttons
 SUBTITLE_KEYS = ["es", "en"]  # same order as the ES / EN subtitle buttons
@@ -2425,7 +2429,6 @@ class App(ReduceScreen):
         model_options = [t(key) for key in WHISPER_LABEL_KEYS]
         theme_options = [t("theme_light"), t("theme_dark"), t("theme_amoled")]
         language_options = [t("lang_es"), t("lang_en")]
-        browser_options = ["Firefox", "Chrome"]
 
         saved_format = load_settings().get("format")
         format_index = FORMAT_KEYS.index(saved_format) if saved_format in FORMAT_KEYS else 0
@@ -2461,7 +2464,7 @@ class App(ReduceScreen):
                                compact=True)
         self.language = Segmented(frame, ["ES", "EN"], index=LANGUAGES.index(get_language()),
                                   command=self.on_language, compact=True)
-        self.browser = Segmented(frame, ["Firefox", "Chrome"], index=browser_index,
+        self.browser = Segmented(frame, browser_labels(), index=browser_index,
                                  command=self.on_browser, compact=True)
 
         # Descarga
@@ -2528,7 +2531,7 @@ class App(ReduceScreen):
             "whisper": (t("whisper_model_label"), [t(key) for key in WHISPER_LABEL_KEYS], self.whisper_model.current()),
             "theme": (t("theme"), [t("theme_light"), t("theme_dark"), t("theme_amoled")], self.theme.current()),
             "language": (t("language_label"), [t("lang_es"), t("lang_en")], self.language.current()),
-            "browser": (t("cookies_title"), ["Firefox", "Chrome"], self.browser.current()),
+            "browser": (t("cookies_title"), browser_labels(), self.browser.current()),
         }
         title, labels, selected = specs[kind]
         ChoiceDialog(self.root, title, labels, selected,

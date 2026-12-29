@@ -98,6 +98,11 @@ class TestInterfazHelpers(unittest.TestCase):
         self.assertEqual(interfaz.saved_whisper_model("fr"), "small")
         self.assertEqual(interfaz.saved_whisper_model(None), "small")
 
+    def test_browser_options(self):
+        self.assertEqual(interfaz.BROWSER_KEYS, [*interfaz.core.BROWSERS, "none"])
+        self.assertEqual(len(interfaz.browser_hints()), len(interfaz.BROWSER_KEYS))
+        self.assertEqual(len(interfaz.browser_labels()), len(interfaz.BROWSER_KEYS))
+
     def test_themes_have_readable_contrast(self):
         def luminance(hex_color):
             rgb = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]

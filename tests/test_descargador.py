@@ -414,6 +414,36 @@ class TestStats(LanguageMixin, unittest.TestCase):
         self.assertEqual(d.download_stats(None, 30), "30 s")
 
 
+class TestBrowserCookies(TempDirMixin, unittest.TestCase):
+    def attempts(self, url, browser):
+        """Browser session used in each attempt of a download that always fails."""
+        import yt_dlp
+        used = []
+
+        class FailingDownloader:
+            def __init__(self, options):
+                used.append(options.get("cookiesfrombrowser"))
+
+            def __enter__(self):
+                raise yt_dlp.utils.DownloadError("Sign in to confirm your age")
+
+            def __exit__(self, *args):
+                return False
+
+        with mock.patch.object(yt_dlp, "YoutubeDL", FailingDownloader):
+            self.assertFalse(d.download(url, self.make_dir(), "original", browser=browser))
+        return used
+
+    def test_session_is_only_used_when_a_browser_is_chosen(self):
+        for url in ("https://youtu.be/abc", "https://www.instagram.com/p/abc", "https://example.com/v"):
+            with self.subTest(url=url):
+                self.assertIn(("firefox",), self.attempts(url, "firefox"))
+                for browser in ("none", None):
+                    used = self.attempts(url, browser)
+                    self.assertTrue(used)
+                    self.assertEqual(set(used), {None})
+
+
 class TestHistory(TempDirMixin, unittest.TestCase):
     def test_missing_and_invalid_history(self):
         base = self.make_dir()

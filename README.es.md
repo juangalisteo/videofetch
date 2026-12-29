@@ -142,7 +142,7 @@ VideoFetch lo reintenta solo, en este orden:
 
 1. **Normal**, sin cookies.
 2. **Modo incógnito** (redes sociales): sin datos guardados e imitando a Chrome con `curl_cffi`.
-3. **Con tu sesión del navegador** (Firefox o Chrome, se elige en la ventana): para vídeos con edad, solo para miembros o directos recién terminados.
+3. **Con tu sesión del navegador** (Firefox o Chrome, se elige en **Ajustes → Cookies**): para vídeos con edad, solo para miembros o directos recién terminados. Elige **No usar cookies** para saltarte este paso.
 
 VideoFetch no guarda ni envía contraseñas: solo usa la sesión abierta en tu equipo. Si YouTube cambia algo y deja de funcionar, abre `02_ACTUALIZAR.cmd`.
 

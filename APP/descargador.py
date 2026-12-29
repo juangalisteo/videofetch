@@ -1245,7 +1245,7 @@ def download(url, output, quality, audio=False, extra=None, notify=None, cancell
 
     1. Normal attempt.
     2. Social media: retry in incognito mode.
-    3. If a browser was chosen: retry with your session (cookies) from that browser,
+    3. If a browser was chosen (see BROWSERS): retry with your session (cookies) from that browser,
        for protected, age-restricted or members-only videos.
     With subtitles="es" (or "en"), it also leaves name.srt next to the video.
     With playlist=True, every entry of a playlist is downloaded.

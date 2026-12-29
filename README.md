@@ -144,7 +144,7 @@ VideoFetch retries on its own, in this order:
 
 1. **Normal**, without cookies.
 2. **Incognito mode** (social media): no stored data, and imitating Chrome with `curl_cffi`.
-3. **With your browser session** (Firefox or Chrome, chosen in the window): for age-restricted or members-only videos, or live streams that just ended.
+3. **With your browser session** (Firefox or Chrome, chosen in **Settings → Cookies**): for age-restricted or members-only videos, or live streams that just ended. Choose **Don't use cookies** to skip this step.
 
 VideoFetch never stores or sends passwords: it only uses the session already open on your computer. If YouTube changes something and it stops working, run `02_ACTUALIZAR.cmd`.
 
